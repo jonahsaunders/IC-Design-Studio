@@ -1,5 +1,21 @@
 # Chunks 1–12: progress and forecast
 
+**November 29, 2026 — Student Hub design sequences (EDU-01, EDU-02,
+EDU-05, EDU-06, EDU-10).** On experimental base `c6a3211`, three Digital
+paths add ten lessons covering ready/valid streams and clock crossings,
+register peripherals, and UART implementation. Mixed Signal adds a
+two-transient SAR sample-and-hold characterization, and Analog design
+projects adds a six-case SKY130 amplifier compensation comparison. Each new
+simulator sequence runs one case at a time.
+
+Native Icarus rejected the seven RTL starters and the saved-run checker
+accepted every worked repair. Source checks covered curriculum progression,
+transient deck generation, spectrum calculations and experiment run counts.
+The instructional implementation is estimated 90% complete, with medium
+uncertainty until the revised ngspice labs and the complete UART desktop
+path run against this candidate. This update does not close an existing
+qualification gate. See the [design sequence guide](STUDENT_DESIGN_SEQUENCES.md).
+
 **November 25, 2026 — Apple HIG second pass for the Student Hub analog
 workbench (EDU-01–08, UX-02).** On draft base `288edda`, contextual View
 and Edit commands reflect the active lesson and selection. Guide bookmarks

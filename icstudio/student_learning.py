@@ -28,11 +28,12 @@ def answer_choices(step, lesson=None):
 @lru_cache(maxsize=1)
 def review_course():
     from .getting_started import resource_root
-    from . import student_beacon, student_testbench
+    from . import student_beacon, student_sequences, student_testbench
 
     authored = json.loads((resource_root()/'examples/student-hub/lesson-review.json').read_text(encoding='utf8'))
     embedded = {lesson['id']: student_beacon.teaching(lesson['vga_lesson']) for lesson in student_beacon.lessons()}
     embedded.update({lesson['id']: student_testbench.teaching(lesson['id']) for lesson in student_testbench.lessons()})
+    embedded.update({lesson['id']: sequence_teaching(lesson) for lesson in student_sequences.lessons()})
     for key, note in embedded.items():
         authored.setdefault(key, {'exercise': note['try_next'], 'evidence': note['artifact']})
     return authored
@@ -136,6 +137,9 @@ def mode_source():
 
 
 def lesson_practice(lesson, author_id=None):
+    if material := lesson.get('sequence_material'):
+        return dict(tasks={'measure': [material['goal'], list(material['actions']), material['solution']]},
+                    questions={})
     if lesson.get('vga_lesson'):
         from .student_beacon import practice
         return practice(lesson['vga_lesson'])
@@ -183,6 +187,13 @@ def lesson_practice(lesson, author_id=None):
     return dict(tasks=tasks, questions=questions)
 
 
+def sequence_teaching(lesson):
+    material = lesson['sequence_material']
+    return dict(concept=material['goal'], worked_example=material['solution'],
+                try_next=material['followup'], interview=material['followup'],
+                artifact='Keep the measured checkpoint and explain it using one signal, path or test condition.')
+
+
 def study_guide(data):
     from .getting_started import resource_root
     from .student_layout_labs import course
@@ -198,6 +209,8 @@ def study_guide(data):
                                for lesson in data['lessons'] if lesson.get('vga_lesson')})
     content['lessons'].update({lesson['id']: student_standard_cells.teaching(lesson['standard_cell'])
                                for lesson in data['lessons'] if lesson.get('standard_cell')})
+    content['lessons'].update({lesson['id']: sequence_teaching(lesson)
+                               for lesson in data['lessons'] if lesson.get('sequence_material')})
     if set(content['lessons']) != ids:
         raise ValueError('Every lesson needs teaching material in the study guide.')
     for note in content['lessons'].values():
@@ -255,7 +268,7 @@ def task_html(step, practice, guided, workflow='graphical'):
 
 def lesson_run_step(job):
     return (job.get('student_layout_step') or job.get('student_signal_step')
-            or job.get('student_bench_step') or job.get('student_cell_step')
+            or job.get('student_bench_step') or job.get('student_cell_step') or job.get('student_sequence_step')
             or job.get('student_analog', {}).get('stage'))
 
 

@@ -403,7 +403,7 @@ class StudentHub(QWidget):
         self.controls.addWidget(self.search,1)
         from .analog_widgets import FlowActions
         activities=FlowActions()
-        self.cross_world_button=button('Cross-world paths…',self.open_cross_world_paths,'secondary')
+        self.cross_world_button=button('Learning paths…',self.open_cross_world_paths,'secondary')
         self.plan_button=button('Plan a short session…',lambda:self.call(self.plan_session),'secondary')
         self.changes_button=button('Curriculum changes…',lambda:self.call(self.show_curriculum_changes),'secondary')
         for control in (self.cross_world_button,self.plan_button,self.changes_button):
@@ -1663,6 +1663,8 @@ class LessonGuide(QDockWidget):
         feedback(self.feedback,'Reflection recorded.' if self.active_step['kind']=='reflection' else 'Checkpoint passed. Evidence saved.')
         if quiz:
             feedback(self.feedback,'Checkpoint passed. '+evidence['explanation'],role='correct')
+        elif 'sequence_summary' in evidence:
+            feedback(self.feedback,evidence['sequence_summary'],role='correct')
         elif 'logic_samples' in evidence:
             count=len(evidence['logic_samples'])
             message=f'{count} samples passed in both the schematic and layout-loaded cases.'
@@ -1925,6 +1927,22 @@ class LessonGuide(QDockWidget):
 
     def run(self):
         self.flush();self.require_idle();s=self.studio
+        rule = self.active_step.get('rule', {})
+        if rule.get('type') == 'sequence_experiment':
+            from .student_sequence_checks import prepare_experiment
+            jobs = prepare_experiment(s.project, rule['experiment'], self.hub.tools())
+            for job in jobs:
+                job.update(student_lesson=self.lesson['id'], student_sequence_step=self.active_step['id'])
+            names = []
+            for job in jobs:
+                name = 'Student · '+job['student_sequence']['variant']
+                if 'case' in job:
+                    labels = job['case']['labels']
+                    name += f" · {labels['corner']} · {labels['temperature']:g} °C · {labels['voltage']:g} V"
+                names.append(name)
+            s.run_manager.enqueue_many(jobs, s.jobs_dir, names)
+            feedback(self.feedback,f'Queued {len(jobs)} experiment cases.')
+            return
         if self.lesson.get('standard_cell'):
             from .student_standard_cells import prepare
             job=prepare(s.project,self.lesson,self.hub.tools())
@@ -2138,13 +2156,15 @@ class LessonGuide(QDockWidget):
             self.analog_action.setEnabled(bound)
             self.analog_action.show()
         else:
-            run_types={'digital','sar','capstone','lc_bode','result','current','difference','device_metrics'}
+            run_types={'digital','sar','capstone','lc_bode','result','current','difference','device_metrics','sequence_experiment'}
             has_run=any(s.get('rule',{}).get('type') in run_types for s in self.lesson['steps'])
             if stage:
                 has_run=stage in ('dc','transient','drc','lvs') or (stage=='handoff' and is_check and self.active_step['id']=='measure')
             run_button.setVisible(is_check and has_run)
             if starter=='lc-bode':
                 self.controls['Run lesson'].setText('Run AC sweep')
+            if is_check and self.active_step['rule']['type']=='sequence_experiment':
+                run_button.setText('Run both clock cases' if self.active_step['rule']['experiment']=='adc' else 'Run PVT comparison')
         can_run=can_run and not run_button.isHidden()
         run_button.setEnabled(can_run)
         campaign=is_check and self.active_step.get('rule',{}).get('type')=='campaign'
@@ -2195,6 +2215,35 @@ class LessonGuide(QDockWidget):
                 selected=stages[names.index(name)]
                 rows=[r for r in rows if lesson_run_step(r['job'])==selected]
         latest=rows[-1]
+        if experiment := latest['job'].get('student_sequence', {}).get('experiment'):
+            from .student_sequence_checks import check_experiment
+            evidence = check_experiment(s.project, rows, experiment, require_improvement=False)
+            measurements = evidence['sequence_measurements']
+            if experiment == 'adc':
+                headers = ('Acquisition case', 'SNDR (dB)', 'ENOB (bits)', 'Held voltages (V)', 'SAR codes', 'Bin powers (code²)')
+                values = [(key.title(), f"{m['sndr_db']:.2f}", f"{m['enob']:.2f}",
+                           ', '.join(f'{v:.3f}' for v in m['held_volts']),
+                           ', '.join(map(str, m['codes'])), ', '.join(f'{p:.3g}' for p in m['bin_power']))
+                          for key, m in measurements.items()]
+            else:
+                headers = ('Design', 'Corner', 'Temperature (°C)', 'Supply (V)', 'Phase margin (°)', 'Unity gain (Hz)')
+                values = [(m['variant'].title(), m['corner'], m['temperature'], m['voltage'],
+                           f"{m['phase_margin_deg']:.2f}", f"{m['unity_frequency_hz']:.5g}")
+                          for m in measurements]
+            def table_row(items, tag):
+                cells = ''.join(f'<{tag}>{html.escape(str(item))}</{tag}>' for item in items)
+                return f'<tr>{cells}</tr>'
+            report = '<table>' + table_row(headers, 'th') + ''.join(table_row(row, 'td') for row in values) + '</table>'
+            dialog = QDialog(self)
+            dialog.setWindowTitle('Lesson measurements')
+            panel = QTextBrowser(dialog)
+            panel.setHtml('<p>'+html.escape(evidence['sequence_summary'])+'</p>'+report)
+            layout = QVBoxLayout(dialog)
+            layout.addWidget(panel)
+            dialog.resize(760, 480)
+            self.sequence_results = dialog
+            dialog.show()
+            return dialog
         if latest['result'].get('student_cell_layout'):
             from .student_cell_layout_ui import CellResults
             self.cell_results=CellResults(s,latest['result'])

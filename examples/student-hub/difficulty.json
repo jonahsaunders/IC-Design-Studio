@@ -1,5 +1,6 @@
 {
   "Easy": [
+    "d-address-decode",
     "f-floating-voltage", "a-switch-drive",
     "f-first", "f-connect", "f-edit", "f-hierarchy", "f-debug",
     "a-load", "a-bandwidth", "d-logic", "d-counter", "d-pulse",
@@ -8,6 +9,7 @@
     "sc-inv", "sc-inv-compact", "sc-abutment", "sc-nor-rise", "inverter-process", "inverter-schematic"
   ],
   "Medium": [
+    "d-stream-buffer", "d-stream-fifo", "d-byte-registers", "d-uart-map",
     "device-output-resistance", "device-body-effect", "device-active-load", "device-transmission-gate", "device-noise-spectrum", "device-bias-leakage", "device-common-mode-feedback", "device-switch-pedestal",
     "f-open-drain", "a-weak-sensor", "project-window-detector", "l-mim-plate", "l-decoupling", "d-spi-register", "tb-balanced-stimulus", "sc-schmitt",
     "f-portfolio", "a-bias", "a-differential", "a-amplifier", "a-layout",
@@ -27,6 +29,8 @@
     "inverter-dc", "inverter-transient", "inverter-layout"
   ],
   "Hard": [
+    "d-stream-arbiter", "d-event-cdc", "d-interrupt-status", "d-uart-timing", "d-uart-route",
+    "m-sar-dynamic", "project-opamp-pvt",
     "project-swcap-gain", "project-tunable-gmc", "sc-half-adder", "sc-tristate",
     "a-gmid-tradeoff", "a-rejection", "a-drive", "d-pipeline",
     "m-settling", "m-ramp",

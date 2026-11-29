@@ -1,4 +1,4 @@
-"""Student Hub picker for evidence-linked paths across existing worlds."""
+"""Student Hub picker for evidence-linked learning paths."""
 
 from html import escape
 
@@ -21,12 +21,12 @@ class CrossWorldPaths(QDialog):
     def __init__(self, hub):
         super().__init__(hub)
         self.hub = hub
-        self.setWindowTitle('Cross-world paths')
+        self.setWindowTitle('Learning paths')
         self.setWindowModality(Qt.WindowModal)
         self.resize(680, 515)
         layout = QVBoxLayout(self)
         self.paths = QComboBox()
-        self.paths.setAccessibleName('Cross-world path')
+        self.paths.setAccessibleName('Learning path')
         for key, route in ROUTES.items():
             self.paths.addItem(route.title,key)
         self.paths.setCurrentIndex(max(0,self.paths.findData(hub.active_path())))
