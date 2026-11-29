@@ -1,5 +1,7 @@
 # Chunks 1–12: progress and forecast
 
+**November 29, 2026 — Fixture simulation setup (EXP-01, SIM-16, WAV-08).** Based on `c6a3211`, the fixture editor links a DUT to multiple saved analyses, schematic outputs, directional delays and individual PVT or design-variable points. The [inverter exercise](ANALOG_WORKSPACE.md#try-the-inverter-load-sweep) records the conditions. A Windows Qt offscreen desktop run created a fixture, ran ngspice 46, inspected both crossing markers and overlaid a selected 40 fF point with nominal. All 42 focused source and Qt tests passed. The generic 20 fF reference measured 17.686 ps low-to-high and 17.643 ps high-to-low. Independent ViVA IC 25.1 comparisons and observed designer onboarding remain open. This is simulation-workflow evidence; process acceptance estimates for chunks 1–12 carry forward.
+
 **November 25, 2026 — Apple HIG second pass for the Student Hub analog
 workbench (EDU-01–08, UX-02).** On draft base `288edda`, contextual View
 and Edit commands reflect the active lesson and selection. Guide bookmarks

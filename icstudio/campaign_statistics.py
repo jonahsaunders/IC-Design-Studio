@@ -78,12 +78,13 @@ def report(plan,rows):
     if not spec:return None
     from .analog_robustness import wilson
     total=spec['count'];entries={e['id'] for e in plan['entries']}
-    conditions=[(c,scalar(t),scalar(v) if v is not None else None)
-                for c,t,v in itertools.product(plan['corners'],plan['temperatures'],plan.get('voltages') or [None])]
+    sweep=plan.get('sweep') or {}
+    conditions=[(c,scalar(t),scalar(v) if v is not None else None,scalar(value) if value is not None else None)
+                for c,t,v,value in itertools.product(plan['corners'],plan['temperatures'],plan.get('voltages') or [None],sweep.get('values') or [None])]
     # One byte per expected case; state vectors stay small even for 10,000 cases.
     states={condition:{trial:{} for trial in range(1,total+1)} for condition in conditions}
     for row in rows:
-        labels=row['labels'];condition=tuple(labels.get(k) for k in ('corner','temperature','voltage'));trial=labels.get('trial');entry=row.get('entry_id')
+        labels=row['labels'];condition=tuple(labels.get(k) for k in ('corner','temperature','voltage','sweep_value'));trial=labels.get('trial');entry=row.get('entry_id')
         if condition not in states or trial not in states[condition] or entry not in entries or labels.get('seed')!=spec['seed']:continue
         requirements=(row.get('summary') or {}).get('requirements',[])
         outcomes=[r.get('status') for r in requirements]
@@ -102,7 +103,7 @@ def report(plan,rows):
                     pass_fraction=passed/total if unknown==0 else None,
                     confidence_95=wilson(passed,total) if unknown==0 else None,
                     unresolved_bounds=[passed/total,(passed+unknown)/total])
-    condition_rows=[dict(corner=c,temperature=t,voltage=v,**summarize(list(trials.values()))) for (c,t,v),trials in per_condition.items()]
+    condition_rows=[dict(corner=c,temperature=t,voltage=v,**({'sweep':sweep['variable'],'sweep_value':value} if sweep else {}),**summarize(list(trials.values()))) for (c,t,v,value),trials in per_condition.items()]
     joint=[]
     for trial in range(1,total+1):
         outcomes=[trials[trial] for trials in per_condition.values()]

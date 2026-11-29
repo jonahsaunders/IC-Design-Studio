@@ -683,7 +683,7 @@ class Studio(DigitalMixin,LiveCollaborationMixin,CollaborationMixin,Interoperabi
             hub.guide.update_run_state()
             record=hub.portfolio.workspace(hub.guide.lesson) if hub.guide.lesson else None
             if not record or record['project_id']!=self.project['id']:hub.guide.hide()
-        for name in ('_mixed_signal_dialog','analog_workspace'):
+        for name in ('_mixed_signal_dialog','analog_workspace','simulation_setup_window'):
             window=getattr(self,name,None)
             if window and window.project_id!=self.project['id']:window.hide()
         return result

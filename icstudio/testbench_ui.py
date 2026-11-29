@@ -71,8 +71,8 @@ def editor(studio,original=None,*,fixture_id=None,preview=False):
         for row,n in enumerate(names):
             item=QTableWidgetItem(n);item.setFlags(Qt.ItemIsEnabled|Qt.ItemIsUserCheckable);item.setCheckState(Qt.Checked if n in seed['probes'] else Qt.Unchecked);nets.setItem(row,0,item);nets.setItem(row,1,QTableWidgetItem(str(seed.get('initial_conditions',{}).get(n,''))))
     bench.currentIndexChanged.connect(fill_nets);fill_nets()
-    page=QWidget();mv=QVBoxLayout(page);note=QLabel('Frequency checks settled rising-edge periods. Delay measures an inverting response. Range checks every sample in the window. Voltage reads the last sample or the At coordinate. Reference net gives a voltage difference. Current reads a fixture voltage source, positive from + to −; AC uses magnitude. Optional limits fail the measurement when exceeded.');note.setWordWrap(True);mv.addWidget(note)
-    keys=['name','kind','node','reference','source','input','threshold','start','stop','at','min','max'];table=QTableWidget(0,len(keys));table.setHorizontalHeaderLabels(['Name','Measure','Output net','Reference net','Voltage source','Input net','Threshold','Start','Stop','At','Minimum','Maximum']);table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents);mv.addWidget(table);dlg.measurements=table;records=[]
+    page=QWidget();mv=QVBoxLayout(page);note=QLabel('Frequency checks settled rising-edge periods. Delay averages both inverting transitions. tPLH and tPHL select the output edge separately. Trigger and target thresholds accept a voltage or a supply expression such as VDD/2. Edge numbers start at 1. Range checks every sample in the window. Voltage reads the last sample or the At coordinate. Reference net gives a voltage difference. Current reads a fixture voltage source, positive from + to −; AC uses magnitude. Optional limits fail the measurement when exceeded.');note.setWordWrap(True);mv.addWidget(note)
+    keys=['name','kind','node','reference','source','input','threshold','start','stop','at','min','max','trigger_threshold','target_threshold','edge_number'];table=QTableWidget(0,len(keys));table.setHorizontalHeaderLabels(['Name','Measure','Output net','Reference net','Voltage source','Input net','Threshold','Start','Stop','At','Minimum','Maximum','Trigger threshold (V)','Target threshold (V)','Trigger edge #']);table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents);mv.addWidget(table);dlg.measurements=table;records=[]
     def add(m=None):
         if m is None and kind.currentText()=='noise':
             dlg.diagnostics.kind.setCurrentIndex(dlg.diagnostics.kind.findData('noise'))
@@ -81,14 +81,38 @@ def editor(studio,original=None,*,fixture_id=None,preview=False):
         for col,key in enumerate(keys):
             if key=='kind':
                 from .saved_bench_diagnostics import MEASUREMENTS
-                w=QComboBox();w.addItems(['frequency','delay','range','voltage','current',*MEASUREMENTS]);w.setCurrentText(m[key]);table.setCellWidget(row,col,w)
+                w=QComboBox();w.addItems(['frequency','delay','tPLH','tPHL','range','voltage','current',*MEASUREMENTS]);w.setCurrentText(m[key]);table.setCellWidget(row,col,w)
             else:table.setItem(row,col,QTableWidgetItem(str(m.get(key,''))))
     for m in seed.get('measurements',[]):add(m)
     row=QHBoxLayout();b=QPushButton('Add measurement');b.clicked.connect(lambda:add());row.addWidget(b);b=QPushButton('Remove selected');row.addWidget(b)
+    delay_button=QPushButton('Add inverter delays…');row.addWidget(delay_button)
+    delay_button.setEnabled(kind.currentText()=='tran')
+    kind.currentTextChanged.connect(lambda typ:delay_button.setEnabled(typ=='tran'))
+    def add_delays():
+        from PySide6.QtWidgets import QInputDialog
+        names=[nets.item(i,0).text() for i in range(nets.rowCount()) if nets.item(i,0).checkState()==Qt.Checked]
+        if len(names)<2:
+            dlg.error.setText('Save an input and an output under Probes and startup first.');return
+        source,ok=QInputDialog.getItem(dlg,'Inverter delays','Input net',names,0,False)
+        if not ok:return
+        node,ok=QInputDialog.getItem(dlg,'Inverter delays','Output net',[n for n in names if n!=source],0,False)
+        if not ok:return
+        threshold,ok=QInputDialog.getText(dlg,'Inverter delays','Crossing voltage or expression',text='VDD/2')
+        if not ok:return
+        existing={table.item(i,0).text().casefold() for i in range(table.rowCount())}
+        for name in ('tPLH','tPHL'):
+            title=name;index=1
+            while title.casefold() in existing:index+=1;title=name+'_'+str(index)
+            add(dict(name=title,kind=name,input=source,node=node,trigger_threshold=threshold,target_threshold=threshold,edge_number=1))
+    delay_button.clicked.connect(add_delays)
     def remove():
         i=table.currentRow()
         if i>=0:table.removeRow(i);records.pop(i)
     b.clicked.connect(remove);row.addStretch();mv.addLayout(row);tabs.addTab(page,'Measurements')
+    from .setup_outputs_ui import OutputEditor
+    dlg.output_page=OutputEditor(p,selected,seed.get('outputs',[]),kind.currentText,getattr(studio,'dark',False))
+    tabs.addTab(dlg.output_page,'Outputs')
+    bench.currentIndexChanged.connect(lambda:dlg.output_page.set_cell(next(c for c in choices if c['id']==bench.currentData())))
     error=QLabel();error.setWordWrap(True);error.setProperty('role','error');v.addWidget(error);dlg.error=error;buttons=QDialogButtonBox(QDialogButtonBox.Save|QDialogButtonBox.Cancel);dlg.buttons=buttons;v.addWidget(buttons)
     def save():
         try:
@@ -111,6 +135,10 @@ def editor(studio,original=None,*,fixture_id=None,preview=False):
                     if value:m[key]=value
                     else:m.pop(key,None)
                 t['measurements'].append(m)
+            outputs=dlg.output_page.rows()
+            if outputs or 'outputs' in seed:t['outputs']=outputs
+            if original and next((v for v in studio.project.get('testbenches',[]) if v['id']==original['id']),None)!=seed:
+                raise ValueError('This testbench changed. Reopen it before saving.')
             q=clone(studio.project);q['testbenches']=[b for b in q.get('testbenches',[]) if b['id']!=t['id']]+[t]
             if dlg.implementation.pending:q.setdefault('implementation_views',[]).extend(clone(dlg.implementation.pending))
             validate(q)
