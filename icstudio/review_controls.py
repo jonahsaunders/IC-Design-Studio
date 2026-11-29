@@ -14,7 +14,7 @@ def content(dialog, title, size, sheet=False):
     if sheet and dialog.parentWidget():
         dialog.setWindowModality(Qt.WindowModal)
         if sys.platform=='darwin':
-            dialog.setWindowFlag(Qt.Sheet, True)
+            dialog.setWindowFlags((dialog.windowFlags() & ~Qt.WindowType.WindowType_Mask) | Qt.Sheet)
     layout=QVBoxLayout(dialog)
     layout.setContentsMargins(20,18,20,16)
     layout.setSpacing(12)

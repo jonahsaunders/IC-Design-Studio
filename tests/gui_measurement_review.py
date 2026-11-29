@@ -39,7 +39,7 @@ def main():
         if args.appearance:
             dark=args.appearance=='dark'
             if sys.platform=='darwin':
-                assert app.platformName()=='cocoa' and app.style().name().lower()=='macos'
+                assert app.platformName()=='cocoa' and app.style().name().lower() in ('macos','macintosh')
                 app.styleHints().setColorScheme(Qt.ColorScheme.Dark if dark else Qt.ColorScheme.Light)
                 QTest.qWait(120)
                 assert (app.styleHints().colorScheme()==Qt.ColorScheme.Dark)==dark
