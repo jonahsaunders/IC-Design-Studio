@@ -1,5 +1,18 @@
 # Chunks 1–12: progress and forecast
 
+**November 29, 2026 — 3D layout viewer second pass (LAY-23).** On experimental
+base `7dbe902`, the viewer groups camera presets, exposes keyboard navigation,
+and gives the layer stack a hideable inspector. Camera framing persists during
+display edits and refreshes of the same region. Fit uses visible geometry.
+The viewport reports stale crops and preserves the camera on renderer fallback.
+
+All eight geometry tests passed. The focused desktop check passed on Windows
+with native OpenGL and Qt's offscreen software preview. It covers PNG export,
+keyboard navigation, a synthetic pinch gesture, layer controls, and a bounded
+million-instance crop. This viewer pass is estimated 95% complete with medium
+uncertainty pending physical trackpad and VoiceOver checks on macOS. Process
+acceptance estimates carry forward.
+
 **November 29, 2026 — Experimental branch integration.** The Student Hub, project investigations and simulation setup changes share one test-plan implementation. The merged tracker preserves all three workstreams. An Icarus regression reproduced and fixed an arcade grading mismatch between the template name and the game key printed by the reference bench. All eight games now pass their cumulative repair tests on Windows while unfinished checkpoints still fail. The toggle-count bench uses explicit eight-bit XOR signals for its population count. The fixed-point PI bench compares against its real-valued reference and captures the digital DUT signals for the waveform viewer. The native system-path regression passed with the repaired designs and rejected its starter faults. This is application evidence. The process acceptance estimates below carry forward.
 
 **November 29, 2026 — Second teaching pass for the Student Hub design paths

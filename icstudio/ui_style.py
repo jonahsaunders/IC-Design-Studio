@@ -109,6 +109,14 @@ def stylesheet(dark=False):
     QWidget#documentBar { border-bottom: 1px solid %(line)s; }
     QWidget#toolStrip { border-bottom: 1px solid %(line)s; }
     QWidget#panelHeader { background: %(panel)s; border-bottom: 1px solid %(line)s; }
+    QWidget#layout3DToolbar { background: %(panel)s; border-bottom: 1px solid %(line)s; }
+    QWidget#layout3DFooter { background: %(panel)s; border-top: 1px solid %(line)s; }
+    QWidget#layout3DCamera { background: %(bg)s; border: 1px solid %(line)s; border-radius: 8px; }
+    QWidget#layout3DCamera QPushButton { padding: 3px 8px; min-width: 55px; }
+    QWidget#layout3DCamera QPushButton:checked { background: %(tint)s; border-color: %(accent)s; font-weight: 600; }
+    QWidget#layout3DCamera QPushButton:focus { border: 2px solid %(accent)s; padding: 2px 7px; }
+    QLabel#layout3DHeading { font-size: 14px; font-weight: 600; }
+    QLabel#layout3DDetail { color: %(muted)s; font-size: 12px; }
     QToolBar { background: %(panel)s; border: 0; border-bottom: 1px solid %(line)s; spacing: 6px; padding: 8px 12px; }
     QToolBar#workspaceNavigation { padding: 3px 10px; }
     QToolBar#workspaceNavigation QTabBar::tab { padding: 7px 14px; font-weight: 600; }
