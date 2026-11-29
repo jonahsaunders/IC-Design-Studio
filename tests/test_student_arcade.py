@@ -62,7 +62,11 @@ class StudentArcadeTests(unittest.TestCase):
                         row = execute(design, Path(root)/(game+str(count)), tools)
                         for key in keys[:count]:
                             unit = by_stage[game, key]
-                            evaluate(unit['steps'][0], unit, design, [row])
+                            try:
+                                evaluate(unit['steps'][0], unit, design, [row])
+                            except ValueError as exc:
+                                tail=(row['path']/'engine.log').read_text(encoding='utf-8',errors='replace').splitlines()[-15:]
+                                self.fail(f'{exc}\n'+ '\n'.join(tail))
                         if count < 4:
                             unit = by_stage[game, keys[count]]
                             with self.assertRaisesRegex(ValueError, 'reference testbench'):

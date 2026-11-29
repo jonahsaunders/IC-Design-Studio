@@ -95,6 +95,73 @@ uncertainty until the revised ngspice labs and the complete UART desktop
 path run against this candidate. This update does not close an existing
 qualification gate. See the [design sequence guide](STUDENT_DESIGN_SEQUENCES.md).
 
+**November 29, 2026 — Second Apple HIG pass for project investigations (UX-02, UX-10, EXP-01).**
+Starting from PR #98 at `1f667c3`, the workspace now opens directly from the
+assistant and identifies the pinned cell and revision. Cell review prioritizes
+failures and shows the measured value, limit and saved run together. Window-modal
+previews identify the action, recipients and scope. Reviewers and procedures
+show progress in the originating investigation. Text scales to 200% and the
+workspace remembers the setting. The [guide](AI_ASSISTANT.md#review-a-cell-and-trace-a-finding)
+shows the real first-pass Banba startup measurement. Design references include
+[Apple’s accessibility guidance](https://developer.apple.com/design/human-interface-guidelines/accessibility),
+[sheets](https://developer.apple.com/design/human-interface-guidelines/sheets) and
+[progress indicators](https://developer.apple.com/design/human-interface-guidelines/progress-indicators).
+
+Thirty focused Windows source and offscreen Qt tests passed, including keyboard
+confirmation and cancellation, excerpt validation, focus and selection after a
+refresh, persistent text sizing, and the six-case ngspice procedure. The Qt
+render was inspected in light and dark appearance, at a 480-pixel window width
+and with 200% text. Engineering estimate for this scoped UI pass is 100% in
+source. Native macOS and VoiceOver interaction remain unverified. The next
+manual check is to open a failed measurement on macOS, navigate its evidence
+with VoiceOver, then cancel and confirm a review sheet from the keyboard.
+
+**November 29, 2026 — Project AI Assistant workflows (UX-02, UX-10, EXP-01).**
+On experimental investigation base `a331514`, the desktop now saves named
+conversations with evidence, previews multi-device schematic changes with ERC,
+reviews cell findings and coverage, creates investigation design branches,
+runs named simulation procedures and delegates revision-bound reviews to
+independently configured models. The [assistant guide](AI_ASSISTANT.md#keep-an-investigation-with-the-project)
+includes the desktop commands and a GF180 Banba characterization walkthrough.
+
+Twenty-seven focused Windows source and offscreen desktop tests passed. The
+Banba procedure ran six real ngspice jobs and checked startup peak, endpoint
+line sensitivity and temperature drift. The desktop tests reopened a failed
+RC requirement, verified a real Git branch against the originating design,
+and checked that two background reviews returned to the original conversation.
+The dedicated assistant checks passed on hosted Ubuntu and Windows at
+`cee1de4`, including authenticated webhook dispatch to two model profiles.
+The broader contracts still report the existing GF180 density acceptance
+mismatch for `annotations.py`. Procedure results retain each job ID and its
+recorded measurements. Notification transport was tested with
+a controlled reply. Live provider accounts, delivery to a physical phone
+and packaged desktop acceptance remain open. The six requested workflows
+are estimated 100% implemented for experimental source.
+
+**November 29, 2026 — AI Assistant investigations (UX-02, UX-10, EXP-01).**
+On experimental base `c6a3211`, the assistant links recorded measurements to
+their saved traces and devices, follows a net or instance through the pinned
+hierarchy, and returns a one-change experiment to the original conversation.
+The [user guide](AI_ASSISTANT.md#walk-through-a-startup-failure) walks through
+the first-pass GF180 Banba startup check.
+
+Fourteen focused Windows source and offscreen Qt tests passed, including
+ngspice 46 startup at 27 and 85 °C, a cursor on the measured peak, a visit to
+`XDUT/XSTART`, and a reopened RC baseline/variant overlay. At 27 °C this
+runtime measured a 2.72424 V peak against the 0.75 V limit. The ngspice 42
+reference records 2.71929 V. The dedicated assistant checks passed on hosted
+Ubuntu and Windows at `025328b`. Cases requiring ngspice depend on runner
+availability. The repository-wide contracts still report the previously
+recorded GF180 density acceptance mismatch for `annotations.py`.
+Implementation of these three assistant features is estimated 100% complete
+for experimental source. Packaged desktop acceptance remains open.
+
+**November 29, 2026 — Timing, sweep and revision review (EXP-01, SIM-16, WAV-04/08).** The [measurement workflows](CALCULATOR_WORKFLOWS.md#set-up-and-review-a-measurement) extend `721ab5e` with graphical thresholds and retained crossing markers, scalar reductions with point coverage, baseline/candidate comparison and reusable CSV mappings. The desktop regression exercised two schematic picks, a reopened timing definition, eleven real ngspice points across two revisions, one unrun load/temperature condition and a reordered AC export. The focused regression suite passed 135 tests on Windows. These are Studio workflow checks against original examples. Full IC 25.1 feature parity and process qualification require separate evidence. The process estimates below carry forward.
+
+**November 29, 2026 — Calculator workflows for designers moving from ViVA IC 25.1.** The [task coverage table](CALCULATOR_WORKFLOWS.md#calculator-task-coverage) describes 147 registered Studio functions, expression entry, saved-test outputs, waveform families, portable file inputs and the batch runner. Acceptance here is the ability to perform the task. The follow-on from `12a1e58` adds empirical BER, rectangular eye-mask checks and waveform grouping. All 88 focused tests passed. A Windows Qt desktop run opened the calculator from the fixture history, saved an output, compared runs, and displayed a sweep and eye diagram using real ngspice 46 results. Full function coverage across the IC 25.1 release is unverified. The linked table records open workflows. Hosted source feedback on `12a1e58` exposed historical GF180 source hash mismatches. Sixteen original files from the recorded acceptance commit `2fe3c27` matched all sixteen recorded SHA-256 digests. The [snapshot manifest](validation/simulation-retained-source-2026-11-29/chunk4-manifest.json) binds those bytes for historical checks. This update concerns simulation usability. Existing process qualification estimates carry forward.
+
+**November 29, 2026 — Fixture simulation setup (EXP-01, SIM-16, WAV-08).** Based on `c6a3211`, the fixture editor links a DUT to multiple saved analyses, schematic outputs, directional delays and individual PVT or design-variable points. The [inverter exercise](ANALOG_WORKSPACE.md#try-the-inverter-load-sweep) records the conditions. A Windows Qt offscreen desktop run created a fixture, ran ngspice 46, inspected both crossing markers and overlaid a selected 40 fF point with nominal. All 42 focused source and Qt tests passed. The generic 20 fF reference measured 17.686 ps low-to-high and 17.643 ps high-to-low. Observed designer onboarding remains open. This is simulation-workflow evidence; process acceptance estimates for chunks 1–12 carry forward.
+
 **November 25, 2026 — Apple HIG second pass for the Student Hub analog
 workbench (EDU-01–08, UX-02).** On draft base `288edda`, contextual View
 and Edit commands reflect the active lesson and selection. Guide bookmarks

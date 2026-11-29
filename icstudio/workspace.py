@@ -187,15 +187,18 @@ class WorkspaceMixin:
             if hasattr(self,button_name):getattr(self,button_name).setChecked(not getattr(self,dock_name).isHidden())
 
     def apply_theme(self):
-        self.setStyleSheet(stylesheet(self.dark));t=palette(self.dark)
-        q=QPalette()
-        for role,value in [(QPalette.Window,t['panel']),(QPalette.Base,t['field']),(QPalette.AlternateBase,t['bg']),(QPalette.WindowText,t['text']),(QPalette.Text,t['text']),(QPalette.Button,t['panel']),(QPalette.ButtonText,t['text']),(QPalette.Highlight,t['tint']),(QPalette.HighlightedText,t['accent']),(QPalette.ToolTipBase,t['panel']),(QPalette.ToolTipText,t['text'])]:q.setColor(role,QColor(value))
-        app=QApplication.instance();app.setPalette(q)
-        if not hasattr(app,'studio_window_theme'):
-            app.studio_window_theme=WindowThemeObserver(app)
-        app.studio_window_theme.dark=self.dark
-        for window in app.topLevelWidgets():
-            if window.isVisible():apply_native_window_theme(window,self.dark)
+        t=palette(self.dark)
+        app=QApplication.instance()
+        if sys.platform!='darwin':
+            self.setStyleSheet(stylesheet(self.dark))
+            q=QPalette()
+            for role,value in [(QPalette.Window,t['panel']),(QPalette.Base,t['field']),(QPalette.AlternateBase,t['bg']),(QPalette.WindowText,t['text']),(QPalette.Text,t['text']),(QPalette.Button,t['panel']),(QPalette.ButtonText,t['text']),(QPalette.Highlight,t['tint']),(QPalette.HighlightedText,t['accent']),(QPalette.ToolTipBase,t['panel']),(QPalette.ToolTipText,t['text'])]:q.setColor(role,QColor(value))
+            app.setPalette(q)
+            if not hasattr(app,'studio_window_theme'):
+                app.studio_window_theme=WindowThemeObserver(app)
+            app.studio_window_theme.dark=self.dark
+            for window in app.topLevelWidgets():
+                if window.isVisible():apply_native_window_theme(window,self.dark)
         for w,name,primary in self._icons:
             try:w.setIcon(icon(name,'#ffffff' if primary else t['muted']))
             except RuntimeError:pass

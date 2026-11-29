@@ -20,6 +20,8 @@ LVT/HVT geometry, native model recognition and six source-editor device views.
 
 ## Find a complete example
 
+For a guided investigation, see the [AI Assistant user guide](AI_ASSISTANT.md#walk-through-a-startup-failure). The walkthrough follows a failed startup measurement into the schematic and compares a one-change simulation.
+
 | Circuit | Start here | Main purpose |
 |---|---|---|
 | **Supplied GF180 5 V bandgap** | [Files and three program variants](../examples/gf180-bandgap/README.md) | Startup, original 144-analysis characterization and a separate six-case compatibility test; approximately 1.2 V reference |

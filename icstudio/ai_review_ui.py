@@ -1,9 +1,10 @@
 """Context attachments, local evidence navigation and follow-up investigations."""
 import json
+from html import escape
 from types import SimpleNamespace
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog, QInputDialog, QToolButton, QVBoxLayout
-from . import ai_context, ai_investigation as investigation, ai_schematic_edits, ai_testbench
+from . import ai_context, ai_evidence, ai_investigation as investigation, ai_schematic_edits, ai_testbench
 from .model import clone
 
 
@@ -15,7 +16,16 @@ def frozen_selection(studio):
 
 
 class ReviewTools:
+    def reset_evidence(self):
+        self.investigation_id = object()
+        self.citations = {}
+        self.answer_links = {}
+        self.followed = self.comparison = self.comparison_rows = None
+
     def reset_context(self):
+        self.reset_evidence()
+        self.thread_key,self.thread_version,self.thread_title = None,0,''
+        self.project_evidence = {}
         if hasattr(self,'layout_tools'):
             self.layout_tools.reset()
         self.pinned = self.row = self.check = self.probe_ref = self.device_ref = self.suggestion = None
@@ -26,6 +36,11 @@ class ReviewTools:
 
     def reset_project(self):
         self.cancel()
+        if hasattr(self,'project_tools'):
+            self.project_tools.agents.disarm(forget=False)
+            if self.project_tools.window:
+                self.project_tools.window.close()
+            self.call_local(self.project_tools.agents.restore)
         for window in getattr(self, 'windows', [])[:]:
             window.close()
         self.reset_context()
@@ -97,6 +112,9 @@ class ReviewTools:
             self.tabs.setCurrentIndex(1)
 
     def remove_attachment(self, kind):
+        self.reset_evidence()
+        self.thread_key,self.thread_version,self.thread_title = None,0,''
+        self.project_evidence = {}
         self.turns.clear()
         self.suggestion = None
         if kind == 'run':
@@ -169,7 +187,11 @@ class ReviewTools:
             return ai_schematic_edits.prompt(self.pinned or self.studio)
         if self.row:
             detail = investigation.evidence(self.studio,self.row,self.check,self.probe_ref,self.device_ref)
+            self.citations = ai_evidence.citations(self.row, self.check, self.probe_ref, detail.get('connected_devices', []))
+            detail['citations'] = {f'[[e:{k}]]': item.label for k,item in self.citations.items()}
             prompt = ('Investigate the attached saved simulation. Cite measured values, limits, units and operating conditions. '
+                      'Insert the supplied [[e:...]] token inline for each observation. Studio displays its recorded value. '
+                      'Label an unverified cause as a hypothesis. '
                       'Separate observations from hypotheses. For suspected bias problems name the operating-point quantity '
                       'or analysis that could confirm the cause. Identify missing evidence. For a proposed experiment, '
                       'optionally end with a fenced experiment block containing exactly {"target":"listed parameter","value":"new number"}. '
@@ -190,7 +212,99 @@ class ReviewTools:
                 prompt += ('\n\nFor a proposed comparison, optionally end with a fenced experiment block containing '
                            '{"target":"listed parameter","value":"new value"}. Choose a single change.\n'+
                            json.dumps(dict(list(permitted.items())[:96])))
+        if self.row or action == 'circuit':
+            recipes = ['Characterize voltage reference',*self.project_tools.store().procedures()]
+            prompt += ('\nYou can offer [[review-cell]] or [[procedure:exact name]]. The engineer reviews the '
+                       'operation before running it. Available procedures: '+json.dumps(recipes,ensure_ascii=False))
+            prompt += ('\nTo inspect connectivity, offer [[net:exact name]] or [[instance:full/path]] '
+                       'from the pinned design. The user can open the connection and ask a follow-up.')
+            job = self.experiment_source()
+            detail = self.followed
+            if detail is None and job:
+                focus = self.default_connection()
+                if focus:
+                    try:
+                        detail = ai_evidence.follow(job['project'], job['cell'], *focus)
+                    except ValueError:
+                        pass  # Some saved engine probes have no corresponding schematic net.
+            if detail:
+                prompt += '\nPinned connectivity\n' + json.dumps(detail, ensure_ascii=False)
+            if self.comparison:
+                prompt += ('\nMeasured one-change experiment. Cite the recorded outcomes and identify missing '
+                           'measurements.\n' + json.dumps(self.comparison, ensure_ascii=False))
         return prompt
+
+    def default_connection(self):
+        if self.row:
+            probes = [self.probe_ref] if self.probe_ref else investigation.references(
+                self.check['definition'] if self.check else {})
+            if len(probes) == 1 and probes[0][0] == 'voltage':
+                return 'net', probes[0][1]
+        else:
+            ctx = self.pinned or self.studio
+            if ctx.net:
+                return 'net', ctx.net
+            if len(ctx.selection) == 1:
+                item = next((d for d in ctx.cell['devices'] if d['id'] == ctx.selection[0]), {})
+                if item.get('kind') == 'X' and not item.get('array'):
+                    return 'instance', item['name']
+                wire = next((w for w in ctx.cell.get('wires', []) if w['id'] == ctx.selection[0]), {})
+                if wire.get('net'):
+                    return 'net', wire['net']
+
+    def choose_connection(self):
+        job = self.experiment_source()
+        if not job:
+            return
+        tree = investigation.contexts(job['project'], job['cell'])
+        choices = sorted({('net', n) for ctx in tree for n in ctx['nets'].values()} |
+                         {('instance', ctx['path'][:-1]) for ctx in tree if ctx['path']})
+        labels = [kind.title()+' · '+name for kind,name in choices]
+        if labels:
+            label, ok = QInputDialog.getItem(self, 'Follow connection', 'Pinned net or instance', labels, 0, False)
+            if ok:
+                self.follow_connection(*choices[labels.index(label)])
+
+    def follow_connection(self, kind, name):
+        from .canvas import Canvas
+        from PySide6.QtWidgets import QComboBox, QLabel
+        if self.reply is not None:
+            return
+        job = self.experiment_source()
+        if not job:
+            return
+        project = job['project']
+        detail = ai_evidence.follow(project, job['cell'], kind, name)
+        rows = detail.get('components', detail.get('connected', []))
+        win = QDialog(self.studio)
+        win.setWindowTitle(f'{kind.title()} {name} · revision {project["revision"]}')
+        win.resize(720, 540)
+        layout = QVBoxLayout(win)
+        caption = QLabel(f'{len(rows)} connected objects shown · {detail["omitted"]} omitted')
+        layout.addWidget(caption)
+        selector = QComboBox()
+        selector.setAccessibleName('Connected instance and pins')
+        layout.addWidget(selector)
+        canvas = Canvas('schematic')
+        canvas.dark = self.studio.dark
+        canvas.setAccessibleName('Read-only schematic from the pinned revision')
+        layout.addWidget(canvas, 1)
+        def select(index):
+            if index >= 0:
+                item = rows[index]
+                cell = next(c for c in project['cells'] if c['id'] == item['cell_id'])
+                canvas.set_data(clone(cell), project['pdk'], selection=[item['object']], immutable=True)
+                canvas.fit()
+                canvas.update()
+        selector.currentIndexChanged.connect(select)
+        for item in rows:
+            pins = item['pins']
+            terminals = ', '.join(f'{p}={n}' for p,n in pins.items()) if isinstance(pins,dict) else ', '.join(pins)
+            selector.addItem(item['instance']+' · '+terminals)
+        self.followed = detail
+        self.update_preview()
+        self.open_window(win)
+        self.status.setText(f'{kind.title()} {name} is attached to your next question.')
 
     def prompt_text(self, *, typing=False):
         # A keystroke changes only the question. Refresh and Send always resolve
@@ -199,6 +313,9 @@ class ReviewTools:
             self.context_prompt = None
             self.context_prompt = self.base_prompt()
         prompt = self.context_prompt
+        if self.project_evidence:
+            from .ai_project_tools import prompt_evidence
+            prompt += '\nInvestigation records\n'+prompt_evidence(self.project_evidence)
         if self.note.text().strip():
             prompt += '\n\nQuestion\n' + self.note.text().strip()
         if self.turns:
@@ -231,10 +348,81 @@ class ReviewTools:
         text, self.suggestion = investigation.split_suggestion(answer, options)
         self.turns.append((self.pending_question, text))
         self.turns = self.turns[-6:]
-        display = (text if len(self.turns)==1 else '\n\n'.join(q+'\n'+a for q,a in self.turns))
-        self.answer.setPlainText(display)
+        self.render_explanation()
         self.answer.verticalScrollBar().setValue(self.answer.verticalScrollBar().maximum())
         self.update_evidence()
+        self.call_local(lambda:self.project_tools.checkpoint('turn',dict(question=self.pending_question,answer=text)))
+
+    def render_explanation(self):
+        self.answer_links = {}
+        content = []
+        for question, answer in self.turns:
+            if len(self.turns) > 1:
+                content.append('<b>'+escape(question)+'</b>')
+            content.append(ai_evidence.answer_html(answer, self.citations, self.answer_links))
+        if self.citations and self.turns and not any(isinstance(x, ai_evidence.Citation) for x in self.answer_links.values()):
+            tokens = '  '.join('[[e:'+key+']]' for key in list(self.citations)[:3])
+            content.append(ai_evidence.answer_html(tokens, self.citations, self.answer_links))
+        if self.comparison:
+            data = self.comparison
+            content.append('<b>Experiment · '+escape(str(data['parameter']))+'</b> · '+
+                           escape(str(data['original']))+' → '+escape(str(data['proposed'])))
+            if data['question']:
+                content.append(escape(data['question']))
+            for label in ('baseline','variant'):
+                run = data[label]
+                lines = [m['name']+' · '+ai_evidence.reading(m, m['unit'])+
+                         (f' (Δ {m["delta"]:+.6g} {m["unit"]})' if 'delta' in m else '')
+                         for m in run['measurements']]
+                if run['omitted']:
+                    lines.append(f'{run["omitted"]} more measurements in the saved run')
+                content.append(escape(label.title()+' · '+run['state'])+'<br>'+
+                               '<br>'.join(escape(line) for line in lines or ['No recorded measurements']))
+            if len(self.comparison_rows or [])==2 and all(r.get('result') for r in self.comparison_rows):
+                content.append('<a href="studio:overlay">Open waveform overlay</a>')
+        self.answer.setHtml('<p>'+'</p><p>'.join(content)+'</p>')
+
+    def open_answer_link(self, url):
+        if url.scheme() != 'studio':
+            return
+        key = url.path()
+        if key == 'overlay' and self.comparison_rows:
+            from .ai_trial_ui import Overlay
+            win = QDialog(self.studio)
+            win.setWindowTitle('Experiment waveforms')
+            win.resize(760, 590)
+            overlay = Overlay(self.studio)
+            QVBoxLayout(win).addWidget(overlay)
+            overlay.display(*self.comparison_rows, self.check['definition'] if self.check else None, self.probe_ref)
+            self.open_window(win)
+            return
+        item = self.answer_links.get(key)
+        if item=='review-cell':
+            self.project_tools.show()
+            self.project_tools.window.tabs.setCurrentIndex(1)
+            self.project_tools.review()
+        elif isinstance(item,str) and item.startswith('procedure:'):
+            self.project_tools.show()
+            win = self.project_tools.window
+            win.reload_recipes()
+            index = win.recipes.findText(item.split(':',1)[1],Qt.MatchExactly)
+            if index<0:
+                raise ValueError('This procedure is unavailable in the current project.')
+            win.tabs.setCurrentIndex(2)
+            win.recipes.setCurrentIndex(index)
+            win.run_recipe()
+        elif isinstance(item, str):
+            self.follow_connection(*item.split(':', 1))
+        elif isinstance(item, ai_evidence.Citation):
+            from .analog_run_ui import RunInspector
+            inspector = self.open_window(RunInspector(self.studio, item.row))
+            inspector.focus_requirement(item.definition)
+            if 'device' not in item.definition:
+                if investigation.trace_view(inspector.wave, item.definition):
+                    ai_evidence.mark_sample(inspector.plot, item)
+                else:
+                    inspector.plot.set_result(None, [])
+                    inspector.note.setText(item.label+' · No matching saved waveform.')
 
     def update_evidence(self):
         row = self.current_row()
@@ -266,6 +454,7 @@ class ReviewTools:
         self.device_button.setEnabled(bool(self.related_devices))
         self.pass_button.setEnabled(bool(self.passing))
         source = self.experiment_source()
+        self.follow_button.setVisible(bool(source))
         self.experiment_button.setEnabled(bool(source and investigation.parameters(source)))
         self.compare_button.setEnabled(self.pass_button.isEnabled() or self.experiment_button.isEnabled())
         if not row and self.pinned:
@@ -326,8 +515,20 @@ class ReviewTools:
         for key in ('case','comparison_conditions','comparison_supply','comparison_supply_cell'):
             if key in job:
                 prepared[key] = clone(job[key])
-        self.open_window(Trial(self.studio,prepared,row['name'] if row else (self.pinned or self.studio).cell['name'],
-                               suggestion=self.suggestion,definition=self.check['definition'] if self.check else None))
+        trial = Trial(self.studio,prepared,row['name'] if row else (self.pinned or self.studio).cell['name'],
+                      suggestion=self.suggestion,definition=self.check['definition'] if self.check else None)
+        origin = self.investigation_id
+        question = self.turns[-1][0] if self.turns else self.note.text()
+        def attach(change, rows):
+            if origin is self.investigation_id:
+                self.comparison = ai_evidence.comparison(*change, rows)
+                self.comparison['question'] = question
+                self.comparison_rows = rows
+                self.call_local(lambda:self.project_tools.checkpoint('experiment',self.comparison))
+                self.render_explanation()
+                self.update_preview()
+        trial.comparison_completed.connect(attach)
+        self.open_window(trial)
 
     def edit_fixture(self):
         from .ai_fixture_ui import FixtureEditor

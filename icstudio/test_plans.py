@@ -10,6 +10,7 @@ MAX_INTERACTIVE_CASES = 200
 def case_count(plan):
     """Count the actual expansion; digital tests have no analog conditions."""
     analog = len(plan.get('corners', []))*len(plan.get('temperatures', []))*max(1,len(plan.get('voltages', [])))
+    analog *= len((plan.get('sweep') or {}).get('values', [])) or 1
     trials=(plan.get('statistics') or {}).get('count',1)
     return sum(1 if entry.get('engine') == 'digital' else analog*trials for entry in plan.get('entries', []))
 
@@ -47,6 +48,15 @@ def validate_plans(project):
         from .design_ops import parameters
         parameters({**project.get('parameters',{}),**variables})
         if type(plan.get('compare_layout',False)) is not bool:raise ValueError('Choose whether to compare schematic and post-layout results.')
+        sweep = plan.get('sweep')
+        if sweep is not None:
+            if not isinstance(sweep,dict) or sweep.get('variable') not in project.get('parameters',{}):
+                raise ValueError('Choose a project design variable to sweep.')
+            values = sweep.get('values')
+            if not isinstance(values,list) or not values or len(values)>MAX_PLAN_CASES:
+                raise ValueError('Enter a bounded list of sweep values.')
+            if len(set(map(scalar,values))) != len(values):
+                raise ValueError('Sweep values must be distinct.')
         entries=plan.get('entries',[])
         if not isinstance(entries,list) or not 1<=len(entries)<=30:raise ValueError('Choose 1–30 tests in a plan.')
         entry_ids=set()
@@ -57,7 +67,7 @@ def validate_plans(project):
             if entry.get('engine') not in ('builtin','ngspice','digital'):raise ValueError('Unknown test plan engine.')
             settings=entry.get('settings',{})
             if entry.get('engine')=='digital':
-                if variables:raise ValueError('Use a separate analog plan for analog design-variable overrides.')
+                if variables or sweep:raise ValueError('Use a separate analog plan for analog design-variable overrides.')
                 from .digital_design import config
                 from .digital_regression import validate_tests
                 if not config(project,entry['cell']):raise ValueError('A test plan references a cell without RTL.')
@@ -89,7 +99,18 @@ def prepare(project,plan,prepare_job):
     return list(iter_prepare(project,plan,prepare_job))
 
 
-def iter_prepare(project,plan,prepare_job,group=None):
+def operating_points(plan):
+    sweep = plan.get('sweep') or {}
+    for entry in plan['entries']:
+        if entry['engine'] == 'digital':
+            yield entry, 'RTL', None, None, None
+        else:
+            for corner,temp,voltage,value in itertools.product(plan['corners'],plan['temperatures'],
+                    plan.get('voltages') or [None], sweep.get('values') or [None]):
+                yield entry, corner, temp, voltage, value
+
+
+def iter_prepare(project,plan,prepare_job,group=None,selected=None):
     """Expand shared seeded trials across all saved tests and PVT conditions."""
     from .campaign_statistics import configuration,samples
     from .analog_optimizer import set_target,get_target
@@ -97,37 +118,38 @@ def iter_prepare(project,plan,prepare_job,group=None):
     source=clone(project);source.setdefault('parameters',{}).update(clone(plan.get('variables',{})))
     spec=configuration(source,plan)
     if spec is None:
-        yield from _iter_conditions(project,plan,prepare_job,group)
+        yield from _iter_conditions(project,plan,prepare_job,group,selected=selected)
         return
-    base=design_digest(project);group=group or uid();index=0
+    base=design_digest(project);group=group or uid()
     conditions=clone(plan);conditions.pop('statistics',None);conditions['variables']={}
     for trial,changes in samples(source,plan,spec):
+        count = case_count(conditions)
+        offset = (trial-1)*count
+        indices = None if selected is None else {i-offset for i in selected if offset<i<=offset+count}
+        if indices == set():continue
         sample=clone(source)
         for target,value in changes.items():set_target(sample,spec['cell'],target,value)
-        for job in _iter_conditions(sample,conditions,prepare_job,group,invalid_base=source):
+        for job in _iter_conditions(sample,conditions,prepare_job,group,invalid_base=source,selected=indices):
             for target,value in changes.items():
                 if job.get('preparation_error'):break
                 if not math.isclose(get_target(job['project'],spec['cell'],target),value,rel_tol=1e-12,abs_tol=1e-30):
                     raise ValueError('A PVT or plan override masks the statistical target '+target+'. Choose distinct PVT supply and statistical targets.')
-            index+=1;case=job['case'];case.update(index=index,base_design_hash=base,plan_hash=digest(plan),variables=clone(plan.get('variables',{})))
+            case=job['case'];case.update(index=offset+case['index'],base_design_hash=base,plan_hash=digest(plan),variables=clone(plan.get('variables',{})))
             case['labels'].update(trial=trial,seed=spec['seed'])
             case['statistics']={k:clone(spec[k]) for k in ('kind','seed','cell','sampling','model','model_evidence','scope') if k in spec}
             case['statistics'].update(trial=trial,changes=clone(changes),configuration_hash=digest(spec))
             yield job
 
 
-def _iter_conditions(project,plan,prepare_job,group=None,invalid_base=None):
+def _iter_conditions(project,plan,prepare_job,group=None,invalid_base=None,selected=None):
     """Yield one immutable job at a time without building the Cartesian product."""
     from .studies import set_target, supply_targets
     from .pdks import model_lines
     from .model import validate
     validate_plans({**project,'test_plans':[plan]})
     group=group or uid();base=design_digest(project)
-    conditions=itertools.chain.from_iterable(
-        [(entry,'RTL',None,None)] if entry['engine']=='digital' else
-        itertools.product([entry],plan['corners'],plan['temperatures'],plan.get('voltages') or [None])
-        for entry in plan['entries'])
-    for index,(entry,corner,temp,voltage) in enumerate(conditions,1):
+    for index,(entry,corner,temp,voltage,sweep_value) in enumerate(operating_points(plan),1):
+        if selected is not None and index not in selected:continue
         if entry['engine']=='digital':
             job=prepare_job(clone(entry['settings']),'digital',clone(project),entry['cell'])
             job['case']={'group':group,'index':index,'plan_id':plan['id'],'plan_name':plan['name'],
@@ -135,6 +157,7 @@ def _iter_conditions(project,plan,prepare_job,group=None,invalid_base=None):
                 'labels':{'corner':'RTL','temperature':None,'voltage':None}}
             job['case']['fingerprint']=digest({k:v for k,v in job.items() if k!='case'});yield job;continue
         p=clone(project);p.setdefault('parameters',{}).update(clone(plan.get('variables',{})));settings=clone(entry['settings']);temp=scalar(temp)
+        if sweep_value is not None:p['parameters'][plan['sweep']['variable']]=sweep_value
         from .native_spice import native
         if native(p):
             from .native_analysis import corner_sections
@@ -167,6 +190,8 @@ def _iter_conditions(project,plan,prepare_job,group=None,invalid_base=None):
                      'entry_id':entry['id'],'test_name':entry['name'],'kind':'test_plan','base_design_hash':base,'plan_hash':digest(plan),
                      'variables':clone(plan.get('variables',{})),
                      'labels':{'corner':corner,'temperature':temp,'voltage':scalar(voltage) if voltage is not None else None}}
+        if sweep_value is not None:
+            job['case']['labels'].update(sweep=plan['sweep']['variable'],sweep_value=scalar(sweep_value))
         job['case']['fingerprint']=digest({k:v for k,v in job.items() if k!='case'})
         yield job
 
@@ -181,6 +206,8 @@ def requirements(job):
     if bench:
         from .saved_bench_diagnostics import MEASUREMENTS
         rows += [dict(m,definition=digest(m),measurement=True,unit=MEASUREMENTS.get(m['kind'],'A' if m['kind']=='current' else 'V' if m['kind'] in ('voltage','range') else 'Hz' if m['kind']=='frequency' else 's')) for m in bench.get('measurements',[])]
+        rows += [dict(output,definition=digest(output),measurement=True)
+                 for output in bench.get('outputs',[]) if output['save']]
     if job['settings']['type']=='silicon':
         from .silicon_flow import STAGES
         if job['settings'].get('testbench'):
@@ -191,6 +218,28 @@ def requirements(job):
         rows += [dict(name=stage.replace('_',' '),stage=stage,check=True,definition=digest(['physical stage',stage]),unit='') for stage in STAGES]
         rows += [dict(name='Physical workflow',stage='workflow',check=True,definition=digest(['physical workflow status']),unit='')]
     return rows
+
+
+def recorded_requirement(spec, result):
+    """Resolve a requirement against a saved analog, digital or physical result."""
+    if spec.get('digital') and result.get('result_type')=='digital':
+        return {'status':'passed','value':1}
+    if spec.get('stage'):
+        physical=result.get('silicon_report',{})
+        if spec['stage']=='workflow':
+            return physical
+        stage_name={'schematic':'schematic_simulation','post-layout':'post_layout_simulation'}.get(spec['stage'],spec['stage'])
+        stage=next((s for s in physical.get('stages',[]) if s['name']==stage_name),{})
+        if spec.get('check'):
+            return stage
+        items=stage.get('evidence',{}).get('measurements' if spec.get('measurement') else 'specifications',[])
+        return next((r for r in items if r['name']==spec['source_name']),None)
+    items=result.get('specifications') or []
+    if spec.get('measurement'):
+        items=result.get('measurements') or []
+        if isinstance(items,dict):
+            items=items.get('measurements',[])
+    return next((r for r in items if r['name']==spec['name']),None)
 
 
 def matrix(rows,group):
@@ -206,21 +255,10 @@ def matrix(rows,group):
         if condition not in conditions:conditions.append(condition)
         expected=requirements(job)
         if not expected:expected=[dict(name='No saved requirements',definition='missing',unit='')]
-        specs=row.get('result',{}).get('specifications',[])
-        measurements=row.get('result',{}).get('measurements',{}).get('measurements',[])
-        physical=row.get('result',{}).get('silicon_report',{})
         for spec in expected:
             key=(case['entry_id'],spec['name'],spec['definition'],bool(spec.get('measurement')))
             item=items.setdefault(key,dict(key=key,test=case['test_name'],name=spec['name'],unit=spec.get('unit',''),definition=spec,values={}))
-            results=measurements if spec.get('measurement') else specs
-            actual=next((r for r in results if r['name']==spec['name']),None)
-            if spec.get('digital') and row.get('result',{}).get('result_type')=='digital':
-                actual={'status':'passed','value':1}
-            if spec.get('stage'):
-                stage_name={'schematic':'schematic_simulation','post-layout':'post_layout_simulation'}.get(spec['stage'],spec['stage'])
-                stage=next((s for s in physical.get('stages',[]) if s['name']==stage_name),{})
-                actual=stage if spec.get('check') else next((m for m in stage.get('evidence',{}).get('measurements' if spec.get('measurement') else 'specifications',[]) if m['name']==spec['source_name']),None)
-                if spec['stage']=='workflow':actual=physical
+            actual=recorded_requirement(spec,row.get('result') or {})
             state=row['state'].upper()
             if state=='COMPLETE':state='ERROR' if actual is None else {'passed':'PASS','failed':'FAIL','blocked':'FAIL','not_run':'NOT RUN','running':'RUNNING'}.get(actual.get('status'),actual.get('status','ERROR'))
             elif state in ('FAILED','CANCELLED'):state='ERROR' if state=='FAILED' else state
@@ -232,13 +270,16 @@ def matrix(rows,group):
 
 def condition_key(labels):
     base=tuple(labels.get(k) for k in ('corner','temperature','voltage'))
+    if 'sweep' in labels:
+        return base+(labels.get('trial'),labels.get('seed'),labels['sweep'],labels['sweep_value'])
     return base+(labels['trial'],labels.get('seed')) if 'trial' in labels else base
 
 
 def condition_name(condition):
     c,t,v=condition[:3]
     text='RTL simulation' if t is None else f'{c} / {t:g} °C'+(f' / {v:g} V' if v is not None else '')
-    if len(condition)>3:text+=f' / trial {condition[3]} / seed {condition[4]}'
+    if len(condition)>5:text+=f' / {condition[5]}={condition[6]:g}'
+    if len(condition)>3 and condition[3] is not None:text+=f' / trial {condition[3]} / seed {condition[4]}'
     return text
 
 

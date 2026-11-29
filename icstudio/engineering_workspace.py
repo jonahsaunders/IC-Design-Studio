@@ -191,16 +191,48 @@ class EngineeringWorkspaceMixin:
         panel.raise_()
         return panel
 
-    def wavecalc_dialog(self):
-        from .wavecalc import plot_result,parse
-        if not self.result:raise ValueError('Open a completed run before calculating waveforms.')
-        dlg=QDialog(self);dlg.setWindowTitle('Waveform calculator');dlg.resize(1100,780);v=QVBoxLayout(dlg);owner_id=self.cid;project_id=self.project['id'];source=self.result
-        label=QLabel('Use V("out"), I("V1"), abs(), phase(), db20(), deriv(), integ() and fft(). FFT uses a Hann window, amplitude correction and zero padding; uniformly sampled time data is required.');label.setWordWrap(True);v.addWidget(label)
+    def calculator_file(self):
+        from .calculator_files import digital_signal
+        from .digital_waveform import read_vcd
+        from PySide6.QtWidgets import QInputDialog
+        path,_=QFileDialog.getOpenFileName(self,'Open calculator samples','','Waveform data (*.csv *.vcd)')
+        if not path:return
+        if path.lower().endswith('.vcd'):
+            vcd=read_vcd(path)
+            name,ok=QInputDialog.getItem(self,'Digital signal','Unsigned logic signal',
+                                         [row['name'] for row in vcd['signals']],0,False)
+            if not ok:return
+            source=digital_signal(vcd,name)
+        else:
+            from .import_preview_ui import ImportPreview
+            preview=ImportPreview(self,path,self.settings)
+            if preview.exec()!=QDialog.Accepted:return
+            source=preview.source
+        return self.wavecalc_dialog(source)
+
+    def wavecalc_dialog(self,source=None,definition=None):
+        from .wavecalc import plot_result,parse,evaluate,display_unit
+        from .calculator_ui import add_builder,compare_runs,signal_expressions
+        if not isinstance(source,dict):source=self.result
+        if not source:return self.calculator_file()
+        from .review_controls import content
+        dlg=QDialog(self);v=content(dlg,'Waveform calculator',(1100,780))
+        project_id=self.project['id']
+        bench=next((b for b in self.project.get('testbenches',[]) if b['id']==source.get('testbench_id')),None)
+        owner_id=bench['bench_cell'] if bench else source.get('cell_id') or self.cid
+        owner=next((c for c in self.project['cells'] if c['id']==owner_id),{})
+        from .calculator_stack import ExpressionStack
+        memory=ExpressionStack()
+        first=next(signal_expressions(source),'x')
+        if source.get('phase') or source.get('rf_network'):
+            first='abs('+first+')'
         table=self.simulation_table(['Panel name','Expression']);table.setEditTriggers(QAbstractItemView.AllEditTriggers);table.setMaximumHeight(135);v.addWidget(table);dlg.expression_table=table
         def add(row=None):
-            index=table.rowCount();table.insertRow(index);row=row or {'name':'Panel '+str(index+1),'expression':'V('+json.dumps(next(iter(source['traces'])))+')'}
+            index=table.rowCount();table.insertRow(index);row=row or {'name':'Panel '+str(index+1),'expression':first}
             for j,k in enumerate(('name','expression')):table.setItem(index,j,QTableWidgetItem(row[k]))
-        for row in self.cell.get('plot_layouts',[]) or [{'name':'Output','expression':'V('+json.dumps(next(iter(source['traces'])))+')'}]:add(row)
+        panels=[definition] if definition else owner.get('plot_layouts',[]) or [{'name':'Output','expression':first}]
+        for row in panels:add(row)
+        add_builder(v,table,source,add,self)
         linked=QCheckBox('Link X zoom and pan for panels with the same axis');linked.setChecked(True);v.addWidget(linked)
         area=QScrollArea();area.setWidgetResizable(True);host=QWidget();plots_layout=QVBoxLayout(host);area.setWidget(host);v.addWidget(area,1);error=QLabel();error.setWordWrap(True);v.addWidget(error);plots=[]
         def rows():return [{'name':table.item(i,0).text().strip(),'expression':table.item(i,1).text().strip()} for i in range(table.rowCount())]
@@ -214,20 +246,104 @@ class EngineeringWorkspaceMixin:
             try:
                 definitions=rows()
                 if not 1<=len(definitions)<=12:raise ValueError('Use 1–12 waveform panels.')
-                waves=[plot_result(source,r['expression'],r['name']) for r in definitions]
+                calculations=[]
+                for row in definitions:
+                    try:
+                        signal=evaluate(row['expression'],source)
+                        if signal.x is None:
+                            number=signal.values[0]
+                            value=f"{number:.8g} {display_unit(row['expression'],signal)}"
+                        else:value=plot_result(source,row['expression'],row['name'],signal)
+                        memory.remember(row['expression'])
+                    except (ValueError,ArithmeticError) as exc:value='Unavailable · '+str(exc)
+                    calculations.append((row['name'],value))
                 while plots_layout.count():plots_layout.takeAt(0).widget().deleteLater()
                 plots.clear()
                 from .waveform_tools import WaveformTools
-                for wave in waves:
+                dlg.scalar_values={}
+                for name,wave in calculations:
+                    if isinstance(wave,str):
+                        readout=QLabel(name+' · '+wave);readout.setTextFormat(Qt.PlainText);readout.setTextInteractionFlags(Qt.TextSelectableByMouse)
+                        plots_layout.addWidget(readout);dlg.scalar_values[name]=wave;continue
                     plot=LinkedPlot();plot.dark=self.dark;plot.set_result(wave);plot.link_views=link;plots.append(plot);plots_layout.addWidget(QLabel(next(iter(wave['traces']))));plots_layout.addWidget(WaveformTools(plot,self));plots_layout.addWidget(plot)
                 dlg.plots=plots;error.clear()
             except Exception as exc:error.setText(str(exc))
         def save():
-            if self.project['id']!=project_id or self.cid!=owner_id:raise ValueError('The active cell changed. Reopen the calculator.')
+            if (self.project['id']!=project_id or source.get('project_id',project_id)!=project_id or
+                    not any(c['id']==owner_id for c in self.project['cells'])):
+                raise ValueError('Reopen the calculator for the result’s original project and cell.')
             definitions=rows()
             for row in definitions:parse(row['expression'])
             self.commit(lambda p:next(c for c in p['cells'] if c['id']==owner_id).update(plot_layouts=definitions),'Save plot layout');error.setText('Plot definitions saved with this cell.')
-        self.engineering_buttons(v,[('Add panel',add),('Remove panel',lambda:table.removeRow(table.currentRow())),('Calculate / plot',render),('Save plot layout',save)])
+        def family():
+            dlg.family_results=compare_runs(dlg,self,source,rows())
+        def chart():
+            from .calculator_charts_ui import ChartDialog
+            row=max(0,table.currentRow())
+            expression=table.item(row,1).text() if table.rowCount() else first
+            dlg.chart_dialog=ChartDialog(dlg,source,expression,list(signal_expressions(source)))
+            dlg.chart_dialog.show()
+        def open_stack():
+            from .calculator_stack_ui import StackDialog
+            def current():
+                if not table.rowCount():raise ValueError('Add a panel first.')
+                return table.item(max(0,table.currentRow()),1).text()
+            def use(expr):
+                if not table.rowCount():add()
+                table.setItem(max(0,table.currentRow()),1,QTableWidgetItem(expr))
+                render()
+            dlg.stack_dialog=StackDialog(dlg,memory,current,use);dlg.stack_dialog.show()
+        def save_output():
+            from .calculator_ui import save_fixture_output
+            if self.project['id']!=project_id:raise ValueError('Reopen the calculator for this project.')
+            definitions=rows()
+            if not definitions:raise ValueError('Add a calculator expression first.')
+            save_fixture_output(self,source,definitions[max(0,table.currentRow())])
+            error.setText('Output saved to the originating testbench for future runs.')
+        def timing():
+            from .timing_editor_ui import TimingDialog
+            from .timing_editor import decode
+            index=max(0,table.currentRow())
+            current=rows()[index] if table.rowCount() else {}
+            definition=current if decode(current.get('expression','')) else None
+            saved=next((r['job'] for r in self.run_manager.rows if r.get('result') is source),None)
+            snapshot=saved['project'] if saved else self.project
+            cell=next((c for c in snapshot['cells'] if c['id']==owner_id),None)
+            if not saved or snapshot['id']!=source.get('project_id'):cell=None
+            editor=TimingDialog(dlg,snapshot,cell,source,definition,self.dark)
+            if editor.exec()==QDialog.Accepted:
+                if not table.rowCount():add()
+                for col,key in enumerate(('name','expression')):table.setItem(index,col,QTableWidgetItem(editor.definition[key]))
+                render()
+        def review():
+            from .history_review_ui import HistoryReview
+            if not bench:raise ValueError('Open a saved fixture result to review testbench histories.')
+            index=max(0,table.currentRow())
+            expr=table.item(index,1).text() if table.rowCount() else ''
+            rid=next((r['id'] for r in self.run_manager.rows if r.get('result') is source),None)
+            dlg.history_review=HistoryReview(dlg,self,owner_id,run_id=rid,expr=expr)
+            dlg.history_review.show()
+        def sweep_family():
+            from .calculator_family_ui import FamilyDialog
+            from .calculator_ui import compatible_runs
+            dlg.sweep_family=FamilyDialog(dlg,compatible_runs(self,source),[r['expression'] for r in rows()])
+            dlg.sweep_family.show()
+        dlg.compare_runs=family;dlg.open_chart=chart;dlg.open_family=sweep_family;dlg.save_output=save_output
+        from .review_controls import action_menu
+        from PySide6.QtWidgets import QPushButton
+        controls=QHBoxLayout();v.addLayout(controls)
+        for title,items in [
+            ('Panels',[('Add panel',add),('Remove selected panel',lambda:table.removeRow(table.currentRow())),('Save plot layout',save)]),
+            ('Tools',[('Open CSV / VCD…',self.calculator_file),('Charts…',chart),('Stack / history…',open_stack),
+                      ('Compare saved runs',family),('Sweep families…',sweep_family),('Review testbench histories…',review)])]:
+            controls.addWidget(action_menu(title,items,self.guard))
+        controls.addStretch()
+        for title,fn in [('Timing measurement…',timing),('Save output to testbench',save_output),('Calculate',render)]:
+            button=QPushButton(title);button.setAutoDefault(False);controls.addWidget(button)
+            button.clicked.connect(lambda checked=False,fn=fn:self.guard(fn))
+            if fn==save_output:button.setEnabled(bench is not None)
+            if fn==timing:button.setEnabled(source.get('settings',{}).get('type')=='tran')
+            if fn==render:button.setProperty('role','primary');button.setDefault(True)
         dlg.render_plots=render;self._wavecalc_dialog=dlg;render();dlg.show();return dlg
 
     def case_dialog(self,kind):

@@ -1,8 +1,37 @@
-# AI Assistant
+# AI Assistant user guide
+
+Use the assistant to investigate a circuit, trace a connection, or test a change against a measured requirement. To follow the worked example below, use a build containing the assistant investigation changes from the experimental branch and configure ngspice in **Tools → Engine diagnostics and paths**.
+
+| I want to… | Where to start |
+| --- | --- |
+| Explain a component or signal | Right-click the schematic selection and choose **Ask About This…**. |
+| Understand a missed limit | Right-click the requirement in Results and choose **Ask About This…**. |
+| Test an idea | From the answer, choose **Compare → Compare One Change…**. |
+| Change the schematic | Select the parts or wire, then choose **Request a Change…**. |
+| Build a fixture | Choose **Create a testbench** in the assistant. |
+| Investigate layout or get help with a lesson | Use **Ask About This…** on a layout finding or **Ask Resisty…** in Student Hub. |
+
+## Connect a model
 
 Open **Tools → AI Assistant…** and choose **Set Up…**. Choose a provider and enter a text model ID or deployment name available to your account. To change it later, open **Options → Connection Settings…**. Studio remembers your model and endpoint on this computer. A key or access token entered in the dialog lasts for the current Studio session. The dialog also shows the environment variable you can set before starting Studio.
 
 The **Request** tab summarizes the selected components, connections or saved run. Expand **Full request** to read the exact text, including any follow-up history. **Send** shares that text with the selected provider.
+
+## Walk through a startup failure
+
+1. Open a copy of the **first-pass** [GF180 Banba project](../examples/gf180-banba/README.md). In **Analysis → Simulation Explorer**, highlight **Banba power-on startup** and choose **Run selected setup**. When it finishes, open the saved run and find **Startup overshoot limit**.
+2. Right-click that requirement, choose **Ask About This…**, and ask *“VREF settles near 0.6 V. Which startup check failed? Show where and suggest one experiment.”* The recorded reference passes the final-voltage window of 0.5–0.7 V at 0.59591 V. The same transient peaks at 2.71929 V against a 0.75 V ceiling. Use the values from your own run when comparing results. [Reference measurements](../examples/gf180-banba/validation.json)
+3. In **Answer**, click the linked **Startup overshoot limit** reading. Studio opens the run and revision behind the link. For a supported minimum, maximum, or final-value expression, an X marker identifies the sample when it reproduces the recorded measurement. A waveform link opens the trace. A device link opens the saved device row. A hypothesis in the answer still needs a measurement or an experiment.
+4. Choose **Follow connection… → Net · VREF**. Select a row in the viewer to highlight the connected object in its owning schematic. To inspect the startup subcircuit, choose **Instance · XDUT/XSTART**. The complete path distinguishes occurrences of a shared cell. Ask *“Which startup devices are connected here?”* The most recently followed connection appears under **Pinned connectivity** in **Full request**. You can also open a **Follow net** or **Follow instance** link offered in an answer. Opening a connection is local.
+5. Choose **Compare → Compare One Change…**. For a repeatable trial, choose **Temperature (°C)** and change 27 to 85. Choose **Run Both**. This tests temperature sensitivity under the saved conditions. In **Answer**, read the original and proposed settings, the two measured outcomes, their statuses and the delta. Choose **Open waveform overlay** to compare the traces again after closing the trial. Ask *“Did temperature improve the peak, and did the final output still pass?”* Review **Full request** and choose **Send** to share the results.
+6. Use **Keep Variant…** in the trial if you want a separate editable project. **Options → New Investigation** clears the conversation and attached comparison. The runs remain in simulation history.
+
+### When evidence is missing
+
+- **Unavailable evidence** means the answer cited an unknown reference. Open the saved run and choose its actual requirement or probe.
+- **No matching saved waveform** means the measurement has no available trace for that expression. Read the recorded value and status. To investigate further, rerun with the relevant probe.
+- **Follow connection…** uses the pinned schematic or the saved run's circuit. Select a complete path from its list if a suggested name cannot be found. The viewer reports omitted objects for large fan-outs.
+- A comparison can finish with a failed or cancelled job. Read each run's state before interpreting its measurements. The latest comparison in this investigation is included with the next question.
 
 ## Ask about a lesson
 
@@ -70,6 +99,49 @@ This example uses the RC simulator's recorded maximum of 0.0997 V and a scripted
 ### Compare one change
 
 Choose **Compare → Compare One Change…** from the answer. Review the parameter, baseline and proposed value, or enter your own. For a missing room-temperature run, choose **Temperature (°C)** and enter **27**. **Run Both** simulates the saved baseline and a copy with that one change. Compare their traces and the change in measured values. **Keep Variant…** saves the modified copy as a separate editable project. **Discard Variant** closes the comparison. Completed runs remain available in the simulation history.
+
+## Keep an investigation with the project
+
+Open **Tools → AI Assistant…**, then choose **Investigations…** for a circuit, schematic edit, or saved run. **Options → Project Investigations…** also opens the workspace. The header shows the pinned cell and revision. The **Investigations** tab lists the conversations saved for this project on this computer. Circuit questions, failed-run explanations and schematic edit investigations can be named. Completed question-and-answer turns and one-change comparisons are recorded automatically.
+
+Choose **Text Size** to enlarge the workspace up to 200%. Studio remembers your choice when you reopen it. Use Tab to move between controls, Space to activate the focused button, and Escape to cancel a preview.
+
+1. Right-click a failed measurement, choose **Ask About This…**, and ask what set its peak. In **Investigations**, choose **Name Investigation…** and enter a name such as *Banba startup at 85 °C*.
+2. Use **Options → New Investigation** to try a different explanation. To return, select the saved name and choose **Resume**. The assistant restores the pinned circuit, selected run and requirement, recent conversation, and available experiment evidence. Keyboard focus returns to the Question field. The journal retains older turns. **Show exact history** reveals the original records. If a saved run has been removed, you can still inspect the recorded circuit snapshot.
+3. To work on an alternative design, save the project file and choose **Create Design Branch…**. Studio checkpoints the working design and offers to switch to a Git branch based on the investigation’s pinned design. Save versions as you edit. Choose a second investigation and **Compare with Active** to inspect design differences and recorded experiments. **Branches and Merge…** opens Studio’s branch manager, including its merge review and conflict resolution. Resuming a conversation leaves branch switching as a separate action.
+
+## Review a multi-step schematic change
+
+Select the devices or wires that the proposal may use. Choose **Change selected schematic** in the assistant and request a complete change, for example “Add a startup NMOS between the selected output and ground. Drive its gate from a new bias net and attach a resistor from the selected supply to that net.”
+
+Studio can declare a net, place a listed primitive, PDK symbol or subcircuit with an explicit connection for every pin, connect eligible selected pins, and change listed numeric parameters. The request preview shows the available symbols, terminals and nets for this selection. Rewiring a physically drawn wire requires the schematic editor. The **ERC** tab in the proposal compares Studio’s electrical-rule findings before and after the full change. Inspect the drawing, pin mappings, values and findings before applying. **Edit → Undo** reverses the full proposal in one step.
+
+## Review a cell and trace a finding
+
+In **Project Investigations → Cell Review**, choose **Review This Cell**. The report runs Studio ERC and layout DRC where geometry exists, lists saved measurement results for the pinned design, and identifies missing cases from applicable test plans. A completed simulation can still contain a failed requirement. An **Unchecked** condition identifies evidence you still need to collect.
+
+Choose **Needs attention** to focus on failures and warnings, or **Unchecked** to see missing evidence. Select a measurement to read its value, limits and conditions. **Open Evidence** takes you to the saved run, requirement, or drawing marker when one exists. **Show exact finding** reveals the underlying record.
+
+![Cell review of the Banba startup circuit showing a 2.72424 V peak, a 0.75 V upper limit, and the originating run](screenshots/ai-project-cell-review.png)
+
+To review a design against a manual, choose **Attach Excerpt…**. Enter its name or URL, page or section, exact excerpt and device pin. Send the review to a background reviewer. An accepted document judgment records the quoted text, claim, pin and reviewer confidence separately from the deterministic checks. A missing or unmatched quote leaves that document check unchecked.
+
+## Run a reusable engineering procedure
+
+Open the bundled GF180 Banba project and choose **Project Investigations → Procedures → Characterize voltage reference**. The default selection includes saved setups and test plans associated with the pinned circuit or a shared subcircuit.
+
+1. Inspect the selected tests. Set **Output voltage net** to `VREF` and **Supply current source** to the source instance used by the supply sweep, `VDD` in the example.
+2. Choose **Review Runs…** to see the pinned revision and the number of cases per test. **Queue Runs** starts them in Simulation Explorer. The results page shows how many cases have finished.
+3. Return to **View Results** for per-run conditions, output extrema and final value, available supply current, DC endpoint line sensitivity, and endpoint temperature drift across matching plan cases. Each test identifies its saved simulation. **Show exact results** reveals the recorded data. An absent trace or operating current is marked unchecked. Endpoint drift and line sensitivity use the displayed endpoints.
+4. Choose **Back to Setup**, adjust the selected steps or signals, and choose **Save Procedure As…** to reuse them in this project. If a saved setup or plan changes, inspect the new definition and reselect it. An assistant reply can also open a named procedure for preview.
+
+## Delegate or schedule a review
+
+In **Reviewers**, select a configured connection for **Layout reviewer**, **Simulation reviewer**, or both. The layout reviewer receives ERC and layout findings. The simulation reviewer receives run, measurement and coverage evidence. Enter the question and optionally include the last reviewers’ answers. **Review Requests…** shows the recipients, models, endpoints and revision. **Show exact requests** expands the text that will be sent. Choose **Send to Reviewers** to start or press Escape to cancel. Results return to the originating investigation even if you have switched to another one. **Cancel Review** stops its active requests.
+
+Use **Set Up Routine…** to review after a simulation, hourly while Studio is open, or on a local webhook. The preview identifies the approved revision and recipients. A changed design or reviewer destination requires a new preview. Reopen the assistant on the project to restore an armed routine after restarting Studio. **Stop Routine** stops future triggers.
+
+For **Webhook**, select **Show local webhook credentials** in the originating investigation to display a local POST address and bearer credential for the current listener. Send an HTTP POST to that address with the displayed Authorization header from the same computer. Reopening the listener issues a new credential. To receive a completion alert on a phone, enter an HTTPS notification topic that accepts plain-text POSTs and is connected to your phone. Studio sends the reviewer roles and completion states. The journal records whether the notification endpoint accepted delivery.
 
 ## Connections
 
