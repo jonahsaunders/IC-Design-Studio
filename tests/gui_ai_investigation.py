@@ -74,6 +74,8 @@ class InvestigationDesktop(unittest.TestCase):
         self.assertTrue(all(r['state']=='Complete' for r in result['runs']),result)
         self.assertEqual(len(result['runs']),6)
         self.assertTrue(any(r.get('maximum_V',0)>.75 for r in result['runs']))
+        self.assertTrue(any(m['name']=='Startup overshoot limit' and m['status']=='FAIL'
+                            for r in result['runs'] for m in r['measurements']))
         self.assertTrue(result['temperature_drift'])
         self.assertTrue(any('endpoint_line_sensitivity_V_per_V' in r for r in result['runs']))
         work.show_results()

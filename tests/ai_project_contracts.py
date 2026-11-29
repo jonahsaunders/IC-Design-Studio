@@ -63,6 +63,8 @@ class ProjectWorkspaceContracts(unittest.TestCase):
         jobs=review.test_plans.prepare(p,plan,lambda settings,engine,project,cell:
                     dict(settings=settings,engine=engine,project=project,cell=cell))
         row=dict(id='one',name='Recorded corner',state='Complete',job=jobs[0],result={})
+        omissions = review.cell_review(p,c['id'],[row])['findings']
+        self.assertTrue(any(r['source']=='Measurement' and r['status']=='Unchecked' and r.get('run')=='one' for r in omissions))
         missing=lambda rows:[r for r in review.cell_review(p,c['id'],rows)['findings'] if r['source']=='Plan coverage' and r['status']=='Unchecked']
         self.assertEqual(len(missing([row])),len(jobs)-1)
         row['job']['case']['plan_hash']='stale'

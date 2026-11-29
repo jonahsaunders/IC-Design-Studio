@@ -193,6 +193,28 @@ def requirements(job):
     return rows
 
 
+def recorded_requirement(spec, result):
+    """Resolve a requirement against a saved analog, digital or physical result."""
+    if spec.get('digital') and result.get('result_type')=='digital':
+        return {'status':'passed','value':1}
+    if spec.get('stage'):
+        physical=result.get('silicon_report',{})
+        if spec['stage']=='workflow':
+            return physical
+        stage_name={'schematic':'schematic_simulation','post-layout':'post_layout_simulation'}.get(spec['stage'],spec['stage'])
+        stage=next((s for s in physical.get('stages',[]) if s['name']==stage_name),{})
+        if spec.get('check'):
+            return stage
+        items=stage.get('evidence',{}).get('measurements' if spec.get('measurement') else 'specifications',[])
+        return next((r for r in items if r['name']==spec['source_name']),None)
+    items=result.get('specifications') or []
+    if spec.get('measurement'):
+        items=result.get('measurements') or []
+        if isinstance(items,dict):
+            items=items.get('measurements',[])
+    return next((r for r in items if r['name']==spec['name']),None)
+
+
 def matrix(rows,group):
     """Missing/error runs stay visible; comparisons require identical definitions."""
     if not group:return dict(conditions=[],rows=[])
@@ -206,21 +228,10 @@ def matrix(rows,group):
         if condition not in conditions:conditions.append(condition)
         expected=requirements(job)
         if not expected:expected=[dict(name='No saved requirements',definition='missing',unit='')]
-        specs=row.get('result',{}).get('specifications',[])
-        measurements=row.get('result',{}).get('measurements',{}).get('measurements',[])
-        physical=row.get('result',{}).get('silicon_report',{})
         for spec in expected:
             key=(case['entry_id'],spec['name'],spec['definition'],bool(spec.get('measurement')))
             item=items.setdefault(key,dict(key=key,test=case['test_name'],name=spec['name'],unit=spec.get('unit',''),definition=spec,values={}))
-            results=measurements if spec.get('measurement') else specs
-            actual=next((r for r in results if r['name']==spec['name']),None)
-            if spec.get('digital') and row.get('result',{}).get('result_type')=='digital':
-                actual={'status':'passed','value':1}
-            if spec.get('stage'):
-                stage_name={'schematic':'schematic_simulation','post-layout':'post_layout_simulation'}.get(spec['stage'],spec['stage'])
-                stage=next((s for s in physical.get('stages',[]) if s['name']==stage_name),{})
-                actual=stage if spec.get('check') else next((m for m in stage.get('evidence',{}).get('measurements' if spec.get('measurement') else 'specifications',[]) if m['name']==spec['source_name']),None)
-                if spec['stage']=='workflow':actual=physical
+            actual=recorded_requirement(spec,row.get('result') or {})
             state=row['state'].upper()
             if state=='COMPLETE':state='ERROR' if actual is None else {'passed':'PASS','failed':'FAIL','blocked':'FAIL','not_run':'NOT RUN','running':'RUNNING'}.get(actual.get('status'),actual.get('status','ERROR'))
             elif state in ('FAILED','CANCELLED'):state='ERROR' if state=='FAILED' else state

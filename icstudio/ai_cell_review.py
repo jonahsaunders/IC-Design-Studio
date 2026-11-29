@@ -57,7 +57,19 @@ def cell_review(project, cid, rows):
         if row['state'] != 'Complete':
             finding('Simulator',row['state'],row['name'],run=row['id'],cell=cid)
             continue
-        for check in ai_investigation.checks(row):
+        checks = ai_investigation.checks(row)
+        expected = test_plans.requirements(job)
+        measured = {tuple(check['identity']) for check in checks}
+        for definition in expected:
+            category = 'measurement' if definition.get('measurement') else 'specification'
+            if (category,definition['definition']) not in measured:
+                actual = test_plans.recorded_requirement(definition,row.get('result') or {})
+                finding('Measurement',(actual or {}).get('status','Unchecked'),definition['name'],run=row['id'],cell=cid,
+                        value=(actual or {}).get('value'),unit=definition.get('unit',''),
+                        conditions=ai_investigation.conditions(job))
+        if not expected and not checks:
+            finding('Measurement','Unchecked','No measured requirements in the saved run',run=row['id'],cell=cid)
+        for check in checks:
             a = check['actual']
             finding('Measurement',str(a.get('status','Unchecked')),check['definition']['name'],
                     run=row['id'],cell=cid,measurement=check['definition']['name'],value=a.get('value'),
@@ -125,6 +137,7 @@ def reference_readings(row,net,supply):
         return next((v for k,v in table.items() if k.casefold()==name.casefold()),None)
     v = values(result.get('traces',{}),net)
     data = dict(run=row['id'],name=row['name'],state=row['state'],conditions=ai_investigation.conditions(row['job']))
+    data['measurements'] = [check['actual'] for check in ai_investigation.checks(row)]
     if not v:
         data['unchecked'] = 'No saved voltage trace for '+net
         return data

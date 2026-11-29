@@ -8,12 +8,16 @@ runs named simulation procedures and delegates revision-bound reviews to
 independently configured models. The [assistant guide](AI_ASSISTANT.md#keep-an-investigation-with-the-project)
 includes the desktop commands and a GF180 Banba characterization walkthrough.
 
-Twenty-one focused Windows source and offscreen desktop tests passed. The
+Twenty-seven focused Windows source and offscreen desktop tests passed. The
 Banba procedure ran six real ngspice jobs and checked startup peak, endpoint
 line sensitivity and temperature drift. The desktop tests reopened a failed
 RC requirement, verified a real Git branch against the originating design,
 and checked that two background reviews returned to the original conversation.
-Procedure results retain each job ID. Notification transport was tested with
+The dedicated assistant checks passed on hosted Ubuntu and Windows at
+`cee1de4`, including authenticated webhook dispatch to two model profiles.
+The broader contracts still report the existing GF180 density acceptance
+mismatch for `annotations.py`. Procedure results retain each job ID and its
+recorded measurements. Notification transport was tested with
 a controlled reply. Live provider accounts, delivery to a physical phone
 and packaged desktop acceptance remain open. The six requested workflows
 are estimated 100% implemented for experimental source.

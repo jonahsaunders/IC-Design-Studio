@@ -17,7 +17,11 @@ def prompt_evidence(records):
             rows = sorted(value['findings'],key=lambda f:str(f['status']).lower() in ('pass','passed'))
             value = {**value,'findings':rows[:32],'omitted':len(rows[32:])}
         elif name=='procedure results':
-            value = {**value,'runs':value['runs'][:16],'omitted':len(value['runs'][16:]),'temperature_drift':value['temperature_drift'][:16]}
+            runs = []
+            for run in value['runs'][:16]:
+                checks = run.get('measurements',[])
+                runs.append({**run,'measurements':checks[:12],'omitted_measurements':len(checks[12:])})
+            value = {**value,'runs':runs,'omitted':len(value['runs'][16:]),'temperature_drift':value['temperature_drift'][:16]}
         elif name=='reviewers':
             value = {**value,'reviews':[{**r,'answer':r['answer'][:2400]} for r in value['reviews']]}
         visible[name] = value
