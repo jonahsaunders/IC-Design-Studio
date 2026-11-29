@@ -1,5 +1,21 @@
 # Chunks 1–12: progress and forecast
 
+**November 29, 2026 — Ten Student Hub design workshops (EDU-01, EDU-02,
+EDU-05, EDU-06, EDU-10).** On draft base `494048f`, 40 milestones add a VGA
+scope and tile renderer, a UART level editor, game-synchronized audio, a
+sensor DMA, 6T SRAM, comparator trim, buck conversion, related-clock
+constraints, and a reproducible teaching handoff. The archive exercise
+exports and rereads GDS, pins, constraints and checksummed fixture evidence.
+
+Source checks covered all 20 analytical worked examples, course entry and
+progression, archive integrity, and generated constraints. Icarus compiled
+all 25 cumulative RTL variants for hardware and bench entry points without
+running them. No local simulations were launched. The instructional
+implementation is estimated 90% complete, with medium uncertainty pending
+runtime benches and native desktop verification. The teaching archive does
+not change a numbered qualification gate. See the
+[design workshops guide](STUDENT_DESIGN_WORKSHOPS.md).
+
 **November 29, 2026 — Original VGA Arcade games (EDU-01, EDU-02,
 EDU-05, EDU-06, UX-02).** On draft base `79a7105`, eight editable VGA games
 and 32 Student Hub milestones share a TinyVGA wrapper, a synchronized

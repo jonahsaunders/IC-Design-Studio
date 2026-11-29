@@ -1,6 +1,6 @@
 # Student Hub
 
-Open the **Student Hub** tab beside **Design** in IC Design Studio. The Hub has **273 distinct lessons across eleven worlds**, including eight CMOS inverter stages that repeat for each supported PDK revision. Choose **Map** to explore the worlds or **List** to browse them. Both views share your progress, search, and lesson prerequisites. Filter by difficulty, progress, or the tools available on this computer.
+Open the **Student Hub** tab beside **Design** in IC Design Studio. The Hub has **313 distinct lessons across eleven worlds**, including eight CMOS inverter stages that repeat for each supported PDK revision. Choose **Map** to explore the worlds or **List** to browse them. Both views share your progress, search, and lesson prerequisites. Filter by difficulty, progress, or the tools available on this computer.
 
 ![Student Hub in Map view with eleven worlds, including Standard Cells and Testbenches](images/student-hub/world-map.jpg)
 
@@ -395,6 +395,14 @@ package interconnects.
 The destination guide shows the previous checkpoint's reading and the task that
 uses it. On its reflection step, **Add handoff to reflection** brings the
 reading into the draft so you can explain it alongside your own observations.
+
+### Build instruments and reusable circuits
+
+The [design workshops](STUDENT_DESIGN_WORKSHOPS.md) add ten four-milestone
+paths. Reuse the VGA games in a tile renderer, UART level editor and sound
+engine. Build an oscilloscope or a DMA recorder, then explore SRAM,
+comparator calibration, buck conversion, related-clock constraints and a
+reproducible teaching handoff.
 
 ### Play and build VGA Arcade games
 

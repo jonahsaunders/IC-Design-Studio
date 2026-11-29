@@ -149,7 +149,7 @@ class MachineReadiness:
                 missing.append(('digital', 'Set up Icarus in Digital tools.'))
             elif lesson['path'] != 'digital' and not self.native_icarus:
                 missing.append(('engines', 'Install or select native iverilog and vvp.'))
-        if (lesson.get('vga_lesson') or lesson.get('arcade_game')) and not self.vga:
+        if (lesson.get('vga_lesson') or lesson.get('arcade_game') or lesson.get('vga_workshop')) and not self.vga:
             missing.append(('vga', 'Install the VGA Playground preview assets.'))
         if 'Matching process verification decks and physical tools' in needed:
             if technology is not None and (stage or lesson.get('analog_project') in ('opamp', 'tia')):

@@ -222,6 +222,8 @@ def project(group):
         'io': 'Chip interface', 'kelvin': 'Kelvin routing', 'rf': 'RF match',
         'bringup': 'UART bring-up', 'control': 'Heater controller', 'jitter': 'Clock jitter',
         'receiver': 'RF receiver', 'package': 'Package interconnect',
+        'sram': 'Six-transistor SRAM', 'trim': 'Comparator trim', 'buck': 'Buck converter',
+        'clocks': 'Related-clock constraints', 'handoff': 'Handoff review',
     }[group]
     project['student_path_study'] = dict(group=group, settings=experiments.settings_for(keys))
     return validate(project)

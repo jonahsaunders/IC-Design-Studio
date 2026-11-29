@@ -99,6 +99,9 @@ def digital_project(kind):
     from .student_digital_sequence import LABS, project as sequence_project
     if kind in LABS:
         return sequence_project(kind, repaired=True)
+    if kind.startswith('workshop_'):
+        from .student_workshops import project
+        return project(kind.removeprefix('workshop_'), completed=4)
     if kind.startswith('arcade_'):
         from .student_arcade import project
         return project(kind.removeprefix('arcade_'), completed=4)
@@ -232,6 +235,9 @@ def lesson_workspace(project, lesson, step):
 
 
 def _create(starter):
+    if starter.startswith('workshop-rtl-'):
+        from .student_workshops import project
+        return project(starter.removeprefix('workshop-rtl-'))
     if starter.startswith('arcade-'):
         from .student_arcade import project
         return project(starter.removeprefix('arcade-'))

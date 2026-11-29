@@ -70,11 +70,13 @@ ROUTES = {
 }
 
 def extended_routes():
-    from . import student_arcade, student_extension, student_system_paths
+    from . import student_arcade, student_extension, student_system_paths, student_workshops
 
-    units = student_extension.lessons() + student_system_paths.lessons() + student_arcade.lessons()
-    titles = {path: value[0] for path, value in {**student_extension.PATHS, **student_system_paths.PATHS}.items()}
+    units = student_extension.lessons() + student_system_paths.lessons() + student_arcade.lessons() + student_workshops.lessons()
+    paths = {**student_extension.PATHS, **student_system_paths.PATHS, **student_workshops.ANALYTICAL}
+    titles = {path: value[0] for path, value in paths.items()}
     titles.update({student_arcade.route_id(game): value[0] for game, value in student_arcade.GAMES.items()})
+    titles.update({student_workshops.route_id(key): value[0] for key, value in student_workshops.RTL.items()})
     for path, title in titles.items():
         stages = [lesson for lesson in units if lesson['extension_route'] == path]
         yield path, Route(

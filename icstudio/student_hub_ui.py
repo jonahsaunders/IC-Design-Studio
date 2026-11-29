@@ -2086,7 +2086,8 @@ class LessonGuide(QDockWidget):
         rtl=bool(bound and config(project,mixed.get('digital_cell',project['top'])))
         self.controls['Open RTL'].setVisible(rtl)
         self.controls['Open RTL'].setEnabled(rtl)
-        self.controls['Open VGA Playground'].setVisible(bool(self.lesson.get('vga_lesson') or self.lesson.get('arcade_game')))
+        self.controls['Open VGA Playground'].setVisible(bool(self.lesson.get('vga_lesson') or self.lesson.get('arcade_game')
+                                                              or self.lesson.get('vga_workshop')))
         self.controls['Open VGA Playground'].setEnabled(rtl)
         self.controls['Open workspace'].setVisible((not rtl or bool(mixed)) and
                                                   not starter.startswith('ext-path-'))

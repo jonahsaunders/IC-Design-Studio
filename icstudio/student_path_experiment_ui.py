@@ -1,14 +1,16 @@
 """Editor and measurement readout for the analytical Student Hub exercises."""
 import html
 import math
+from pathlib import Path
 
 from PySide6.QtCore import QPointF, QSize, Qt
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFormLayout,
+from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFileDialog, QFormLayout,
                                QLabel, QLineEdit, QTextBrowser, QVBoxLayout, QWidget)
 
 from . import student_path_experiments as experiments
 from .student_system_models import CONTEXT as SYSTEM_CONTEXT
+from .student_workshop_models import CONTEXT as WORKSHOP_CONTEXT
 
 
 CONTEXT = {
@@ -19,6 +21,7 @@ CONTEXT = {
     'kelvin': 'Fixed teaching coupon with 600 × 3 µm force, 200 × 2 µm sense and 90 × 4 µm shared-return routes. Sheet resistance is 0.04 Ω per square.',
     'rf': 'A linear lumped match between 50 Ω and 25 Ω. Both measurement fixture sections are matched in this exercise.',
     **SYSTEM_CONTEXT,
+    **WORKSHOP_CONTEXT,
 }
 
 
@@ -92,6 +95,9 @@ class ExperimentDialog(QDialog):
         controls = QDialogButtonBox(QDialogButtonBox.Close)
         controls.addButton('Apply and measure', QDialogButtonBox.ApplyRole).clicked.connect(self.apply)
         controls.rejected.connect(self.reject)
+        if key.startswith('handoff-'):
+            controls.addButton('Export teaching ZIP…', QDialogButtonBox.ActionRole).clicked.connect(self.export_handoff)
+            controls.addButton('Inspect ZIP…', QDialogButtonBox.ActionRole).clicked.connect(self.inspect_handoff)
         layout.addWidget(controls)
         self.show_readings(project)
 
@@ -104,7 +110,45 @@ class ExperimentDialog(QDialog):
             values = (row['name'], f"{row['value']:.4g} {row['units']}".strip(), target or '—',
                       ('Pass' if row['passed'] else 'Revise') if target else '—')
             lines.append('<tr>'+''.join(f'<td>{html.escape(value)}</td>' for value in values)+'</tr>')
-        self.results.setHtml(''.join(lines)+'</table>')
+        rendered = ''.join(lines)+'</table>'
+        if self.key.startswith('clocks-'):
+            from .student_workshop_package import clocks_sdc
+            settings = project['student_path_study']['settings']
+            rendered += '<h3>Constraint source</h3><pre>'+html.escape(clocks_sdc(settings))+'</pre>'
+        self.results.setHtml(rendered)
+
+    def export_handoff(self):
+        from .model import atomic_write
+        from .student_workshop_package import bundle, inspect
+
+        settings = self.guide.studio.project.get('student_path_study', {}).get('settings', {})
+        if not settings.get('locked') or not settings.get('fresh'):
+            self.status.setText('Finish the profile and evidence milestones before exporting a checked copy.')
+            return
+        name, _ = QFileDialog.getSaveFileName(self, 'Export teaching handoff', 'uart-teaching-handoff.zip',
+                                              'ZIP archives (*.zip)')
+        if name:
+            try:
+                data = bundle(settings)
+                evidence = inspect(data)
+                atomic_write(Path(name), data)
+                self.status.setText(f"Saved {evidence['members']} verified members.")
+            except (OSError, ValueError) as exc:
+                self.status.setText(str(exc))
+
+    def inspect_handoff(self):
+        from .student_workshop_package import inspect
+
+        name, _ = QFileDialog.getOpenFileName(self, 'Inspect teaching handoff', '', 'ZIP archives (*.zip)')
+        if name:
+            try:
+                path = Path(name)
+                if path.stat().st_size>262144:
+                    raise ValueError('The teaching handoff ZIP is too large.')
+                report = inspect(path.read_bytes())
+                self.status.setText(f"Verified {report['members']} members and {report['vertices']} boundary vertices.")
+            except (OSError, ValueError) as exc:
+                self.status.setText(str(exc))
 
     def apply(self):
         studio = self.guide.studio

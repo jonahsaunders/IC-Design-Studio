@@ -36,6 +36,9 @@ jobs:
       - name: Verify VGA Arcade progression and grading
         if: hashFiles('tests/test_student_arcade.py') != ''
         run: python -m unittest tests.test_student_arcade -v
+      - name: Verify Student Hub design workshops
+        if: hashFiles('tests/test_student_workshops.py') != ''
+        run: python -m unittest tests.test_student_workshops -v
       - name: Verify live embedded rendering and project lifecycle
         env:
           QT_QPA_PLATFORM: xcb

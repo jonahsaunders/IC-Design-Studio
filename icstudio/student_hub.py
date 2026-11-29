@@ -42,7 +42,8 @@ def difficulty_map():
     from .student_extension import difficulty
     from .student_system_paths import difficulty as system_difficulty
     from .student_arcade import difficulty as arcade_difficulty
-    return {**labels, **difficulty(), **system_difficulty(), **arcade_difficulty()}
+    from .student_workshops import difficulty as workshop_difficulty
+    return {**labels, **difficulty(), **system_difficulty(), **arcade_difficulty(), **workshop_difficulty()}
 
 
 def difficulty_for(key):
@@ -72,6 +73,8 @@ def curriculum():
     data['lessons'].extend(system_paths())
     from .student_arcade import lessons as arcade_lessons
     data['lessons'].extend(arcade_lessons())
+    from .student_workshops import lessons as workshop_lessons
+    data['lessons'].extend(workshop_lessons())
     from .student_loop_study import add_checkpoints
     add_checkpoints(data['lessons'])
     for lesson in data['lessons']:
@@ -155,6 +158,10 @@ def checker_stamp():
                    file_digest(Path(__file__).with_name('student_system_rtl.py')),
                    file_digest(Path(__file__).with_name('student_arcade.py')),
                    file_digest(Path(__file__).with_name('student_arcade_benches.py')),
+                   file_digest(Path(__file__).with_name('student_workshops.py')),
+                   file_digest(Path(__file__).with_name('student_workshop_benches.py')),
+                   file_digest(Path(__file__).with_name('student_workshop_models.py')),
+                   file_digest(Path(__file__).with_name('student_workshop_package.py')),
                    file_digest(Path(__file__).with_name('student_digital_sequence.py')),
                    file_digest(Path(__file__).with_name('student_sequence_checks.py')),
                    file_digest(Path(__file__).with_name('student_loop_study.py'))])
@@ -313,7 +320,7 @@ def tools_for_lesson(lesson):
         requirements.append('ngspice')
     if lesson['path']=='digital' or mixed:
         requirements.append('Icarus Verilog')
-    if lesson.get('vga_lesson') or lesson.get('arcade_game'):
+    if lesson.get('vga_lesson') or lesson.get('arcade_game') or lesson.get('vga_workshop'):
         requirements.append('VGA Playground assets for live preview')
     if stage in ('drc','lvs','handoff') or lesson.get('layout_lab') in PROCESS or any(
             s['id']=='post-layout' for s in lesson['steps']):

@@ -105,8 +105,8 @@ class StudentProgressTests(unittest.TestCase):
 
     def test_curriculum_has_executable_starters_and_valid_prerequisites(self):
         data=curriculum()
-        self.assertEqual([sum(l['path']==p['id'] for l in data['lessons']) for p in data['paths']],[8,30,87,19,33,2,41,17,19])
-        self.assertEqual(sum(l['path']=='capstone' for l in data['lessons']),9)
+        self.assertEqual([sum(l['path']==p['id'] for l in data['lessons']) for p in data['paths']],[8,30,107,19,33,2,53,21,19])
+        self.assertEqual(sum(l['path']=='capstone' for l in data['lessons']),13)
         for l in data['lessons']:validate(create(l['starter']))
         bad=clone(data);bad['lessons'][0]['requires']=['c-qualify']
         with self.assertRaisesRegex(ValueError,'Cyclic'):validate_curriculum(bad)
