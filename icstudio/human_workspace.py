@@ -657,6 +657,9 @@ class HumanWorkspaceMixin(GridSettingsMixin):
                 action=menu.addAction('Request a Change…',lambda:self.ask_about(edit=True))
                 action.setEnabled(bool(self.selection or self.net))
             child=next((d for d in self.cell['devices'] if d['id'] in self.selection and d['kind']=='X'),None)
+            if hasattr(self,'open_simulation_setup'):
+                target=child['cell'] if child else self.cid
+                menu.addAction('Simulation setup…',lambda:self.guard(lambda:self.open_simulation_setup(target)))
             commands=[]
             if child:commands += [('Enter schematic','enter',self.capture_enter),('Enter symbol','symbol',lambda:self.capture_enter(True))]
             if self._capture_stack:commands.append(('Return to parent','leave',self.capture_leave))

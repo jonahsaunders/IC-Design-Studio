@@ -27,6 +27,11 @@ class PlanEditor(QDialog):
         self.variables.setAccessibleName('Plan design variable overrides');self.variables.setMaximumHeight(75)
         self.variables.setPlaceholderText('Optional project variable overrides, one name = value per line')
         form.addRow('Design variable overrides',self.variables)
+        self.sweep=QComboBox();self.sweep.addItem('No design-variable sweep','')
+        for var in sorted(window.studio.project.get('parameters',{})):self.sweep.addItem(var,var)
+        axis=self.plan.get('sweep',{});self.sweep.setCurrentIndex(max(0,self.sweep.findData(axis.get('variable',''))))
+        self.sweep_values=QLineEdit(', '.join(map(str,axis.get('values',[]))))
+        form.addRow('Sweep design variable',self.sweep);form.addRow('Sweep values',self.sweep_values)
         self.compare_layout=QCheckBox('Compare schematic and post-layout, including DRC and LVS')
         self.compare_layout.setChecked(self.plan.get('compare_layout',False));root.addWidget(self.compare_layout)
         self.statistics_config=clone(self.plan.get('statistics'))
@@ -62,6 +67,8 @@ class PlanEditor(QDialog):
                       temperatures=[scalar(v) for v in values(self.temperatures)],voltages=[scalar(v) for v in values(self.voltages)],entries=[],compare_layout=self.compare_layout.isChecked())
             from .analog_workspace import assignments
             plan['variables']=assignments(self.variables.toPlainText())
+            if self.sweep.currentData():
+                plan['sweep']={'variable':self.sweep.currentData(),'values':values(self.sweep_values)}
             if self.statistics_config:plan['statistics']=clone(self.statistics_config)
             for i,entry in enumerate(self.entries):
                 if self.table.item(i,0).checkState()==Qt.Checked:
@@ -88,7 +95,7 @@ class TestPlanWindow(QDialog):
         self.setWindowTitle('Verification test plans');self.resize(1000,650)
         root=QVBoxLayout(self);self.plans=QComboBox();root.addWidget(field_label('Saved test &plan',self.plans));root.addWidget(self.plans)
         self.plan_buttons=actions(root,[('New plan…',lambda:self.edit()),('Edit plan…',lambda:self.edit(self.plan())),('Delete plan',self.delete),('Run plan',self.run)],self.call,'Run plan')
-        actions(root,[('Create resumable campaign…',self.create_campaign),('Open campaign…',self.open_campaign)],self.call)
+        actions(root,[('Run preview…',self.preview),('Create resumable campaign…',self.create_campaign),('Open campaign…',self.open_campaign)],self.call)
         row=QHBoxLayout();self.runs=QComboBox();self.runs.setAccessibleName('Test plan run');self.baseline=QComboBox();self.baseline.setAccessibleName('Baseline run')
         row.addWidget(QLabel('Run'));row.addWidget(self.runs,1);row.addWidget(QLabel('Compare with'));row.addWidget(self.baseline,1);root.addLayout(row)
         self.note=QLabel('Save a testbench or analysis setup, then create a plan. Each cell shows a requirement under one operating condition.')
@@ -147,6 +154,12 @@ class TestPlanWindow(QDialog):
         names=[j['case']['test_name']+' · '+str(j['case']['labels']) for j in jobs]
         self.studio.run_manager.enqueue_many(jobs,self.studio.jobs_dir,names)
         self.refresh();self.runs.setCurrentIndex(self.runs.count()-1)
+
+    def preview(self):
+        from .run_preview import RunPreview
+        if not self.studio.flush_inspector():return
+        if hasattr(self,'require_saved_setup'):self.require_saved_setup()
+        self.preview_dialog=RunPreview(self,self.plan());self.preview_dialog.show()
 
     def create_campaign(self):
         if not self.studio.flush_inspector():return
@@ -242,9 +255,9 @@ class TestPlanWindow(QDialog):
     def export(self):
         path,_=QFileDialog.getSaveFileName(self,'Export test plan matrix','test-plan.csv','CSV (*.csv)')
         if not path:return
-        stream=io.StringIO();writer=csv.writer(stream);writer.writerow(['test','requirement','corner','temperature_C','voltage_V','trial','seed','status','value','unit','margin','baseline','delta','run_id'])
+        stream=io.StringIO();writer=csv.writer(stream);writer.writerow(['test','requirement','corner','temperature_C','voltage_V','trial','seed','status','value','unit','margin','baseline','delta','run_id','sweep_variable','sweep_value'])
         for row in self.data['rows']:
-            for condition,cell in row['values'].items():writer.writerow([row['test'],row['name'],*(condition if len(condition)>3 else condition+('','')),cell['status'],cell['value'],row['unit'],cell['margin'],cell.get('baseline',''),cell.get('delta',''),cell['run_id']])
+            for condition,cell in row['values'].items():writer.writerow([row['test'],row['name'],*(condition[:5] if len(condition)>3 else condition+('','')),cell['status'],cell['value'],row['unit'],cell['margin'],cell.get('baseline',''),cell.get('delta',''),cell['run_id'],*(condition[5:] or ('',''))])
         atomic_write(path,stream.getvalue())
 
 

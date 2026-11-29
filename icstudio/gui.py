@@ -18,7 +18,15 @@ class StudioCore(RecoveryUIMixin,QMainWindow):
         super().__init__();self.setWindowTitle('IC Design Studio');self.resize(1440,930);self.setMinimumSize(900,600)
         self.settings=QSettings('ICDesignStudio','Studio');self.history=History(arrange_example(example()));self.cid=self.project['top'];self.path=None;self.saved_hash=None;self.selection=[];self.net='';self.current_mode='schematic';self.jobs=[];self.result=None;self.issues=[];self.check_revision=None;self.process=None;self.active_job=None;self.rebuilding=False;self.form_fields={}
         self.data_dir=Path(QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation));self.data_dir.mkdir(parents=True,exist_ok=True);self.recovery_root=Path(self.settings.value('storage/recovery_root',str(self.data_dir/'recovery')));self.reset_recovery_status();self.recovery_dir=self.recovery_root/uid();self._recovered_from=None;self._disk_hash=None;self.jobs_dir=Path(self.settings.value('digital/jobs_dir',str(self.data_dir/'runs')));self.jobs_dir.mkdir(parents=True,exist_ok=True)
-        self.dark=self.settings.value('appearance/theme','dark')!='light';self.make_ui();self.make_actions();self.apply_theme();self.refresh(True)
+        if sys.platform=='darwin':
+            hints=QApplication.styleHints()
+            preferred=self.settings.value('appearance/theme','system')
+            if preferred in ('light','dark'):
+                hints.setColorScheme(Qt.ColorScheme.Dark if preferred=='dark' else Qt.ColorScheme.Light)
+            self.dark=hints.colorScheme()==Qt.ColorScheme.Dark
+        else:self.dark=self.settings.value('appearance/theme','dark')!='light'
+        self.make_ui();self.make_actions();self.apply_theme();self.refresh(True)
+        if sys.platform=='darwin':hints.colorSchemeChanged.connect(self.system_appearance_changed)
         if recover:QTimer.singleShot(100,self.offer_recovery)
     @property
     def project(self):return self.history.project
@@ -61,6 +69,7 @@ class StudioCore(RecoveryUIMixin,QMainWindow):
         analysis=self.menuBar().addMenu('&Analysis');self.run_action=self.action(analysis,'Run analysis…',self.run_dialog,'F5',QStyle.SP_MediaPlay);self.cancel_action=self.action(analysis,'Cancel job',self.cancel_job,'Shift+F5',QStyle.SP_MediaStop);self.action(analysis,'Electrical rule check',lambda:self.check('erc'),'F6');self.action(analysis,'Geometry DRC (generic rules)',lambda:self.check('drc'),'F7');self.action(analysis,'Device mapping audit',lambda:self.check('mapping'))
         tools=self.menuBar().addMenu('&Tools');self.action(tools,'Engine diagnostics & paths…',self.engine_dialog);self.action(tools,'Physical tools setup…',self.physical_setup);self.action(tools,'Import technology descriptor…',self.import_technology);self.action(tools,'Technology & qualification status',self.pdk_status);self.action(tools,'Convert GDS through Magic…',self.magic_dialog);self.action(tools,'Compare netlists with Netgen…',self.lvs_dialog)
         view=self.menuBar().addMenu('&View');self.action(view,'Fit design',lambda:(self.schematic.fit(),self.layout.fit()));self.theme_action=self.action(view,'Toggle light / dark',self.toggle_theme,'Ctrl+Shift+T');view.addAction(self.nav.toggleViewAction());view.addAction(self.inspector.toggleViewAction());view.addAction(self.results_dock.toggleViewAction())
+        if sys.platform=='darwin':self.action(view,'Use System Appearance',self.use_system_appearance)
         helpmenu=self.menuBar().addMenu('&Help');self.action(helpmenu,'Searchable help…',self.help_dialog,'F1');self.action(helpmenu,'About & release status',self.about)
         self.toolbar.addAction(self.undo_action);self.toolbar.addAction(self.redo_action);self.toolbar.addSeparator();self.tool_combo=QComboBox();self.tool_combo.addItems(['Select','Connect pins','Rectangle','Polygon','Path','Ruler']);self.tool_combo.currentIndexChanged.connect(self.change_tool);self.toolbar.addWidget(self.tool_combo)
         self.add_combo=QComboBox();self.add_combo.addItems(['Add device…','R · Resistor','C · Capacitor','L · Inductor','V · Voltage source','I · Current source','NMOS','PMOS']);self.add_combo.activated.connect(self.add_device);self.toolbar.addWidget(self.add_combo);self.layer_combo=QComboBox();self.layer_combo.addItems([l['name'] for l in self.project['pdk']['layers']]);self.layer_combo.setCurrentText('metal1');self.layer_combo.currentTextChanged.connect(lambda text:setattr(self.layout,'layer',text));self.toolbar.addWidget(self.layer_combo);self.toolbar.addSeparator();self.toolbar.addAction(self.run_action);self.toolbar.addAction(self.cancel_action);self.cancel_action.setEnabled(False)
@@ -72,7 +81,25 @@ class StudioCore(RecoveryUIMixin,QMainWindow):
         self.setStyleSheet(f'''QMainWindow,QDialog,QWidget {{font-family:"Inter","Segoe UI","DejaVu Sans";font-size:13px;color:{fg};background:{bg};}} QMenuBar,QMenu,QToolBar{{background:{bg};}} QToolBar{{spacing:8px;padding:9px;border-bottom:1px solid {line};}} QToolButton,QPushButton{{padding:7px 10px;border:1px solid {line};border-radius:5px;background:{bg};}} QToolButton:hover,QPushButton:hover{{background:{alt};border-color:#20a89b;}} QPushButton:default{{background:#138c82;color:white;border-color:#138c82;}} QLineEdit,QComboBox,QSpinBox{{padding:6px;border:1px solid {line};border-radius:4px;background:{alt};selection-background-color:#138c82;}} QTreeWidget,QListWidget,QTableWidget,QPlainTextEdit{{background:{bg};border:none;selection-background-color:#174e4d;selection-color:white;}} QTreeWidget::item,QListWidget::item{{padding:6px 3px;}} QDockWidget::title{{padding:10px;font-size:11px;letter-spacing:1px;color:{muted};background:{alt};}} QTabWidget::pane{{border:1px solid {line};}} QTabBar::tab{{padding:9px 16px;background:{alt};border-bottom:2px solid transparent;}} QTabBar::tab:selected{{background:{bg};border-bottom:2px solid #19a79a;}} QLabel#projectTitle{{font-size:19px;font-weight:600;}} QLabel#revisionLabel{{color:{muted};padding-left:12px;font-size:12px;}} QStatusBar{{background:{alt};border-top:1px solid {line};font-size:12px;}} QHeaderView::section{{background:{alt};padding:7px;border:none;}} QSplitter::handle{{background:{line};}} QScrollArea{{border:none;}} QProgressBar{{border:none;background:{alt};}} QProgressBar::chunk{{background:#19a79a;}}''')
         for c in (self.schematic,self.layout):c.dark=self.dark;c.update()
         self.plot.dark=self.dark;self.plot.update()
-    def toggle_theme(self):self.dark=not self.dark;self.settings.setValue('appearance/theme','dark' if self.dark else 'light');self.apply_theme()
+    def system_appearance_changed(self,scheme):
+        self.dark=scheme==Qt.ColorScheme.Dark
+        self.apply_theme()
+        for view in self.findChildren(Canvas)+self.findChildren(WavePlot):
+            view.dark=self.dark
+            view.update()
+
+    def use_system_appearance(self):
+        self.settings.remove('appearance/theme')
+        hints=QApplication.styleHints()
+        hints.unsetColorScheme()
+        self.system_appearance_changed(hints.colorScheme())
+
+    def toggle_theme(self):
+        self.dark=not self.dark
+        self.settings.setValue('appearance/theme','dark' if self.dark else 'light')
+        if sys.platform=='darwin':
+            QApplication.styleHints().setColorScheme(Qt.ColorScheme.Dark if self.dark else Qt.ColorScheme.Light)
+        self.apply_theme()
     def refresh(self,fit=False):
         self.rebuilding=True
         if not any(c['id']==self.cid for c in self.project['cells']):self.cid=self.project['top']
@@ -683,7 +710,7 @@ class Studio(DigitalMixin,LiveCollaborationMixin,CollaborationMixin,Interoperabi
             hub.guide.update_run_state()
             record=hub.portfolio.workspace(hub.guide.lesson) if hub.guide.lesson else None
             if not record or record['project_id']!=self.project['id']:hub.guide.hide()
-        for name in ('_mixed_signal_dialog','analog_workspace'):
+        for name in ('_mixed_signal_dialog','analog_workspace','simulation_setup_window'):
             window=getattr(self,name,None)
             if window and window.project_id!=self.project['id']:window.hide()
         return result
