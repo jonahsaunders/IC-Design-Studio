@@ -81,6 +81,11 @@ class InvestigationDesktop(unittest.TestCase):
         tools.show()
         work=tools.window
         states=[]
+        with patch('icstudio.ai_project_ui.sys.platform','darwin'):
+            sheet=ReviewSheet(work,'Attach Document Excerpt')
+            self.assertEqual(sheet.windowType(),Qt.Sheet)
+            self.assertEqual(sheet.windowModality(),Qt.WindowModal)
+            sheet.deleteLater()
         def inspect(dialog):
             def type_excerpt():
                 fields=dialog.findChildren(QLineEdit)

@@ -92,11 +92,9 @@ def procedure_text(value):
 
 class ReviewSheet(QDialog):
     def __init__(self,parent,title):
-        super().__init__(parent)
+        super().__init__(parent,Qt.Sheet if sys.platform=='darwin' else Qt.Dialog)
         self.setWindowTitle(title)
         self.setWindowModality(Qt.WindowModal)
-        if sys.platform=='darwin':
-            self.setWindowFlag(Qt.Sheet)
         self.body=QVBoxLayout(self)
         self.body.setSpacing(10)
 
