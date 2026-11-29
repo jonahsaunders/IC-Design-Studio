@@ -1,6 +1,6 @@
 # Student Hub
 
-Open the **Student Hub** tab beside **Design** in IC Design Studio. The Hub has **201 distinct lessons across eleven worlds**, including eight CMOS inverter stages that repeat for each supported PDK revision. Choose **Map** to explore the worlds or **List** to browse them. Both views share your progress, search, and lesson prerequisites. Filter by difficulty, progress, or the tools available on this computer.
+Open the **Student Hub** tab beside **Design** in IC Design Studio. The Hub has **241 distinct lessons across eleven worlds**, including eight CMOS inverter stages that repeat for each supported PDK revision. Choose **Map** to explore the worlds or **List** to browse them. Both views share your progress, search, and lesson prerequisites. Filter by difficulty, progress, or the tools available on this computer.
 
 ![Student Hub in Map view with eleven worlds, including Standard Cells and Testbenches](images/student-hub/world-map.jpg)
 
@@ -386,6 +386,11 @@ Eight [extended learning paths](STUDENT_EXTENDED_PATHS.md) add the dual-clock
 FIFO, RTL verification, sensor interface, power sequencing, sampling and
 decimation, chip I/O, Kelvin routes and RF matching. Each has four milestones.
 The numerical exercises run within the guide. The RTL exercises run on demand.
+
+Ten [system design paths](STUDENT_SYSTEM_PATHS.md) add scan test, logic
+analyzers, memory, a programmable controller, switching activity, chip
+bring-up, fixed-point plant control, clock jitter, RF image rejection and
+package interconnects.
 
 The destination guide shows the previous checkpoint's reading and the task that
 uses it. On its reflection step, **Add handoff to reflection** brings the

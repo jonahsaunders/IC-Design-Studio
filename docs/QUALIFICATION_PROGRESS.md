@@ -1,5 +1,21 @@
 # Chunks 1–12: progress and forecast
 
+**November 29, 2026 — Ten system design paths in Student Hub (EDU-01,
+EDU-02, EDU-05, EDU-06, EDU-10).** On draft base `b71bbcf`, 40 milestones
+add scan test, logic analysis, protected memory, a programmable controller,
+switching activity, UART bring-up, fixed-point plant control, clock jitter,
+RF image rejection, and package interconnect. Twenty-one milestones use
+editable RTL plus a reference bench. Nineteen run bounded measurements
+inside the guide and retain settings across lessons in a shared workspace.
+
+Source checks cover path progression, the reference benches, and all
+nineteen analytical worked examples. Icarus compiled the starter and
+repaired RTL for all 21 milestones without running them. The instructional
+implementation is estimated 90% complete, with medium uncertainty pending
+RTL runtime checks and native desktop interaction. No local simulator runs
+were launched and no numbered qualification gate changed. See the
+[system design path guide](STUDENT_SYSTEM_PATHS.md).
+
 **November 29, 2026 — Eight extended Student Hub paths (EDU-01, EDU-02,
 EDU-05, EDU-06, EDU-10).** On draft base `d922484`, 32 milestones add
 dual-clock FIFO design, RTL verification, sensor interfaces, power-rail

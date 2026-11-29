@@ -70,10 +70,10 @@ ROUTES = {
 }
 
 def extended_routes():
-    from .student_extension import PATHS, lessons
+    from . import student_extension, student_system_paths
 
-    units = lessons()
-    for path, (title, _, _) in PATHS.items():
+    units = student_extension.lessons() + student_system_paths.lessons()
+    for path, (title, _, _) in {**student_extension.PATHS, **student_system_paths.PATHS}.items():
         stages = [lesson for lesson in units if lesson['extension_route'] == path]
         yield path, Route(
             title, stages[-1]['summary'],

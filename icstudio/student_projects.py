@@ -99,6 +99,9 @@ def digital_project(kind):
     from .student_digital_sequence import LABS, project as sequence_project
     if kind in LABS:
         return sequence_project(kind, repaired=True)
+    if kind.startswith('system_'):
+        from .student_system_rtl import project
+        return project(kind.removeprefix('system_'), repaired=True)
     if kind.startswith('ext_'):
         from .student_extension_rtl import project
         return project(kind.removeprefix('ext_'), repaired=True)
@@ -226,6 +229,9 @@ def lesson_workspace(project, lesson, step):
 
 
 def _create(starter):
+    if starter.startswith('system-rtl-'):
+        from .student_system_rtl import project
+        return project(starter.removeprefix('system-rtl-'))
     if starter.startswith('ext-rtl-'):
         from .student_extension_rtl import project
         return project(starter.removeprefix('ext-rtl-'))

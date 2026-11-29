@@ -163,29 +163,35 @@ HARD = {'async_fifo', 'reset_epoch', 'mutation', 'bridge-ratio', 'rail-recovery'
 
 
 def lessons():
+    return build_paths(PATHS, RTL_KEYS, ANALYTIC_WORLDS, PREREQUISITES, HARD,
+                       prefix='ext', doc=DOC)
+
+
+def build_paths(paths, rtl_keys, worlds, extra, hard, *, prefix, doc):
     result = []
-    for path, (topic, entry, stages) in PATHS.items():
+    for path, (topic, entry, stages) in paths.items():
         prerequisites = entry
         for key, title, objective, solution, followup in stages:
-            ident = 'ext-'+key.replace('_', '-')
-            if key in RTL_KEYS:
-                design = 'ext_'+key
+            ident = prefix+'-'+key.replace('_', '-')
+            if key in rtl_keys:
+                design = prefix+'_'+key
                 rule = dict(type='digital', design=design)
-                world, workspace, starter = 'digital', ident, 'ext-rtl-'+key
+                world, workspace, starter = 'digital', ident, prefix+'-rtl-'+key
                 actions = ('Run the starter and inspect the first failed reference assertion.',
                            'Edit the RTL or verification monitor. Keep the reference bench unchanged.',
                            'Apply sources and rerun the test. Inspect the relevant signals in Results.')
             else:
                 design = key.split('-',1)[0]
                 rule = dict(type='path_experiment', experiment=key)
-                world, workspace, starter = ANALYTIC_WORLDS[design], 'ext-path-'+design, 'ext-path-'+design
+                world = worlds[design]
+                workspace = starter = 'ext-path-'+design
                 actions = ('Open Edit and measure to inspect the teaching fixture.',
                            'Change the available setting and apply it.',
                            'Review the measured rows and revise any setting that misses a target.')
             result.append(dict(id=ident, title=title, topic=topic, path=world, starter=starter,
                                workspace=workspace, extension_route=path, summary=objective,
-                               requires=[*prerequisites, *PREREQUISITES.get(key, ())],
-                               minutes=20 if key not in HARD else 35, skills=[topic], doc='docs/'+DOC,
+                               requires=[*prerequisites, *extra.get(key, ())],
+                               minutes=20 if key not in hard else 35, skills=[topic], doc='docs/'+doc,
                                steps=[
                                    dict(id='measure', title='Verify and record evidence', kind='check',
                                         instructions=objective, rule=rule),
@@ -198,8 +204,12 @@ def lessons():
 
 
 def difficulty():
-    return {'ext-'+key.replace('_', '-'): 'Easy' if key in EASY else 'Hard' if key in HARD else 'Medium'
-            for _, _, stages in PATHS.values() for key, *_ in stages}
+    return path_difficulties(PATHS, EASY, HARD, prefix='ext')
+
+
+def path_difficulties(paths, easy, hard, *, prefix):
+    return {prefix+'-'+key.replace('_', '-'): 'Easy' if key in easy else 'Hard' if key in hard else 'Medium'
+            for _, _, stages in paths.values() for key, *_ in stages}
 
 
 def project(group):
@@ -210,6 +220,8 @@ def project(group):
     project['name'] = 'Student teaching model · '+{
         'bridge': 'Sensor interface', 'rail': 'Power rail', 'adc': 'Sample chain',
         'io': 'Chip interface', 'kelvin': 'Kelvin routing', 'rf': 'RF match',
+        'bringup': 'UART bring-up', 'control': 'Heater controller', 'jitter': 'Clock jitter',
+        'receiver': 'RF receiver', 'package': 'Package interconnect',
     }[group]
     project['student_path_study'] = dict(group=group, settings=experiments.settings_for(keys))
     return validate(project)

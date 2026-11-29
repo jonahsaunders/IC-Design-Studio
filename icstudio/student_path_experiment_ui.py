@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFormLayout,
                                QLabel, QLineEdit, QTextBrowser, QVBoxLayout, QWidget)
 
 from . import student_path_experiments as experiments
+from .student_system_models import CONTEXT as SYSTEM_CONTEXT
 
 
 CONTEXT = {
@@ -17,6 +18,7 @@ CONTEXT = {
     'io': 'A bounded voltage-domain and cycle-level model. Clamp current and logic thresholds are illustrative values.',
     'kelvin': 'Fixed teaching coupon with 600 × 3 µm force, 200 × 2 µm sense and 90 × 4 µm shared-return routes. Sheet resistance is 0.04 Ω per square.',
     'rf': 'A linear lumped match between 50 Ω and 25 Ω. Both measurement fixture sections are matched in this exercise.',
+    **SYSTEM_CONTEXT,
 }
 
 

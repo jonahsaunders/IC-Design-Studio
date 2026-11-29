@@ -3,6 +3,8 @@ import cmath
 import math
 import random
 
+from . import student_system_models
+
 
 # A setting is (stable key, label with units, starter, minimum, maximum).
 SETTINGS = {
@@ -36,6 +38,9 @@ SECONDARY = {
     'rf-deembed': ('delay_ns', 'One fixture delay (ns)', 0, 0, 10),
 }
 DISCRETE = {'tracking', 'batch', 'translator', 'isolation', 'cycles', 'pickup', 'separate'}
+SETTINGS.update(student_system_models.SETTINGS)
+SECONDARY.update(student_system_models.SECONDARY)
+DISCRETE.update(student_system_models.DISCRETE)
 
 
 def fields(key):
@@ -241,7 +246,7 @@ def rf(step, v, r):
             r.add(f'Phase error at {mhz} MHz', abs(math.degrees(cmath.phase(ratio))), '°',high=3)
 
 
-MODELS = {'bridge': bridge, 'rail': rail, 'adc': signal, 'io': interface, 'kelvin': kelvin, 'rf': rf}
+MODELS = {'bridge': bridge, 'rail': rail, 'adc': signal, 'io': interface, 'kelvin': kelvin, 'rf': rf, **student_system_models.MODELS}
 
 
 def measure(project, key):

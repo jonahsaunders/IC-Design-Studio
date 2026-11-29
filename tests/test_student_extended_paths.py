@@ -28,7 +28,7 @@ class ExtendedPathTests(unittest.TestCase):
     def setUpClass(cls):
         cls.data = curriculum()
         cls.lessons = {lesson['id']: lesson for lesson in cls.data['lessons']
-                       if 'extension_route' in lesson}
+                       if lesson.get('extension_route') in PATHS}
 
     def test_every_path_uses_four_linked_milestones(self):
         self.assertEqual(len(self.lessons), 32)

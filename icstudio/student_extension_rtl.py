@@ -306,12 +306,16 @@ def project(name, *, repaired=False):
         if source.count(fault[0]) != 1:
             raise ValueError('The RTL lesson fault needs one exact target.')
         source = source.replace(*fault, 1)
-    design = example('empty')
-    design['name'] = f'Student lab · {name.replace("_", " ")}'
     top = {'release': 'reset_release', 'gray': 'gray_pointer',
            'async_fifo': 'async_fifo', 'reset_epoch': 'async_fifo',
            'assertions': 'protocol_guard', 'coverage': 'coverage_bins',
            'mutation': 'regression_contract'}.get(name, name)
+    return make_project(name, top, source, declarations, exercise, 'ext_')
+
+
+def make_project(name, top, source, declarations, exercise, prefix):
+    design = example('empty')
+    design['name'] = f'Student lab · {name.replace("_", " ")}'
     design['cells'][0]['digital'] = dict(
         version=1, top=top, testbench='lab_tb', include_dirs=['.'], defines={},
         waveform='wave.vcd', timeout=30, files=[
@@ -322,7 +326,7 @@ module lab_tb;
 initial begin
   $dumpfile("wave.vcd"); $dumpvars(0,lab_tb);
   {exercise}
-  $display("STUDENT_CHECKS PASS ext_{name}");
+  $display("STUDENT_CHECKS PASS {prefix}{name}");
   $finish;
 end
 initial begin #30000; $fatal(1,"Reference test timed out"); end

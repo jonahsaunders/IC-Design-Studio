@@ -40,7 +40,8 @@ def difficulty_map():
     if set(bands) != set(DIFFICULTIES) or len(labels) != sum(map(len,bands.values())):
         raise ValueError('Assign each lesson exactly one difficulty.')
     from .student_extension import difficulty
-    return {**labels, **difficulty()}
+    from .student_system_paths import difficulty as system_difficulty
+    return {**labels, **difficulty(), **system_difficulty()}
 
 
 def difficulty_for(key):
@@ -66,6 +67,8 @@ def curriculum():
     data['lessons'].extend(design_sequences())
     from .student_extension import lessons as extended_paths
     data['lessons'].extend(extended_paths())
+    from .student_system_paths import lessons as system_paths
+    data['lessons'].extend(system_paths())
     from .student_loop_study import add_checkpoints
     add_checkpoints(data['lessons'])
     for lesson in data['lessons']:
@@ -144,6 +147,9 @@ def checker_stamp():
                    file_digest(Path(__file__).with_name('student_extension.py')),
                    file_digest(Path(__file__).with_name('student_extension_rtl.py')),
                    file_digest(Path(__file__).with_name('student_path_experiments.py')),
+                   file_digest(Path(__file__).with_name('student_system_paths.py')),
+                   file_digest(Path(__file__).with_name('student_system_models.py')),
+                   file_digest(Path(__file__).with_name('student_system_rtl.py')),
                    file_digest(Path(__file__).with_name('student_digital_sequence.py')),
                    file_digest(Path(__file__).with_name('student_sequence_checks.py')),
                    file_digest(Path(__file__).with_name('student_loop_study.py'))])
