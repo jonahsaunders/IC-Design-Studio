@@ -85,8 +85,9 @@ class HistoryReview(QDialog):
         self.plot=PointPlot();self.plot.setMinimumHeight(145);split.addWidget(self.plot)
         self.results=result_table(['Coordinate','Value','Unit','Responsible condition','Coverage']);split.addWidget(self.results)
         self.members=result_table(['Condition','Run','Value','Status','Details']);split.addWidget(self.members)
-        self.results.setMinimumHeight(65);self.members.setMinimumHeight(65)
-        split.setSizes([230,100,125])
+        for table,count in [(self.results,3),(self.members,2)]:
+            table.setMinimumHeight(table.horizontalHeader().sizeHint().height()+count*table.verticalHeader().defaultSectionSize()+6)
+        split.setChildrenCollapsible(False);split.setSizes([195,145,105])
         self.inspect=QPushButton('Open waveform');self.inspect.clicked.connect(self.open_member);v.addWidget(self.inspect,0,Qt.AlignRight)
         self.page_compare=QWidget();v=QVBoxLayout(self.page_compare);self.tabs.addTab(self.page_compare,'Compare revisions')
         self.before=QComboBox();self.after=QComboBox();row=QHBoxLayout();v.addLayout(row)

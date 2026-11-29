@@ -57,7 +57,8 @@ class CoordinatePlot(QWidget):
             p.drawPath(trace)
         def circle(radius):
             p.drawEllipse(QRectF(coords(-radius, radius), coords(radius, -radius)))
-        p.setPen(QPen(palette.color(QPalette.Mid), 1))
+        grid=palette.color(QPalette.Text);grid.setAlpha(55)
+        p.setPen(QPen(grid, 1))
         p.drawRect(area)
         p.save()
         p.setClipRect(area)
@@ -84,8 +85,10 @@ class CoordinatePlot(QWidget):
             for i in range(1,5):
                 x=lo+(hi-lo)*i/5;y=bottom+(top-bottom)*i/5
                 p.drawLine(coords(x,bottom),coords(x,top));p.drawLine(coords(lo,y),coords(hi,y))
-        color=palette.color(QPalette.Highlight)
-        if len(chart.series)>1:color.setAlpha(150)
+        color=palette.color(QPalette.Link)
+        if abs(color.lightness()-palette.color(QPalette.Base).lightness())<65:
+            color=palette.color(QPalette.Text)
+        if len(chart.series)>1:color.setAlpha(195)
         p.setPen(QPen(color, 2 if chart.scatter else 1.4))
         for index,series in enumerate(chart.series):
             if chart.colored:
@@ -101,7 +104,8 @@ class CoordinatePlot(QWidget):
         p.drawText(QRectF(-area.height()/2,-10,area.height(),20),Qt.AlignCenter,chart.ylabel);p.restore()
         for x in (lo,hi):
             point=coords(x,bottom)
-            p.drawText(QRectF(point.x()-32,point.y(),64,18),Qt.AlignCenter,f'{x:.3g}')
+            left=max(0,min(point.x()-32,self.width()-66))
+            p.drawText(QRectF(left,point.y(),64,18),Qt.AlignCenter,f'{x:.3g}')
         for y in (bottom,top):
             point=coords(lo,y)
             p.drawText(QRectF(point.x()-46,point.y()-9,43,18),Qt.AlignRight|Qt.AlignVCenter,f'{y:.3g}')

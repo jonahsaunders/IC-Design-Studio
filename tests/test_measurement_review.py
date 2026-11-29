@@ -75,12 +75,18 @@ class MeasurementReview(unittest.TestCase):
             second=read(path,cfg)
             self.assertEqual(first['traces'],second['traces']);self.assertEqual(second['x'],[1e6,2e6])
             self.assertEqual(second['traces']['out'],[.25,.5])
-            self.assertEqual(evaluate('phase_deg(trace("out"))',second).values,[-90,-45])
+            degrees=evaluate('phase_deg(trace("out"))',second).values
+            for actual,expected in zip(degrees,[-90,-45],strict=True):self.assertAlmostEqual(actual,expected,places=12)
             cfg['columns'].pop();magnitude=read(path,cfg)
             self.assertEqual(evaluate('max(trace("out"))',magnitude).values,[.5])
             with self.assertRaisesRegex(ValueError,'Phase is unavailable'):
                 evaluate('group_delay(trace("out")/2)',magnitude)
             from icstudio.calculator_charts import make_chart
             with self.assertRaisesRegex(ValueError,'needs phase'):make_chart(magnitude,'Polar','trace("out")')
+            path.write_text('Load (fF),out ()\n10,1\n20,2\n')
+            load=read(path)
+            self.assertAlmostEqual(load['x'][0],1e-14,places=26)
+            self.assertEqual(load['x_label'],'Load (F)')
+            self.assertEqual(load['trace_units']['out'],(0,0,0))
             path.write_text('f,changed\n1,10\n2,20\n')
             with self.assertRaisesRegex(ValueError,'Missing mapped column'):read(path,cfg)

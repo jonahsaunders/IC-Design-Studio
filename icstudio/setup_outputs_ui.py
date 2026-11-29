@@ -1,6 +1,7 @@
 """Pick voltage and fixture branch signals on the saved-analysis schematic."""
 import json
-from PySide6.QtCore import Qt,Signal
+from PySide6.QtCore import Qt,Signal,QPointF,QRectF
+from PySide6.QtGui import QPainter,QPalette,QPen
 from PySide6.QtWidgets import (QWidget,QVBoxLayout,QLabel,QComboBox,QTableWidgetItem,QSplitter,QDialog)
 from .canvas import Canvas
 from .analog_widgets import actions,table
@@ -16,6 +17,29 @@ class ProbeCanvas(Canvas):
         if target:self.picked.emit(target[1])
         event.accept()
 
+    def paintEvent(self,event):
+        super().paintEvent(event)
+        labels=getattr(self,'measurement_labels',{})
+        if not labels or not self.cell:return
+        painter=QPainter(self);painter.setRenderHint(QPainter.Antialiasing)
+        ink=self.palette().color(QPalette.Text);background=self.palette().brush(QPalette.Base)
+        pending=dict(labels)
+        nets={d['id']:d['nets'] for d in self.cell['devices']}
+        for (device,terminal),xy in self.wire_spatial()[0]:
+            net=nets[device].get(terminal)
+            if net not in pending:continue
+            point=self.offset+QPointF(*xy)*self.scale
+            if not self.rect().contains(point.toPoint()):continue
+            caption=pending.pop(net)+' · '+net
+            width=painter.fontMetrics().horizontalAdvance(caption)+12
+            height=painter.fontMetrics().height()+6
+            x=max(1,min(point.x()+7,self.width()-width-1))
+            y=max(1,min(point.y()-height-5,self.height()-height-1))
+            box=QRectF(x,y,width,height)
+            painter.setPen(QPen(ink,1.2));painter.setBrush(background)
+            painter.drawEllipse(point,4,4);painter.drawRoundedRect(box,4,4)
+            painter.drawText(box,Qt.AlignCenter,caption)
+            if not pending:break
 
     def net_at_target(self,target):
         cell=self.cell

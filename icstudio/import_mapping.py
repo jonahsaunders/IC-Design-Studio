@@ -9,9 +9,11 @@ from .wavecalc import UNITS
 
 TIME={'s':1.,'ms':1e-3,'µs':1e-6,'us':1e-6,'ns':1e-9,'ps':1e-12,'fs':1e-15}
 FREQUENCY={'Hz':1.,'kHz':1e3,'MHz':1e6,'GHz':1e9}
-AXES={'Time':TIME,'Frequency':FREQUENCY,'Sweep':{u:1. for u in UNITS if u}}
 SCALES={k:(k,1.) for k in UNITS if k}
 SCALES.update({'mV':('V',1e-3),'µV':('V',1e-6),'mA':('A',1e-3),'µA':('A',1e-6),'nA':('A',1e-9),'pA':('A',1e-12)})
+for canonical,prefixes in [('F',{'p':1e-12,'f':1e-15,'n':1e-9,'µ':1e-6}),('H',{'n':1e-9,'µ':1e-6,'m':1e-3}),('Ohm',{'k':1e3,'M':1e6})]:
+    for prefix,factor in prefixes.items():SCALES[prefix+canonical]=(canonical,factor)
+AXES={'Time':TIME,'Frequency':FREQUENCY,'Sweep':{'Unspecified':1.,**{u:v[1] for u,v in SCALES.items()}}}
 ROLES=('Value','Real','Imaginary','Magnitude','Magnitude (dB)','Phase (°)','Phase (rad)','Ignore')
 
 
@@ -32,7 +34,7 @@ def inspect_csv(path):
 
 def inferred(fields):
     axis=fields[0];name=re.sub(r'[\s_()\[\]]+','',axis).lower()
-    kind='Sweep';unit='1'
+    kind='Sweep';unit='Unspecified'
     for title,prefix,units in [('Time',r'(?:time|t)',TIME),('Frequency',r'(?:frequency|freq|f)',FREQUENCY)]:
         for key in units:
             if re.fullmatch(prefix+re.escape(key.lower()),name) or re.fullmatch(prefix,name):
@@ -40,11 +42,11 @@ def inferred(fields):
         if kind!='Sweep':break
     if kind=='Sweep':
         m=re.search(r'\(([^()]+)\)$',axis)
-        if m and m[1] in UNITS:unit=m[1]
+        if m and m[1] in SCALES:unit=m[1]
     cols=[]
     for field in fields[1:]:
         m=re.fullmatch(r'(.*?)(?:\s+\(([^()]*)\))?',field)
-        base=m[1].strip();u=m[2] or 'V';role='Value'
+        base=m[1].strip();u='V' if m[2] is None else m[2] or '1';role='Value'
         for suffix,r in [('.real','Real'),('.imag','Imaginary')]:
             if base.endswith(suffix):base=base[:-len(suffix)];role=r;break
         cols.append(dict(column=field,signal=base,role=role,unit=u))
@@ -93,9 +95,9 @@ def read(path,mapping=None,preview=0):
         for row in reader:
             if not row:continue
             try:
-                if len(row)!=len(fields):raise ValueError()
+                if len(row)!=len(fields):raise ValueError('The sample has a different column count from the heading.')
                 t=float(row[xi])*scale
-                if not math.isfinite(t) or xs and t<=xs[-1]:raise ValueError()
+                if not math.isfinite(t) or xs and t<=xs[-1]:raise ValueError('Coordinates must be finite and strictly increasing.')
                 xs.append(t)
                 if len(xs)>200000 or len(xs)*len(groups)>4000000:raise ValueError('Reduce the number of samples or signals.')
                 for name,parts in groups.items():
@@ -114,9 +116,13 @@ def read(path,mapping=None,preview=0):
             except (ValueError,OverflowError) as exc:raise ValueError(f'Invalid sample at CSV line {reader.line_num}. '+str(exc)) from None
             if preview and len(xs)>=preview:break
     if len(xs)<2:raise ValueError('Select at least two rows of samples.')
-    kind=config['kind'];xu=config['unit']
-    return dict(x=xs,x_label={'Time':'Time (s)','Frequency':'Frequency (Hz)','Sweep':config['axis']}[kind],
-                x_axis_unit=UNITS[xu] if kind=='Sweep' else None,settings={'type':{'Time':'tran','Frequency':'ac','Sweep':'dc'}[kind]},
+    kind=config['kind'];xu=config['unit'];label=config['axis'];sweep_unit=None
+    if kind=='Sweep' and xu!='Unspecified':
+        canonical,scale=SCALES[xu]
+        sweep_unit=UNITS[canonical]
+        if scale!=1.:label=re.sub(r'\s*\([^()]+\)$','',label)+' ('+canonical+')'
+    return dict(x=xs,x_label={'Time':'Time (s)','Frequency':'Frequency (Hz)','Sweep':label}[kind],
+                x_axis_unit=sweep_unit,settings={'type':{'Time':'tran','Frequency':'ac','Sweep':'dc'}[kind]},
                 traces=traces,phase=phases,trace_units=units,magnitude_only=missing,imported_from=path.name,import_mapping=config)
 
 
@@ -129,7 +135,7 @@ def needs_phase(node,names):
         fn=node.func.id
         if fn in ('trace','V') and node.args and isinstance(node.args[0],ast.Constant):
             return str(node.args[0].value).casefold() in names
-        if fn in ('phase','phase_deg','unwrap','group_delay','phase_margin','gain_margin_db','real','imag','conj','series_l','series_c','series_q') and unknown:
+        if fn in ('phase','phase_deg','unwrap','group_delay','phase_margin','gain_margin_db','real','imag','conj','series_l','series_c','series_q','stability_k','stability_mu','maximum_gain','transducer_gain','idft') and unknown:
             raise ValueError('Phase is unavailable. Map real and imaginary columns or add a phase column to the magnitude.')
         if fn in ('abs','db20','db10'):return False
     return unknown

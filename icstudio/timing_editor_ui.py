@@ -153,6 +153,13 @@ class TimingDialog(QDialog):
         self.raw.setReadOnly(not manual)
         for group in self.groups:group.setEnabled(not manual)
         self.kind.setEnabled(not manual)
+        if self.canvas:
+            first,second=(w.currentText() for w in self.signals)
+            labels={first:'Signal'}
+            if self.kind.currentText()=='Propagation delay':
+                labels={first:'Trigger',second:'Target'} if first!=second else {first:'Trigger and target'}
+            self.canvas.measurement_labels={} if manual else labels
+            self.canvas.update()
         if self.source is not None:self.plot.set_result(None);self.plot.markers=[]
         try:
             if not self.name.text().strip():raise ValueError('Give the measurement a name.')
