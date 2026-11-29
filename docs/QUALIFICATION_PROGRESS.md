@@ -1,5 +1,26 @@
 # Chunks 1–12: progress and forecast
 
+**November 29, 2026 — Second Apple HIG pass for project investigations (UX-02, UX-10, EXP-01).**
+Starting from PR #98 at `1f667c3`, the workspace now opens directly from the
+assistant and identifies the pinned cell and revision. Cell review prioritizes
+failures and shows the measured value, limit and saved run together. Window-modal
+previews identify the action, recipients and scope. Reviewers and procedures
+show progress in the originating investigation. Text scales to 200% and the
+workspace remembers the setting. The [guide](AI_ASSISTANT.md#review-a-cell-and-trace-a-finding)
+shows the real first-pass Banba startup measurement. Design references include
+[Apple’s accessibility guidance](https://developer.apple.com/design/human-interface-guidelines/accessibility),
+[sheets](https://developer.apple.com/design/human-interface-guidelines/sheets) and
+[progress indicators](https://developer.apple.com/design/human-interface-guidelines/progress-indicators).
+
+Thirty focused Windows source and offscreen Qt tests passed, including keyboard
+confirmation and cancellation, excerpt validation, focus and selection after a
+refresh, persistent text sizing, and the six-case ngspice procedure. The Qt
+render was inspected in light and dark appearance, at a 480-pixel window width
+and with 200% text. Engineering estimate for this scoped UI pass is 100% in
+source. Native macOS and VoiceOver interaction remain unverified. The next
+manual check is to open a failed measurement on macOS, navigate its evidence
+with VoiceOver, then cancel and confirm a review sheet from the keyboard.
+
 **November 29, 2026 — Project AI Assistant workflows (UX-02, UX-10, EXP-01).**
 On experimental investigation base `a331514`, the desktop now saves named
 conversations with evidence, previews multi-device schematic changes with ERC,

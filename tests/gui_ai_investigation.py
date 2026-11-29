@@ -6,9 +6,9 @@ import tempfile
 import time
 import unittest
 from unittest.mock import patch
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QFileDialog, QInputDialog
+from PySide6.QtWidgets import QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QInputDialog, QLineEdit, QPlainTextEdit
 from icstudio import ai_fixture_ui, ai_investigation as evidence, analog_guided, simulation, specifications
 from icstudio.ai_trial_ui import Trial
 from icstudio.model import clone, design_digest, load_project
@@ -22,6 +22,106 @@ class InvestigationDesktop(unittest.TestCase):
     setUp = desktop.AssistantDesktop.setUp
     wait = desktop.AssistantDesktop.wait
     ask = desktop.AssistantDesktop.ask
+
+    def test_workspace_keyboard_evidence_and_cancel(self):
+        from icstudio.ai_project_ui import ReviewSheet
+        panel=self.panel
+        row=self.saved('100n',85)
+        self.studio.show()
+        self.studio.ask_about(row=row,requirement='Output swing')
+        panel.investigations_button.setFocus()
+        QTest.keyClick(panel.investigations_button,Qt.Key_Space)
+        work=panel.project_tools.window
+        work.activateWindow()
+        QTest.qWaitForWindowActive(work)
+        work.tabs.setCurrentIndex(1)
+        work.review_button.setFocus()
+        QTest.keyClick(work.review_button,Qt.Key_Space)
+        self.assertIn('Lower limit',work.detail.toPlainText())
+        self.assertTrue(work.open_button.isEnabled())
+        work.filter.setCurrentText('Unchecked')
+        self.assertTrue(work.findings.count())
+        work.findings.setCurrentRow(work.findings.count()-1)
+        selected=work.findings.currentItem().text()
+        work.exact_finding.setFocus()
+        QTest.keyClick(work.exact_finding,Qt.Key_Space)
+        self.assertEqual(json.loads(work.detail.toPlainText())['status'],'Unchecked')
+        panel.project_tools.save('Preserve the finding')
+        self.assertEqual(work.findings.currentItem().text(),selected)
+        self.assertIs(work.focusWidget(),work.exact_finding)
+        work.tabs.setCurrentIndex(3)
+        seen={}
+        def inspect(dialog):
+            def cancel():
+                details=dialog.findChild(QCheckBox)
+                fields={w.accessibleName():w for w in dialog.findChildren(QPlainTextEdit)}
+                seen['initially_hidden']=fields['Exact reviewer requests'].isHidden()
+                details.setFocus()
+                QTest.keyClick(details,Qt.Key_Space)
+                seen['prompt']=fields['Exact reviewer requests'].toPlainText()
+                seen['recipients']=fields['Recipients and review scope'].toPlainText()
+                seen['cancel']=dialog.findChild(QDialogButtonBox).button(QDialogButtonBox.Cancel).isVisible()
+                seen['modality']=dialog.windowModality()
+                QTest.keyClick(dialog,Qt.Key_Escape)
+            QTimer.singleShot(0,cancel)
+            return QDialog.exec(dialog)
+        with patch.object(ReviewSheet,'exec',inspect), patch.object(panel.project_tools.agents,'launch') as send:
+            work.send_review.click()
+            send.assert_not_called()
+        self.assertEqual(seen['modality'],Qt.WindowModal)
+        self.assertTrue(seen['cancel'] and seen['initially_hidden'])
+        self.assertIn('local-test',seen['recipients'])
+        self.assertIn('Review the supplied records',seen['prompt'])
+        work.close()
+
+    def test_excerpt_validation_retains_draft_and_cancel(self):
+        from icstudio.ai_project_ui import ReviewSheet
+        tools=self.panel.project_tools
+        self.studio.ask_about()
+        tools.show()
+        work=tools.window
+        states=[]
+        def inspect(dialog):
+            def type_excerpt():
+                fields=dialog.findChildren(QLineEdit)
+                excerpt=dialog.findChild(QPlainTextEdit)
+                box=dialog.findChild(QDialogButtonBox)
+                attach=next(b for b in box.buttons() if box.buttonRole(b)==QDialogButtonBox.AcceptRole)
+                states.append(attach.isEnabled())
+                fields[0].setText('Reference manual')
+                fields[1].setText('Section 2')
+                excerpt.setPlainText('x'*4001)
+                states.append(attach.isEnabled())
+                excerpt.setPlainText('Connect the return to ground.')
+                states.append(attach.isEnabled())
+                states.append(fields[0].text())
+                QTest.keyClick(dialog,Qt.Key_Escape)
+            QTimer.singleShot(0,type_excerpt)
+            return QDialog.exec(dialog)
+        with patch.object(ReviewSheet,'exec',inspect):
+            work.document()
+        self.assertEqual(states,[False,False,True,'Reference manual'])
+        self.assertNotIn('document',self.panel.project_evidence)
+        work.close()
+
+    def test_investigation_text_size_persists_and_reflows(self):
+        self.studio.ask_about()
+        tools=self.panel.project_tools
+        tools.show()
+        window=tools.window
+        window.tabs.setCurrentIndex(3)
+        initial=window.question.fontMetrics().height()
+        window.resize(660,600)
+        window.size_group.actions()[-1].trigger()
+        self.app.processEvents()
+        self.assertEqual(window.text_percent,200)
+        self.assertGreater(window.question.fontMetrics().height(),initial*1.6)
+        for button in (window.send_review,window.arm_review):
+            self.assertGreaterEqual(button.width(),button.sizeHint().width())
+        window.close()
+        tools.show()
+        self.assertEqual(tools.window.size_group.checkedAction().data(),200)
+        tools.window.close()
 
     def test_saved_cell_review_resume_and_separate_design_branch(self):
         from icstudio.model import save_project
@@ -56,20 +156,28 @@ class InvestigationDesktop(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get('ICSTUDIO_NGSPICE'), 'requires configured ngspice')
     def test_voltage_reference_procedure_runs_real_jobs(self):
-        from PySide6.QtWidgets import QMessageBox
+        from icstudio.ai_project_ui import ReviewSheet
         project = load_project(Path(__file__).resolve().parents[1]/'examples/gf180-banba/banba.icproj')
         self.studio.set_project(project)
         self.studio.ask_about()
         tools = self.panel.project_tools
         tools.show()
         work = tools.window
+        work.tabs.setCurrentIndex(2)
         self.assertEqual(work.recipes.currentText(),'Characterize voltage reference')
-        with patch.object(QMessageBox,'question',return_value=QMessageBox.Yes):
+        def queue(dialog):
+            button=next(b for b in dialog.findChild(QDialogButtonBox).buttons() if b.text()=='Queue Runs')
+            QTimer.singleShot(0,lambda:QTest.keyClick(button,Qt.Key_Space))
+            return QDialog.exec(dialog)
+        with patch.object(ReviewSheet,'exec',queue):
             work.run_recipe()
+        self.assertFalse(work.progress.isHidden())
+        self.assertEqual(work.progress.maximum(),6)
         end = time.monotonic()+60
         while tools.batches and time.monotonic()<end:
             QTest.qWait(20)
         self.assertFalse(tools.batches)
+        self.assertTrue(work.progress.isHidden())
         result = self.panel.project_evidence['procedure results']
         self.assertTrue(all(r['state']=='Complete' for r in result['runs']),result)
         self.assertEqual(len(result['runs']),6)
@@ -80,6 +188,9 @@ class InvestigationDesktop(unittest.TestCase):
         self.assertTrue(any('endpoint_line_sensitivity_V_per_V' in r for r in result['runs']))
         work.show_results()
         self.assertIn(result['runs'][0]['run'],work.results.toPlainText())
+        self.assertIn('Line sensitivity',work.results.toPlainText())
+        work.exact_result.setChecked(True)
+        self.assertEqual(json.loads(work.results.toPlainText()),result)
         work.close()
 
     def test_reviewers_complete_in_original_thread_and_restore_routine(self):

@@ -126,6 +126,11 @@ class Assistant(ReviewTools, QDockWidget):
         self.setup_button.setAccessibleName('Set up AI connection')
         self.setup_button.clicked.connect(lambda: Connection(self).exec())
         row.addWidget(self.setup_button)
+        self.investigations_button=QToolButton()
+        self.investigations_button.setText('Investigations…')
+        self.investigations_button.setAccessibleName('Open project investigations')
+        self.investigations_button.clicked.connect(lambda:self.call_local(self.project_tools.show))
+        row.addWidget(self.investigations_button)
         self.connection = QToolButton()
         self.connection.setText('Options')
         self.connection.setAccessibleName('Investigation options')
@@ -315,6 +320,8 @@ class Assistant(ReviewTools, QDockWidget):
         busy = self.reply is not None
         action = self.action.currentData()
         lesson = action == 'lesson'
+        self.investigations_button.setVisible(action in ('circuit','failure','edit'))
+        self.investigations_button.setEnabled(not busy)
         self.setWindowTitle('Resisty' if lesson else 'AI Assistant')
         self.resisty_avatar.setVisible(lesson)
         self.layout_tools.setEnabled(not busy)

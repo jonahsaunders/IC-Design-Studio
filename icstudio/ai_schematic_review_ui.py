@@ -93,9 +93,11 @@ class ChangeReview(QDialog):
         self.tabs.addTab(self.diff,'Exact Changes')
         checks = QPlainTextEdit()
         checks.setReadOnly(True)
+        checks.setAccessibleName('Electrical rule checks before and after the proposed edits')
         checks.setPlainText('\n\n'.join(title+'\n'+('\n'.join(str(i['message']) for i in rows) or 'No ERC findings')
                                        for title,rows in zip(('Before','Proposed'),proposal.checks)))
-        self.tabs.addTab(checks,'ERC')
+        proposed_checks=proposal.checks[1] if proposal.checks else []
+        self.tabs.addTab(checks,f'ERC ({len(proposed_checks)})' if proposed_checks else 'ERC')
         self.tabs.currentChanged.connect(self.show_diff)
         self.changes = table(['Component','Property / operation','Before','Proposed'])
         self.changes.setAccessibleName('Proposed schematic edits with original and new values')

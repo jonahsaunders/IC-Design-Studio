@@ -73,6 +73,7 @@ def cell_review(project, cid, rows):
             a = check['actual']
             finding('Measurement',str(a.get('status','Unchecked')),check['definition']['name'],
                     run=row['id'],cell=cid,measurement=check['definition']['name'],value=a.get('value'),
+                    limits={k:check['definition'][k] for k in ('min','max') if check['definition'].get(k) is not None},
                     unit=check['definition'].get('unit',''),conditions=ai_investigation.conditions(job))
     if not run_count:
         finding('Simulator','Unchecked','No saved runs for this design revision and cell',cell=cid)
