@@ -317,6 +317,8 @@ def simulate(p,t,executable,directory,subcircuit_path=None,ports=None,progress=l
         if d['kind']=='V':
             for field in ('currents','current_phase'):
                 if spice_name(d).lower() in r.get(field,{}):r[field][d['name'].lower()]=r[field][spice_name(d).lower()]
+    from .design_ops import parameters
+    r['design_variables']=parameters(p.get('parameters',{}))
     r['testbench_id']=t['id'];r['settings']=saved_analysis;r['effective_analysis']=clone(t['analysis']);r['measurements']=measure(r,t,p);r.setdefault('warnings',[]).append('Saved testbench: '+t['name']+'. '+('Extracted circuit' if ports else 'Schematic circuit')+'.')
     if selected_view:
         from .implementation_views import get as get_view

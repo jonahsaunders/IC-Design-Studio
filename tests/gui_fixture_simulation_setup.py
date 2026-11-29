@@ -72,8 +72,23 @@ def main():
             history.refresh();history.baseline.setCurrentIndex(history.baseline.findData(nominal['id']))
             history.table.selectRow(next(i for i in range(history.table.rowCount()) if history.table.item(i,0).text()==slow['name']))
             history.overlay();assert history.viewer.plot.compare is not None
+            history.table.selectRow(next(i for i in range(history.table.rowCount()) if history.table.item(i,0).text()==nominal['name']))
+            calc=history.calculator()
+            panel=calc.expression_table;panel.item(0,0).setText('Output swing')
+            panel.item(0,1).setText('pp(V("vout"))');calc.render_plots()
+            assert 'V' in calc.scalar_values['Output swing'] and 'Unavailable' not in calc.scalar_values['Output swing']
+            calc.compare_runs();assert calc.family_results.findChild(type(history.table)).rowCount()==2
+            calc.save_output()
+            bench=next(b for b in window.project['testbenches'] if b['id']==nominal['result']['testbench_id'])
+            assert any(o['name']=='Output swing' and o['expression']=='pp(V("vout"))' for o in bench['outputs'])
+            calc.open_family();assert calc.sweep_family.plot.chart,calc.sweep_family.status.text()
+            panel.item(0,1).setText('V("vout")');calc.render_plots();assert len(calc.plots)==1
+            calc.open_chart();chart=calc.chart_dialog
+            chart.mode.setCurrentText('Ideal-clock eye');chart.period.setText('2n');chart.render()
+            assert chart.plot.chart and len(chart.plot.chart.series)>=2,chart.status.text()
+            chart.plot.grab();calc.close()
             assert not errors,errors
-            print('PASS · create fixture, nominal run, saved crossings, selected sweep point, overlay')
+            print('PASS · fixture creation, ngspice, delay markers, sweep point, overlay, calculator, saved output, sweep family, eye plot')
         finally:
             for widget in app.topLevelWidgets():
                 if widget is not window:widget.close()

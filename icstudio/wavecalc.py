@@ -3,7 +3,7 @@ import ast, bisect, cmath, math
 from dataclasses import dataclass
 
 ONE=(0,0,0); VOLT=(1,0,0); AMP=(0,1,0); SECOND=(0,0,1)
-UNITS={'':ONE,'1':ONE,'V':VOLT,'A':AMP,'s':SECOND,'Hz':(0,0,-1),'W':(1,1,0),'Ohm':(1,-1,0),'S':(-1,1,0),'F':(-1,1,1),'V*s':(1,0,1),'V/s':(1,0,-1),'V/√Hz':(1,0,.5),'A/√Hz':(0,1,.5),'rad':ONE,'dB':ONE}
+UNITS={'':ONE,'1':ONE,'V':VOLT,'A':AMP,'s':SECOND,'Hz':(0,0,-1),'W':(1,1,0),'Ohm':(1,-1,0),'S':(-1,1,0),'F':(-1,1,1),'V*s':(1,0,1),'V/s':(1,0,-1),'V/√Hz':(1,0,.5),'A/√Hz':(0,1,.5),'V²/Hz':(2,0,1),'A²/Hz':(0,2,1),'deg':ONE,'H':(1,-1,1),'V²':(2,0,0),'A²':(0,2,0),'rad':ONE,'dB':ONE,'%':ONE,'dBm':ONE}
 
 def unit_name(unit):return next((k for k,v in UNITS.items() if v==unit),str(unit))
 
@@ -18,6 +18,7 @@ class Signal:
     x:object=None
     unit:tuple=ONE
     domain:str='scalar'
+    axis_unit:tuple|None=None
     def real_values(self):
         if any(abs(complex(v).imag)>1e-12*max(1,abs(v)) for v in self.values):raise ValueError('Choose abs(), real(), imag() or phase() for a complex output.')
         return [float(complex(v).real) for v in self.values]
@@ -37,6 +38,11 @@ def parse(expression):
     return tree.body
 
 FUNCTIONS={'V','I','trace','abs','real','imag','phase','db20','unwrap','sqrt','sin','cos','exp','log','deriv','integ','fft','min','max','mean','rms','pp','final','at','crossing','settling','clip'}
+
+from .wave_functions import SIGNATURES
+FUNCTIONS.update(SIGNATURES)
+FUNCTIONS.update(('VAR','OP','S','Z','Y'))
+
 
 def _pair(a,b):
     if not isinstance(a,Signal) or not isinstance(b,Signal):raise ValueError('Expected numeric arguments.')
@@ -62,7 +68,9 @@ def evaluate(expression,result):
     axis=list(result.get('x',[]));n=len(axis)
     if not 1<=n<=200000:raise ValueError('Expressions require 1–200,000 saved samples.')
     typ=result.get('settings',{}).get('type');domain='frequency' if typ in ('ac','noise') or 'frequency' in result.get('x_label','').lower() else 'time' if typ=='tran' or 'time' in result.get('x_label','').lower() else 'sweep'
-    xunit=(0,0,-1) if domain=='frequency' else SECOND if domain=='time' else VOLT
+    swept=result.get('settings',{}).get('source','') or result.get('settings',{}).get('sweep_source','')
+    xunit=(0,0,-1) if domain=='frequency' else SECOND if domain=='time' else AMP if str(swept).upper().startswith('I') else VOLT
+    if domain=='sweep' and result.get('x_axis_unit') is not None:xunit=tuple(result['x_axis_unit'])
     def visit(node):
         if isinstance(node,ast.Constant):return node.value if isinstance(node.value,str) else Signal([finite(node.value)])
         if isinstance(node,ast.Name):
@@ -71,10 +79,36 @@ def evaluate(expression,result):
         if isinstance(node,ast.UnaryOp):
             a=visit(node.operand)
             if not isinstance(a,Signal):raise ValueError('Expected a numeric argument.')
-            return Signal([(-v if isinstance(node.op,ast.USub) else v) for v in a.values],a.x,a.unit,a.domain)
-        if isinstance(node,ast.BinOp):return binary(visit(node.left),visit(node.right),node.op)
+            return Signal([(-v if isinstance(node.op,ast.USub) else v) for v in a.values],a.x,a.unit,a.domain,a.axis_unit)
+        if isinstance(node,ast.BinOp):
+            a,b=visit(node.left),visit(node.right)
+            out=binary(a,b,node.op)
+            if out.x is not None:out.axis_unit=(a if a.x is not None else b).axis_unit
+            return out
         if isinstance(node,ast.Call):
             name=node.func.id;args=[visit(a) for a in node.args]
+            if name in ('S','Z','Y'):
+                if len(args)!=2:raise ValueError(name+' requires two port indices.')
+                ports=[scalar_arg(arg) for arg in args]
+                if any(arg.unit!=ONE or p!=int(p) or not 1<=p<=9 for arg,p in zip(args,ports)):
+                    raise ValueError('Select two positive integer port indices between 1 and 9.')
+                key=name+''.join(str(int(p)) for p in ports)
+                data=result.get('rf_network',{}).get('matrices',{}).get(name,{}).get(key)
+                if data is None or len(data)!=n:raise ValueError('Network parameter unavailable: '+key)
+                return Signal([finite(complex(*pair)) for pair in data],axis,{'S':ONE,'Z':UNITS['Ohm'],'Y':UNITS['S']}[name],'frequency')
+            if name=='VAR':
+                if len(args)!=1 or not isinstance(args[0],str):raise ValueError('VAR requires one quoted design-variable name.')
+                variables=result.get('design_variables',{})
+                if args[0] not in variables:raise ValueError('Design variable unavailable in this run: '+args[0])
+                return Signal([finite(variables[args[0]])])
+            if name=='OP':
+                if len(args)!=2 or any(not isinstance(arg,str) for arg in args):raise ValueError('OP requires an instance path and quantity in quotes.')
+                units={'id':AMP,'current':AMP,'gm':UNITS['S'],'gds':UNITS['S'],'vgs':VOLT,'vds':VOLT,
+                       'vbs':VOLT,'vth':VOLT,'vdsat':VOLT,'headroom':VOLT}
+                device=next((row for path,row in result.get('device_operating_point',{}).items() if path.casefold()==args[0].casefold()),{})
+                key=args[1].lower()
+                if key not in units or device.get(key) is None:raise ValueError('Operating-point quantity unavailable: '+args[0]+' '+key)
+                return Signal([finite(device[key])],unit=units[key])
             if name in ('V','I','trace'):
                 if len(args)!=1 or not isinstance(args[0],str):raise ValueError(name+' requires one quoted signal name.')
                 key=args[0];bank=result.get('currents' if name=='I' else 'traces',{});key=next((k for k in bank if k.casefold()==key.casefold()),key)
@@ -87,7 +121,11 @@ def evaluate(expression,result):
                 unit=AMP if name=='I' else (1,0,.5) if typ=='noise' else VOLT
                 if name=='trace':unit=tuple(result.get('trace_units',{}).get(key,VOLT))
                 return Signal([finite(v) for v in vals],axis,unit,domain)
-            return function(name,args,xunit)
+            base=args[0] if args and isinstance(args[0],Signal) else None
+            out=function(name,args,base.axis_unit if base and base.axis_unit is not None else xunit)
+            if out.x is not None and out.axis_unit is None and base and out.domain==base.domain:
+                out.axis_unit=base.axis_unit
+            return out
         raise ValueError('Unsupported expression.')
     try:
         value=visit(parse(expression))
@@ -100,6 +138,9 @@ def scalar_arg(a):
     return a.real_values()[0]
 
 def function(name,args,xunit):
+    if name in SIGNATURES:
+        from .wave_functions import calculate
+        return calculate(name,args,xunit)
     expected={'at':2,'crossing':3,'settling':3,'clip':3}.get(name,1)
     if len(args)!=expected or not isinstance(args[0],Signal):raise ValueError(f'{name} requires {expected} numeric argument(s).')
     a=args[0];values=a.values
@@ -115,7 +156,7 @@ def function(name,args,xunit):
         expected=xunit if name in ('at','clip') else a.unit
         checked=args[1:] if name in ('clip','settling') else args[1:2]
         if any(not isinstance(arg,Signal) or arg.unit not in (ONE,expected) for arg in checked):raise ValueError('Coordinate or threshold argument has incompatible units.')
-        if name=='crossing' and args[2].unit!=ONE:raise ValueError('Crossing index must be dimensionless.')
+        if name=='crossing' and (not isinstance(args[2],Signal) or args[2].unit!=ONE):raise ValueError('Crossing index must be dimensionless.')
     if name=='at':
         x=scalar_arg(args[1])
         if not a.x[0]<=x<=a.x[-1]:raise ValueError('Requested X is outside the saved samples.')
@@ -148,26 +189,8 @@ def function(name,args,xunit):
         for i in range(1,len(values)):vals.append(finite(vals[-1]+(values[i]+values[i-1])*.5*(a.x[i]-a.x[i-1])))
         return Signal(vals,a.x,tuple(v+u for v,u in zip(a.unit,xunit)),a.domain)
     if name=='fft':
-        if a.domain!='time':raise ValueError('FFT requires a time-domain waveform.')
-        real=a.real_values();count=len(real);dt=(a.x[-1]-a.x[0])/(count-1)
-        if count<4 or any(abs((y-x)-dt)>dt*1e-4 for x,y in zip(a.x,a.x[1:])):raise ValueError('FFT requires at least four uniformly spaced time samples. Export/resample adaptive data first.')
-        size=1<<(count-1).bit_length();win=[.5-.5*math.cos(2*math.pi*i/(count-1)) for i in range(count)];data=[complex(v*w) for v,w in zip(real,win)]+[0j]*(size-count)
-        j=0
-        for i in range(1,size):
-            bit=size>>1
-            while j&bit:j^=bit;bit>>=1
-            j^=bit
-            if i<j:data[i],data[j]=data[j],data[i]
-        length=2
-        while length<=size:
-            step=cmath.exp(-2j*math.pi/length)
-            for start in range(0,size,length):
-                w=1
-                for k in range(length//2):
-                    u=data[start+k];v=data[start+k+length//2]*w;data[start+k]=u+v;data[start+k+length//2]=u-v;w*=step
-            length*=2
-        vals=[abs(v)*(1 if i in (0,size//2) else 2)/sum(win) for i,v in enumerate(data[:size//2+1])]
-        return Signal(vals,[i/(size*dt) for i in range(len(vals))],a.unit,'frequency')
+        from .wave_spectrum import spectrum
+        return spectrum(a,'hann')
     if name=='unwrap':
         real=a.real_values();out=[real[0]];offset=0
         for left,right in zip(real,real[1:]):
@@ -184,11 +207,35 @@ def function(name,args,xunit):
     except (ValueError,OverflowError) as exc:raise ValueError(name+' is undefined for one or more samples.') from exc
 
 
-def plot_result(result,expression,name=None):
-    signal=evaluate(expression,result);values=signal.real_values()
-    if signal.x is None:raise ValueError('A plot expression must return a waveform; use a specification for scalar outputs.')
-    root=parse(expression);display_unit=unit_name(signal.unit) or '1'
+def display_unit(expression,signal):
+    root=parse(expression)
     if isinstance(root,ast.Call) and signal.unit==ONE:
-        if root.func.id=='db20':display_unit='dB'
-        elif root.func.id=='phase' or root.func.id=='unwrap' and 'phase(' in expression:display_unit='rad'
-    return {**result,'traces':{name or expression:values},'trace_units':{name or expression:list(signal.unit)},'phase':{},'currents':{},'x':signal.x,'x_label':'Frequency (Hz)' if signal.domain=='frequency' else result.get('x_label','X'),'y_label':display_unit,'settings':{**result.get('settings',{}),'type':('fft' if signal.x and signal.x[0]==0 else 'ac') if signal.domain=='frequency' else 'tran' if signal.domain=='time' else 'dc'},'plot_unit':display_unit,'expression':expression}
+        if root.func.id in ('db10','db20','return_loss','gain_margin_db','snr_db','sndr_db','sfdr_db','thd_db'):return 'dB'
+        if root.func.id in ('evm_rms','overshoot','undershoot'):return '%'
+        if root.func.id in ('dbm','compression_input','compression_output','intercept_input','intercept_output'):return 'dBm'
+        if root.func.id in ('phase_deg','phase_margin'):return 'deg'
+        if root.func.id=='phase' or root.func.id=='unwrap' and 'phase(' in expression:return 'rad'
+    return unit_name(signal.unit) or '1'
+
+
+def plot_result(result,expression,name=None,signal=None):
+    signal=signal if signal is not None else evaluate(expression,result)
+    values=signal.real_values()
+    if signal.x is None:raise ValueError('A plot expression must return a waveform; use a specification for scalar outputs.')
+    unit=display_unit(expression,signal)
+    root=parse(expression)
+    if signal.domain=='frequency':
+        xlabel='Frequency (Hz)'
+        kind='fft' if signal.x[0]<=0 else 'ac'
+    elif signal.domain=='time':
+        xlabel='Time (s)';kind='tran'
+    elif signal.domain=='amplitude':
+        xlabel='Signal amplitude';kind='dc'
+    else:
+        code=isinstance(root,ast.Call) and root.func.id in ('dac_inl','dac_dnl')
+        xlabel='Input code' if code else ('Coordinate ('+(unit_name(signal.axis_unit) or '1')+')') if signal.axis_unit is not None else result.get('x_label','X')
+        kind='dc'
+    label=name or expression
+    return {**result,'traces':{label:values},'trace_units':{label:list(signal.unit)},
+            'phase':{},'currents':{},'current_phase':{},'x':signal.x,'x_label':xlabel,'y_label':unit,
+            'settings':{**result.get('settings',{}),'type':kind},'plot_unit':unit,'expression':expression}

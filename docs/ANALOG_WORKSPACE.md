@@ -29,7 +29,9 @@ Under **Select outputs on schematic…**, click a wire to measure voltage, or se
 
 Under **Measurements**, choose **Add inverter delays…** to define separate low-to-high and high-to-low output delays. Select input and output nets and a threshold such as `VDD/2`. The trigger and target thresholds, measurement window, and trigger edge number are editable per direction. The **delay** measurement in earlier projects still reports the average of paired inverting transitions.
 
-### Try the inverter load sweep
+#The [waveform calculator guide](CALCULATOR_WORKFLOWS.md) covers saved formulas, timing and spectral measurements, eye and RF plots, sweep families and batch processing.
+
+## Try the inverter load sweep
 
 1. Open the [inverter delay project](../examples/inverter_delay.icproj) with ngspice configured. Open **Simulation setup…** and choose **Netlist and Run**. The enabled transient uses a 1.8 V supply, a 20 fF load and the second matching input edge.
 2. Open **Results…**. Select **tPLH** or **tPHL** and choose **Inspect waveform** to see both interpolated crossing times. **Re-evaluate…** tries new thresholds on the saved samples.

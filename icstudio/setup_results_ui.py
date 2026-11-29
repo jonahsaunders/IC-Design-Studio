@@ -14,7 +14,7 @@ class FixtureResults(QDialog):
         self.table.setSortingEnabled(True);root.addWidget(self.table)
         self.baseline=QComboBox();root.addWidget(QLabel('Reference run for overlay'));root.addWidget(self.baseline)
         self.note=QLabel();self.note.setWordWrap(True);root.addWidget(self.note)
-        actions(root,[('Inspect waveform',self.inspect),('Overlay with reference',self.overlay),('Refresh',self.refresh)],self.call)
+        actions(root,[('Inspect waveform',self.inspect),('Waveform calculator…',self.calculator),('Overlay with reference',self.overlay),('Refresh',self.refresh)],self.call)
         self.table.itemActivated.connect(lambda *_:self.call(self.inspect));self.refresh()
 
     def call(self,fn):
@@ -60,6 +60,12 @@ class FixtureResults(QDialog):
             spec=next((m for m in bench.get('measurements',[])+bench.get('outputs',[]) if m['name']==name),None)
             if spec:self.viewer.call(lambda:self.viewer.focus_requirement(spec))
         return self.viewer
+
+    def calculator(self):
+        row,_=self.selected()
+        result=row.get('result') or {}
+        if not result.get('x'):raise ValueError('Select a completed simulation with saved samples.')
+        return self.studio.wavecalc_dialog(result)
 
     def overlay(self):
         row,_=self.selected()
