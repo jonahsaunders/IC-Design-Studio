@@ -105,8 +105,8 @@ class StudentProgressTests(unittest.TestCase):
 
     def test_curriculum_has_executable_starters_and_valid_prerequisites(self):
         data=curriculum()
-        self.assertEqual([sum(l['path']==p['id'] for l in data['lessons']) for p in data['paths']],[8,22,15,7,25,2,29,17,19])
-        self.assertEqual(sum(l['path']=='capstone' for l in data['lessons']),5)
+        self.assertEqual([sum(l['path']==p['id'] for l in data['lessons']) for p in data['paths']],[8,30,107,19,33,2,53,21,19])
+        self.assertEqual(sum(l['path']=='capstone' for l in data['lessons']),13)
         for l in data['lessons']:validate(create(l['starter']))
         bad=clone(data);bad['lessons'][0]['requires']=['c-qualify']
         with self.assertRaisesRegex(ValueError,'Cyclic'):validate_curriculum(bad)
@@ -231,7 +231,7 @@ class StudentDigitalTests(unittest.TestCase):
     def test_all_six_reference_benches_and_tamper_detection(self):
         with tempfile.TemporaryDirectory() as td:
             for lesson in curriculum()['lessons']:
-                if lesson['path']!='digital' or lesson.get('vga_lesson'):continue
+                if lesson['path']!='digital' or lesson.get('vga_lesson') or lesson.get('sequence_material'):continue
                 p=repaired(lesson,create(lesson['starter']));row=execute(p,Path(td)/lesson['id'],engines())
                 evaluate(lesson['steps'][2],lesson,p,[row])
                 files=p['cells'][0]['digital']['files'];files[1]['text']=files[1]['text'].replace('initial begin','// changed reference\ninitial begin',1)

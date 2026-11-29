@@ -403,10 +403,11 @@ class StudentHub(QWidget):
         self.controls.addWidget(self.search,1)
         from .analog_widgets import FlowActions
         activities=FlowActions()
-        self.cross_world_button=button('Cross-world paths…',self.open_cross_world_paths,'secondary')
+        self.cross_world_button=button('Learning paths…',self.open_cross_world_paths,'secondary')
+        self.arcade_button=button('Play VGA Arcade…',lambda:self.call(self.play_arcade),'secondary')
         self.plan_button=button('Plan a short session…',lambda:self.call(self.plan_session),'secondary')
         self.changes_button=button('Curriculum changes…',lambda:self.call(self.show_curriculum_changes),'secondary')
-        for control in (self.cross_world_button,self.plan_button,self.changes_button):
+        for control in (self.cross_world_button,self.arcade_button,self.plan_button,self.changes_button):
             activities.addWidget(control)
         root.addLayout(activities)
         self.map_heading=label('World map','title');root.addWidget(self.map_heading)
@@ -559,6 +560,27 @@ class StudentHub(QWidget):
         dialog.setAttribute(Qt.WA_DeleteOnClose)
         dialog.show()
         return dialog
+
+    def play_arcade(self):
+        from .student_arcade import GAMES, project
+
+        by_title = {game[0]: key for key, game in GAMES.items()}
+        choice, accepted = QInputDialog.getItem(
+            self,'Play VGA Arcade','Choose an original game',list(by_title),0,False)
+        if not accepted:
+            return
+        studio = self.studio
+        self.guide.save_note()
+        if not studio._replace_document():
+            return
+        design = project(by_title[choice], completed=4)
+        if studio.set_project(design, None) is False:
+            return
+        studio.show_design_workspace()
+        studio.cid = design['top']
+        digital = studio.digital_window()
+        digital.workspace.switch_cell(studio.cid)
+        digital.show_vga()
 
     def active_path(self):
         return self.studio.settings.value('student/crossWorldPath','',str)
@@ -1355,6 +1377,8 @@ class LessonGuide(QDockWidget):
         self.layout_action.hide();v.addWidget(self.layout_action)
         self.signal_action=button('Edit experiment…',lambda:self.call(self.signal_study_action))
         self.signal_action.hide();v.addWidget(self.signal_action)
+        self.experiment_action=button('Edit and measure…',lambda:self.call(self.path_experiment_action))
+        self.experiment_action.hide();v.addWidget(self.experiment_action)
         self.warmup_button=button('Analyze before running…',lambda:self.call(self.show_warmup))
         self.warmup_button.hide();v.addWidget(self.warmup_button)
         self.qualify=button('Run qualification',lambda:self.call(self.qualification));v.addWidget(self.qualify)
@@ -1663,6 +1687,8 @@ class LessonGuide(QDockWidget):
         feedback(self.feedback,'Reflection recorded.' if self.active_step['kind']=='reflection' else 'Checkpoint passed. Evidence saved.')
         if quiz:
             feedback(self.feedback,'Checkpoint passed. '+evidence['explanation'],role='correct')
+        elif 'sequence_summary' in evidence:
+            feedback(self.feedback,evidence['sequence_summary'],role='correct')
         elif 'logic_samples' in evidence:
             count=len(evidence['logic_samples'])
             message=f'{count} samples passed in both the schematic and layout-loaded cases.'
@@ -1763,6 +1789,26 @@ class LessonGuide(QDockWidget):
         s.cid,mode=lesson_workspace(s.project,self.lesson,self.active_step['id'])
         s.mode_combo.setCurrentIndex(1 if mode=='layout' else 0);s.refresh(True)
         self.show();self.raise_()
+
+    def path_experiment_action(self):
+        from .student_path_experiment_ui import ExperimentDialog
+
+        self.flush()
+        self.require_idle()
+        rule = next(step['rule'] for step in self.lesson['steps']
+                    if step.get('rule',{}).get('type')=='path_experiment')
+        key = rule['experiment']
+        opening = None
+        old = getattr(self, 'path_experiment', None)
+        if old is not None:
+            project = self.studio.project
+            if old.key == key and old.identity[:3] == (project['id'],project['revision'],self.lesson['id']):
+                opening = old.opening
+            old.close()
+            old.deleteLater()
+        self.path_experiment = ExperimentDialog(
+            self, key, opening=opening, read_only=self.active_step['kind']=='reflection')
+        self.path_experiment.show()
 
     def signal_study_action(self):
         from .student_signal_ui import open_form
@@ -1925,6 +1971,22 @@ class LessonGuide(QDockWidget):
 
     def run(self):
         self.flush();self.require_idle();s=self.studio
+        rule = self.active_step.get('rule', {})
+        if rule.get('type') == 'sequence_experiment':
+            from .student_sequence_checks import prepare_experiment
+            jobs = prepare_experiment(s.project, rule['experiment'], self.hub.tools())
+            for job in jobs:
+                job.update(student_lesson=self.lesson['id'], student_sequence_step=self.active_step['id'])
+            names = []
+            for job in jobs:
+                name = 'Student · '+job['student_sequence']['variant']
+                if 'case' in job:
+                    labels = job['case']['labels']
+                    name += f" · {labels['corner']} · {labels['temperature']:g} °C · {labels['voltage']:g} V"
+                names.append(name)
+            s.run_manager.enqueue_many(jobs, s.jobs_dir, names)
+            feedback(self.feedback,f'Queued {len(jobs)} experiment cases.')
+            return
         if self.lesson.get('standard_cell'):
             from .student_standard_cells import prepare
             job=prepare(s.project,self.lesson,self.hub.tools())
@@ -2011,6 +2073,12 @@ class LessonGuide(QDockWidget):
         self.analog_action.hide()
         self.layout_action.hide()
         self.signal_action.hide()
+        experiment = self.active_step and any(
+            step.get('rule',{}).get('type')=='path_experiment' for step in self.lesson['steps'])
+        self.experiment_action.setVisible(bool(experiment))
+        self.experiment_action.setEnabled(can_run)
+        if experiment:
+            self.experiment_action.setText('Edit and measure…' if is_check else 'Review measurements…')
         bandgap=self.lesson.get('bandgap')
         lab=self.lesson.get('layout_lab')
         signal=self.lesson.get('signal_lab')
@@ -2028,9 +2096,11 @@ class LessonGuide(QDockWidget):
         rtl=bool(bound and config(project,mixed.get('digital_cell',project['top'])))
         self.controls['Open RTL'].setVisible(rtl)
         self.controls['Open RTL'].setEnabled(rtl)
-        self.controls['Open VGA Playground'].setVisible(bool(self.lesson.get('vga_lesson')))
+        self.controls['Open VGA Playground'].setVisible(bool(self.lesson.get('vga_lesson') or self.lesson.get('arcade_game')
+                                                              or self.lesson.get('vga_workshop')))
         self.controls['Open VGA Playground'].setEnabled(rtl)
-        self.controls['Open workspace'].setVisible(not rtl or bool(mixed))
+        self.controls['Open workspace'].setVisible((not rtl or bool(mixed)) and
+                                                  not starter.startswith('ext-path-'))
         self.controls['Mixed-signal experiment…'].setVisible(bool(mixed))
         self.controls['Mixed-signal experiment…'].setEnabled(bool(mixed))
         stage=self.lesson.get('inverter_stage')
@@ -2138,13 +2208,15 @@ class LessonGuide(QDockWidget):
             self.analog_action.setEnabled(bound)
             self.analog_action.show()
         else:
-            run_types={'digital','sar','capstone','lc_bode','result','current','difference','device_metrics'}
+            run_types={'digital','sar','capstone','lc_bode','result','current','difference','device_metrics','sequence_experiment'}
             has_run=any(s.get('rule',{}).get('type') in run_types for s in self.lesson['steps'])
             if stage:
                 has_run=stage in ('dc','transient','drc','lvs') or (stage=='handoff' and is_check and self.active_step['id']=='measure')
             run_button.setVisible(is_check and has_run)
             if starter=='lc-bode':
                 self.controls['Run lesson'].setText('Run AC sweep')
+            if is_check and self.active_step['rule']['type']=='sequence_experiment':
+                run_button.setText('Run both clock cases' if self.active_step['rule']['experiment']=='adc' else 'Run PVT comparison')
         can_run=can_run and not run_button.isHidden()
         run_button.setEnabled(can_run)
         campaign=is_check and self.active_step.get('rule',{}).get('type')=='campaign'
@@ -2195,6 +2267,39 @@ class LessonGuide(QDockWidget):
                 selected=stages[names.index(name)]
                 rows=[r for r in rows if lesson_run_step(r['job'])==selected]
         latest=rows[-1]
+        if experiment := latest['job'].get('student_sequence', {}).get('experiment'):
+            from .student_sequence_checks import check_experiment
+            evidence = check_experiment(s.project, rows, experiment, require_improvement=False)
+            measurements = evidence['sequence_measurements']
+            if experiment == 'adc':
+                headers = ('Acquisition case', 'Acquisition RMS error (mV)', 'SNDR (dB)', 'ENOB (bits)',
+                           'Held voltages (V)', 'SAR codes', 'Bin powers (code²)')
+                values = [(key.title(), f"{m['acquisition_rms_mv']:.2f}" if 'acquisition_rms_mv' in m else '—',
+                           f"{m['sndr_db']:.2f}", f"{m['enob']:.2f}",
+                           ', '.join(f'{v:.3f}' for v in m['held_volts']),
+                           ', '.join(map(str, m['codes'])), ', '.join(f'{p:.3g}' for p in m['bin_power']))
+                          for key, m in measurements.items()]
+            else:
+                headers = ('Design', 'Corner', 'Temperature (°C)', 'Supply (V)', 'Phase margin (°)',
+                           'Unity gain (Hz)', '45° target')
+                values = [(m['variant'].title(), m['corner'], m['temperature'], m['voltage'],
+                           f"{m['phase_margin_deg']:.2f}", f"{m['unity_frequency_hz']:.5g}",
+                           'Met' if m['meets_phase_target'] else 'Below target')
+                          for m in measurements]
+            def table_row(items, tag):
+                cells = ''.join(f'<{tag}>{html.escape(str(item))}</{tag}>' for item in items)
+                return f'<tr>{cells}</tr>'
+            report = '<table>' + table_row(headers, 'th') + ''.join(table_row(row, 'td') for row in values) + '</table>'
+            dialog = QDialog(self)
+            dialog.setWindowTitle('Lesson measurements')
+            panel = QTextBrowser(dialog)
+            panel.setHtml('<p>'+html.escape(evidence['sequence_summary'])+'</p>'+report)
+            layout = QVBoxLayout(dialog)
+            layout.addWidget(panel)
+            dialog.resize(760, 480)
+            self.sequence_results = dialog
+            dialog.show()
+            return dialog
         if latest['result'].get('student_cell_layout'):
             from .student_cell_layout_ui import CellResults
             self.cell_results=CellResults(s,latest['result'])

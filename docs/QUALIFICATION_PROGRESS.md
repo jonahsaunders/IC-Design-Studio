@@ -1,5 +1,102 @@
 # Chunks 1–12: progress and forecast
 
+**November 29, 2026 — Experimental branch integration.** The Student Hub, project investigations and simulation setup changes share one test-plan implementation. The merged tracker preserves all three workstreams. An Icarus regression reproduced and fixed an arcade grading mismatch between the template name and the game key printed by the reference bench. All eight games now pass their cumulative repair tests on Windows while unfinished checkpoints still fail. The toggle-count bench uses explicit eight-bit XOR signals for its population count. The fixed-point PI bench compares against its real-valued reference and captures the digital DUT signals for the waveform viewer. The native system-path regression passed with the repaired designs and rejected its starter faults. This is application evidence. The process acceptance estimates below carry forward.
+
+**November 29, 2026 — Second teaching pass for the Student Hub design paths
+(EDU-01, EDU-02, EDU-05, EDU-06, EDU-10).** On draft base `252680b`, all
+156 new milestones now have separately authored principles, predictions
+and evidence prompts. Guided steps expose the test method and keep the
+worked repair in Show solution. Analytical lessons retain the opening
+readings for comparison in the guide and in the reflection review. The
+ADC and PVT results show acquisition error and the 45° target respectively.
+The comparator, buck, SRAM and generated-clock fixtures expose the
+intermediate quantities needed to explain their verdicts.
+
+Focused Windows source checks cover all authored prompts, the existing
+learning paths, worked settings, the ADC aperture, and timing coverage.
+The teaching pass is estimated 95% complete with medium uncertainty
+pending native desktop interaction. No local simulations were launched.
+These checks do not close a numbered qualification gate.
+
+**November 29, 2026 — Ten Student Hub design workshops (EDU-01, EDU-02,
+EDU-05, EDU-06, EDU-10).** On draft base `494048f`, 40 milestones add a VGA
+scope and tile renderer, a UART level editor, game-synchronized audio, a
+sensor DMA, 6T SRAM, comparator trim, buck conversion, related-clock
+constraints, and a reproducible teaching handoff. The archive exercise
+exports and rereads GDS, pins, constraints and checksummed fixture evidence.
+
+Source checks covered all 20 analytical worked examples, course entry and
+progression, archive integrity, and generated constraints. Icarus compiled
+all 25 cumulative RTL variants for hardware and bench entry points without
+running them. No local simulations were launched. The instructional
+implementation is estimated 90% complete, with medium uncertainty pending
+runtime benches and native desktop verification. The teaching archive does
+not change a numbered qualification gate. See the
+[design workshops guide](STUDENT_DESIGN_WORKSHOPS.md).
+
+**November 29, 2026 — Original VGA Arcade games (EDU-01, EDU-02,
+EDU-05, EDU-06, UX-02).** On draft base `79a7105`, eight editable VGA games
+and 32 Student Hub milestones share a TinyVGA wrapper, a synchronized
+Gamepad input path, and small per-game reference benches. A Student Hub
+launcher opens a finished project independently of the graded lesson.
+
+Source checks covered course progression, the Playground source handoff,
+and all five versions of each game with compile-only Icarus. No local
+simulations were launched. The instructional implementation is estimated
+90% complete, with medium uncertainty pending execution of the game
+benches and a full-input Playground playtest. This update does not close
+a numbered qualification gate. See the [VGA Arcade guide](STUDENT_VGA_ARCADE.md).
+
+**November 29, 2026 — Ten system design paths in Student Hub (EDU-01,
+EDU-02, EDU-05, EDU-06, EDU-10).** On draft base `b71bbcf`, 40 milestones
+add scan test, logic analysis, protected memory, a programmable controller,
+switching activity, UART bring-up, fixed-point plant control, clock jitter,
+RF image rejection, and package interconnect. Twenty-one milestones use
+editable RTL plus a reference bench. Nineteen run bounded measurements
+inside the guide and retain settings across lessons in a shared workspace.
+
+Source checks cover path progression, the reference benches, and all
+nineteen analytical worked examples. Icarus compiled the starter and
+repaired RTL for all 21 milestones without running them. The instructional
+implementation is estimated 90% complete, with medium uncertainty pending
+RTL runtime checks and native desktop interaction. No local simulator runs
+were launched and no numbered qualification gate changed. See the
+[system design path guide](STUDENT_SYSTEM_PATHS.md).
+
+**November 29, 2026 — Eight extended Student Hub paths (EDU-01, EDU-02,
+EDU-05, EDU-06, EDU-10).** On draft base `d922484`, 32 milestones add
+dual-clock FIFO design, RTL verification, sensor interfaces, power-rail
+behavior, anti-aliasing and decimation, chip I/O, Kelvin sense routing,
+and RF matching. Twenty-three milestones use bounded analytical
+fixtures inside the guide. Nine use small RTL fixtures and a reference
+bench on demand. The shared experimental workspaces retain settings
+between lessons.
+
+Targeted source checks cover path progression and all analytical worked
+examples. Icarus elaborated both versions of each RTL fixture without
+running a simulation. No local simulator runs were launched
+for this update. The instructional implementation is estimated 90%
+complete with medium uncertainty until the nine RTL runtime checks and
+native desktop interaction are exercised on this candidate. This update
+does not close a numbered qualification gate. See the
+[extended path guide](STUDENT_EXTENDED_PATHS.md).
+
+**November 29, 2026 — Student Hub design sequences (EDU-01, EDU-02,
+EDU-05, EDU-06, EDU-10).** On experimental base `c6a3211`, three Digital
+paths add ten lessons covering ready/valid streams and clock crossings,
+register peripherals, and UART implementation. Mixed Signal adds a
+two-transient SAR sample-and-hold characterization, and Analog design
+projects adds a six-case SKY130 amplifier compensation comparison. Each new
+simulator sequence runs one case at a time.
+
+Native Icarus rejected the seven RTL starters and the saved-run checker
+accepted every worked repair. Source checks covered curriculum progression,
+transient deck generation, spectrum calculations and experiment run counts.
+The instructional implementation is estimated 90% complete, with medium
+uncertainty until the revised ngspice labs and the complete UART desktop
+path run against this candidate. This update does not close an existing
+qualification gate. See the [design sequence guide](STUDENT_DESIGN_SEQUENCES.md).
+
 **November 29, 2026 — Second Apple HIG pass for project investigations (UX-02, UX-10, EXP-01).**
 Starting from PR #98 at `1f667c3`, the workspace now opens directly from the
 assistant and identifies the pinned cell and revision. Cell review prioritizes

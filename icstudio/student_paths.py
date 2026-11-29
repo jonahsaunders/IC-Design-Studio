@@ -20,6 +20,7 @@ class Route:
     title: str
     goal: str
     milestones: tuple[Milestone, ...]
+    single_world: bool = False
 
 
 ROUTES = {
@@ -47,7 +48,57 @@ ROUTES = {
             Milestone('p-review', 'explain',
                 'Use the layout-loaded mux evidence in your design review. Include the verified sample count and the largest observed voltage change, along with the conditions and limits.'),
         )),
+    'streaming': Route('Streaming, backpressure and clock crossings',
+        'Carry one transfer contract from a stalled byte to an event crossing two clocks.', (
+            Milestone('d-stream-buffer', 'measure', 'Verify when a byte may move and what must stay stable while stalled.'),
+            Milestone('d-stream-fifo', 'measure', 'Apply the same transfer rule to the read and write pointers.'),
+            Milestone('d-stream-arbiter', 'measure', 'Treat FIFO head-valid signals as requests and verify the grant advances only on acceptance.'),
+            Milestone('d-event-cdc', 'measure', 'Use the same acceptance contract to distinguish attempted and delivered events across clocks.'),
+        ), single_world=True),
+    'registers': Route('Register maps and interrupts',
+        'Build a memory-mapped block from a decoder, a register bank and an event-status word.', (
+            Milestone('d-address-decode', 'measure', 'Verify the word addresses and error behavior.'),
+            Milestone('d-byte-registers', 'measure', 'Reuse the exact decoder and demonstrate that an unselected byte is retained.'),
+            Milestone('d-interrupt-status', 'measure', 'Reuse the register bank and define how a synchronized event competes with a software clear.'),
+        ), single_world=True),
+    'uart-implementation': Route('UART from RTL to routed timing',
+        'Keep one UART project and carry the same behavioral contract and timing constraints across implementation.', (
+            Milestone('d-uart-map', 'measure', 'Capture how the mapped cell count and equivalence relate to the verified UART behavior.'),
+            Milestone('d-uart-timing', 'measure', 'Constrain the mapped transmitter and keep setup and hold as a comparison baseline.'),
+            Milestone('d-uart-route', 'measure', 'Use the same RTL and constraints to compare routed timing and verify physical equivalence.'),
+        ), single_world=True),
 }
+
+def extended_routes():
+    from . import student_arcade, student_extension, student_system_paths, student_workshops
+
+    units = student_extension.lessons() + student_system_paths.lessons() + student_arcade.lessons() + student_workshops.lessons()
+    paths = {**student_extension.PATHS, **student_system_paths.PATHS, **student_workshops.ANALYTICAL}
+    titles = {path: value[0] for path, value in paths.items()}
+    titles.update({student_arcade.route_id(game): value[0] for game, value in student_arcade.GAMES.items()})
+    titles.update({student_workshops.route_id(key): value[0] for key, value in student_workshops.RTL.items()})
+    for path, title in titles.items():
+        stages = [lesson for lesson in units if lesson['extension_route'] == path]
+        yield path, Route(
+            title, stages[-1]['summary'],
+            tuple(Milestone(lesson['id'], 'measure', lesson['summary']) for lesson in stages),
+            single_world=len({lesson['path'] for lesson in stages}) == 1,
+        )
+
+
+ROUTES.update(extended_routes())
+
+
+def next_extended_stage(route, state, by_id):
+    """Resume the first incomplete lesson, including its reflection and prerequisites."""
+    from .student_hub import complete, missing_prerequisites
+
+    for stage in route.milestones:
+        lesson = by_id[stage.lesson]
+        if not complete(state, lesson):
+            prerequisites = missing_prerequisites(state, lesson, None, by_id=by_id)
+            return (prerequisites[0], True) if prerequisites else (stage.lesson, False)
+    return None, False
 
 
 def validate_routes(lessons):
@@ -59,7 +110,9 @@ def validate_routes(lessons):
             if not lesson or not any(s['id']==stage.checkpoint and s['kind']!='quiz' for s in lesson['steps']):
                 raise ValueError(f'Update the {route.title} path checkpoint for {stage.lesson}.')
             worlds.add(lesson['path'])
-        if len(worlds) < 2:
+        if route.single_world and len(worlds) != 1:
+            raise ValueError(f'{route.title} must stay in one world.')
+        if not route.single_world and len(worlds) < 2:
             raise ValueError(f'{route.title} must span multiple worlds.')
 
 
@@ -69,6 +122,8 @@ def _reading(values, key, units=''):
 
 
 def summary(lesson, evidence, previous=None):
+    if evidence.get('sequence_summary'):
+        return evidence['sequence_summary']
     if lesson=='a-lc-bode':
         reading = evidence.get('lesson_measurements',{})
         frequency = _reading(reading,'f0_Hz',' Hz')

@@ -1,6 +1,6 @@
 # Student Hub
 
-Open the **Student Hub** tab beside **Design** in IC Design Studio. The Hub has **157 distinct lessons across eleven worlds**, including eight CMOS inverter stages that repeat for each supported PDK revision. Choose **Map** to explore the worlds or **List** to browse them. Both views share your progress, search, and lesson prerequisites. Filter by difficulty, progress, or the tools available on this computer.
+Open the **Student Hub** tab beside **Design** in IC Design Studio. The Hub has **313 distinct lessons across eleven worlds**, including eight CMOS inverter stages that repeat for each supported PDK revision. Choose **Map** to explore the worlds or **List** to browse them. Both views share your progress, search, and lesson prerequisites. Filter by difficulty, progress, or the tools available on this computer.
 
 ![Student Hub in Map view with eleven worlds, including Standard Cells and Testbenches](images/student-hub/world-map.jpg)
 
@@ -76,6 +76,9 @@ Jump to a world to see every lesson in it. Select an image to open the full-size
 | --- | --- |
 | [![Build an SPI register peripheral](images/student-hub/d-spi-register.jpg)](images/student-hub/d-spi-register.jpg) | **Build an SPI register peripheral**. *Medium*. Read and write four registers in Mode 0. Discard short, long and invalid-address writes, and release MISO when deselected. |
 
+The ten [Digital design sequence lessons](STUDENT_DESIGN_SEQUENCES.md) extend
+these exercises through streaming, register interfaces and implementation.
+
 ### Mixed Signal
 
 | Screenshot | Lesson |
@@ -88,6 +91,9 @@ Jump to a world to see every lesson in it. Select an image to open the full-size
 | [![Schematic for 06 · Repeated conversions](images/student-hub/m-repeat.jpg)](images/student-hub/m-repeat.jpg) | **06 · Repeated conversions**. *Medium*. Verify two acquisitions in one analog history and inspect the start/busy/done contract. [Guide](MIXED_SIGNAL_SAR.md). |
 | [![Schematic for Characterize an ADC with a ramp](images/student-hub/m-ramp.jpg)](images/student-hub/m-ramp.jpg) | **Characterize an ADC with a ramp**. *Hard*. Sample an actual flash ADC ramp response, measure DNL and INL and recover a collapsed code bin. [Guide](STUDENT_SIGNAL_LABS.md). |
 
+
+**Measure SAR ADC dynamic performance** follows the static ramp and timing
+labs with a two-rate comparison of sampled voltages, SNDR and ENOB. [Guide](STUDENT_DESIGN_SEQUENCES.md#measure-sar-adc-dynamic-performance)
 
 ### Layout
 
@@ -168,6 +174,11 @@ Jump to a world to see every lesson in it. Select an image to open the full-size
 | [![Build a two-threshold window detector](images/student-hub/project-window-detector.jpg)](images/student-hub/project-window-detector.jpg) | **Build a two-threshold window detector**. *Medium*. Configure two comparator references and detect when a signal enters a specified voltage band on either sweep direction. |
 | [![Build a switched-capacitor gain stage](images/student-hub/project-swcap-gain.jpg)](images/student-hub/project-swcap-gain.jpg) | **Build a switched-capacitor gain stage**. *Hard*. Set the sample-to-feedback capacitor ratio in a two-phase gain stage. Verify charge transfer, settling and hold. |
 | [![Design a tunable gm-C filter](images/student-hub/project-tunable-gmc.jpg)](images/student-hub/project-tunable-gmc.jpg) | **Design a tunable gm-C filter**. *Hard*. Size one capacitor for two transconductance settings in an OTA-C low-pass. Measure both pole frequencies and passband gain. |
+
+**Find the PVT corner that limits an amplifier** extends the two-stage
+SKY130 project with a compensated versus reduced-compensation loop-margin
+study at the same process, voltage and temperature points.
+[Guide](STUDENT_DESIGN_SEQUENCES.md#find-the-pvt-corner-that-limits-an-amplifier)
 
 ### Testbenches
 
@@ -353,10 +364,12 @@ The [Testbenches lessons](STUDENT_TESTBENCHES.md) teach operating points, DC swe
 
 </details>
 
-### Cross-world paths
+<a name="cross-world-paths"></a>
 
-Choose **Cross-world paths** in the Student Hub to follow a sequence of
-existing lessons built around a shared engineering question. The path shows
+### Learning paths and evidence handoffs
+
+Choose **Learning paths** in the Student Hub to follow a sequence of
+lessons that build toward a shared engineering goal. The path shows
 earned checkpoint evidence, and **Continue path** opens the next unfinished
 milestone. Lesson prerequisites appear in its overview.
 
@@ -365,10 +378,53 @@ milestone. Lesson prerequisites appear in its overview.
 | Feedback and compensation | Analog → Testbenches → Analog Projects | Tuned filter frequency, Q, and phase inform the loaded loop study. The measured crossing, phase margin, and follower step inform the Miller comparison. |
 | Sensor signal to bits | Testbenches → Mixed Signal → Digital | Measured TIA settling becomes a pre-settling budget in SAR comparison periods. The observed SAR code becomes the payload for the SPI framing exercise. |
 | RTL to layout evidence | Digital → Standard Cells → Career | The verified mux truth table guides the layout-loaded checks. The observed voltage change and verified samples support the design review. |
+| [Streaming and clock crossings](STUDENT_DESIGN_SEQUENCES.md#streaming-and-clock-crossings) | Digital | The handshake carries from a single stored byte to FIFO ordering, arbitration and an acknowledged cross-clock event. |
+| [Register maps and interrupts](STUDENT_DESIGN_SEQUENCES.md#register-maps-and-interrupts) | Digital | The verified decoder enters the byte-enabled bank, which is reused in the interrupt peripheral. |
+| [UART from RTL to routed timing](STUDENT_DESIGN_SEQUENCES.md#uart-from-rtl-to-routed-timing) | Digital | A shared UART project carries behavioral, mapped and timing evidence into routed closure. |
+
+Eight [extended learning paths](STUDENT_EXTENDED_PATHS.md) add the dual-clock
+FIFO, RTL verification, sensor interface, power sequencing, sampling and
+decimation, chip I/O, Kelvin routes and RF matching. Each has four milestones.
+The numerical exercises run within the guide. The RTL exercises run on demand.
+
+Ten [system design paths](STUDENT_SYSTEM_PATHS.md) add scan test, logic
+analyzers, memory, a programmable controller, switching activity, chip
+bring-up, fixed-point plant control, clock jitter, RF image rejection and
+package interconnects.
 
 The destination guide shows the previous checkpoint's reading and the task that
 uses it. On its reflection step, **Add handoff to reflection** brings the
 reading into the draft so you can explain it alongside your own observations.
+
+### Predict, measure and explain in the design paths
+
+The newer design paths ask for a prediction before each edit. Look for the
+quantities under **Evidence to keep**, then compare your prediction with a saved
+run or the measured values in the guide. **Learn** explains the mechanism.
+**Show solution** contains the worked repair. **Try another case** changes one
+condition so you can test whether your explanation still holds.
+
+Analytical lessons show the opening and current readings side by side. From
+the reflection step, **Review measurements** reopens them without editing the
+design. Use the stated model or captured test conditions when deciding what
+the result establishes. For example, compare the voltage at the sampling
+aperture with the held voltage before using the digitized record to discuss SNDR.
+
+### Build instruments and reusable circuits
+
+The [design workshops](STUDENT_DESIGN_WORKSHOPS.md) add ten four-milestone
+paths. Reuse the VGA games in a tile renderer, UART level editor and sound
+engine. Build an oscilloscope or a DMA recorder, then explore SRAM,
+comparator calibration, buck conversion, related-clock constraints and a
+reproducible teaching handoff.
+
+### Play and build VGA Arcade games
+
+Choose **Play VGA Arcade** for a finished game, or choose its four-lesson
+path in **Learning paths**. The eight games use the same 640 × 480 video
+wrapper and separate game projects. Lessons check a few pixels and game
+ticks without simulating a complete raster.
+[Game controls and milestones](STUDENT_VGA_ARCADE.md)
 
 ### Beacon Run in the VGA Playground
 
@@ -430,8 +486,8 @@ alone does not earn the simulation checkpoint.
 
 The pipeline lesson explains edge timing, latency versus throughput, setup/hold
 verification and why clock-domain crossings need a separate design. Its interface
-has no backpressure. Synthesis and static timing remain follow-up work in the
-[digital flow](DIGITAL_FLOW.md); the conceptual reference is
+has no backpressure. The [UART sequence](STUDENT_DESIGN_SEQUENCES.md#uart-from-rtl-to-routed-timing)
+then teaches synthesis and static timing. The conceptual reference is
 [Yosys's explanation of synthesis and sequential logic](https://yosyshq.readthedocs.io/projects/yosys/en/0.39/CHAPTER_Basics.html).
 
 ## Prepare a portfolio and a design conversation
@@ -564,7 +620,7 @@ them separately when sharing a complete reproducible simulation package.
 | Optimization and variation studies | Analog 5 reflection | [Analog optimizer](ANALOG_OPTIMIZER.md) |
 | Layout, matching and physical evidence | Foundations 6; Analog 6; Layout 1–4 | [Layout scale and collaboration](LAYOUT_SCALE_AND_COLLABORATION.md), [PDK guide](PDK_GUIDE.md) |
 | RTL, testbenches and digital waveforms | Digital 1–9 | [Digital workspace](DIGITAL_WORKSPACE.md) |
-| Synthesis, timing and implementation | Digital 6 extensions | [Digital flow](DIGITAL_FLOW.md) |
+| Synthesis, timing and implementation | UART from RTL to routed timing | [Digital flow](DIGITAL_FLOW.md) |
 | Bridge timing, DACs and SAR conversion | Mixed Signal 1–6 | [Mixed-signal SAR](MIXED_SIGNAL_SAR.md) |
 | Captured runs, cancellation and handoff | Every measured lesson; capstone 4 | [Project Hub](PROJECT_HUB.md) |
 

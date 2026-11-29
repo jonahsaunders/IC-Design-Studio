@@ -10,7 +10,7 @@ from .model import atomic_write, clone, design_digest, digest, file_digest, load
 
 RULES = {'structure','nets','value','hierarchy','layout','saved','result','current','difference','standard_cell',
          'digital_sources','digital','sar','config','config_number','rtl_contains','capstone','campaign',
-         'device_metrics','layout_exercise','inverter','analog_project','layout_decisions','layout_study','signal_study','lc_bode','bench_lesson','loop_study'}
+         'device_metrics','layout_exercise','inverter','analog_project','layout_decisions','layout_study','signal_study','lc_bode','bench_lesson','loop_study','uart_implementation','sequence_experiment','path_experiment'}
 # Increment for a change to grading semantics. Unrelated application releases
 # must not erase a student's earned progression; exact grader identity is also
 # retained on each newly awarded evidence record.
@@ -39,7 +39,11 @@ def difficulty_map():
     labels = {key: band for band, keys in bands.items() for key in keys}
     if set(bands) != set(DIFFICULTIES) or len(labels) != sum(map(len,bands.values())):
         raise ValueError('Assign each lesson exactly one difficulty.')
-    return labels
+    from .student_extension import difficulty
+    from .student_system_paths import difficulty as system_difficulty
+    from .student_arcade import difficulty as arcade_difficulty
+    from .student_workshops import difficulty as workshop_difficulty
+    return {**labels, **difficulty(), **system_difficulty(), **arcade_difficulty(), **workshop_difficulty()}
 
 
 def difficulty_for(key):
@@ -61,6 +65,16 @@ def curriculum():
     data['paths'].append(dict(student_standard_cells.PATH))
     data['lessons'].extend(student_standard_cells.lessons())
     data['lessons'].extend(student_beacon.lessons())
+    from .student_sequences import lessons as design_sequences
+    data['lessons'].extend(design_sequences())
+    from .student_extension import lessons as extended_paths
+    data['lessons'].extend(extended_paths())
+    from .student_system_paths import lessons as system_paths
+    data['lessons'].extend(system_paths())
+    from .student_arcade import lessons as arcade_lessons
+    data['lessons'].extend(arcade_lessons())
+    from .student_workshops import lessons as workshop_lessons
+    data['lessons'].extend(workshop_lessons())
     from .student_loop_study import add_checkpoints
     add_checkpoints(data['lessons'])
     for lesson in data['lessons']:
@@ -135,6 +149,21 @@ def checker_stamp():
                    file_digest(Path(__file__).with_name('student_logic_cells.py')),
                    file_digest(Path(__file__).with_name('student_layout_passives.py')),
                    file_digest(Path(__file__).with_name('student_spi.py')),
+                   file_digest(Path(__file__).with_name('student_sequences.py')),
+                   file_digest(Path(__file__).with_name('student_extension.py')),
+                   file_digest(Path(__file__).with_name('student_extension_rtl.py')),
+                   file_digest(Path(__file__).with_name('student_path_experiments.py')),
+                   file_digest(Path(__file__).with_name('student_system_paths.py')),
+                   file_digest(Path(__file__).with_name('student_system_models.py')),
+                   file_digest(Path(__file__).with_name('student_system_rtl.py')),
+                   file_digest(Path(__file__).with_name('student_arcade.py')),
+                   file_digest(Path(__file__).with_name('student_arcade_benches.py')),
+                   file_digest(Path(__file__).with_name('student_workshops.py')),
+                   file_digest(Path(__file__).with_name('student_workshop_benches.py')),
+                   file_digest(Path(__file__).with_name('student_workshop_models.py')),
+                   file_digest(Path(__file__).with_name('student_workshop_package.py')),
+                   file_digest(Path(__file__).with_name('student_digital_sequence.py')),
+                   file_digest(Path(__file__).with_name('student_sequence_checks.py')),
                    file_digest(Path(__file__).with_name('student_loop_study.py'))])
 
 
@@ -280,14 +309,18 @@ def tools_for_lesson(lesson):
     from .student_layout_labs import PROCESS
     requirements = []
     stage = lesson.get('inverter_stage')
-    mixed = any(s.get('rule',{}).get('type') in {'sar','capstone','campaign'} for s in lesson['steps'])
+    kinds = [s.get('rule', {}) for s in lesson['steps']]
+    experiment = next((rule['experiment'] for rule in kinds if rule.get('type') == 'sequence_experiment'), None)
+    mixed = any(r.get('type') in {'sar','capstone','campaign'} for r in kinds)
+    if any(r.get('type') == 'uart_implementation' for r in kinds):
+        requirements.append('SKY130 HD digital platform and implementation tools')
     if (lesson.get('bench_project') or lesson.get('signal_lab') in NATIVE
             or (lesson.get('standard_cell') and lesson['standard_cell']!='abutment')
-            or lesson.get('analog_project') or stage in ('dc','transient','handoff') or mixed):
+            or lesson.get('analog_project') or stage in ('dc','transient','handoff') or mixed or experiment in ('adc', 'pvt')):
         requirements.append('ngspice')
     if lesson['path']=='digital' or mixed:
         requirements.append('Icarus Verilog')
-    if lesson.get('vga_lesson'):
+    if lesson.get('vga_lesson') or lesson.get('arcade_game') or lesson.get('vga_workshop'):
         requirements.append('VGA Playground assets for live preview')
     if stage in ('drc','lvs','handoff') or lesson.get('layout_lab') in PROCESS or any(
             s['id']=='post-layout' for s in lesson['steps']):
@@ -362,6 +395,15 @@ def evaluate(step, lesson, project, rows=(), path=None, answer=None, note=''):
             raise ValueError('Record the test conditions, an observation and your reasoning in at least 40 characters.')
         return dict(**evidence,note=note.strip(),assessment='Recorded reflection for instructor review.')
     rule=step['rule'];kind=rule['type']
+    if kind=='path_experiment':
+        from .student_path_experiments import check
+        return dict(**evidence, **check(project, rule['experiment']))
+    if kind=='uart_implementation':
+        from .student_sequence_checks import check_uart
+        return dict(**evidence, **check_uart(project, rows, rule['stage']))
+    if kind=='sequence_experiment':
+        from .student_sequence_checks import check_experiment
+        return dict(**evidence, **check_experiment(project, rows, rule['experiment']))
     if kind=='analog_project':
         from .student_analog import check
         return dict(**evidence, **check(project, lesson['analog_project'], step['id'], rows))
@@ -475,13 +517,19 @@ def evaluate(step, lesson, project, rows=(), path=None, answer=None, note=''):
             require([f for f in files if f['role']=='testbench']==[wanted],'Restore the original reference testbench before earning this checkpoint.')
             require(result.get('digital_result',{}).get('stage')=='simulate','Run the reference simulation, not only compilation or synthesis.')
             log=result['digital_result']['artifacts']['log']['path']
-            marker = 'STUDENT_CHECKS PASS '+rule['design']
+            # Arcade reference benches report the game key. The design key also identifies the project template.
+            marker = 'STUDENT_CHECKS PASS '+lesson.get('arcade_game',rule['design'])
             output = (Path(record['run'])/log).read_text(encoding='utf-8')
+            lines = {line.strip() for line in output.splitlines()}
             if checkpoint := rule.get('checkpoint'):
-                require(marker+' '+checkpoint in (line.strip() for line in output.splitlines()),
-                        'The reference testbench did not pass this checkpoint. Review the run log.')
+                marker += ' '+checkpoint
+                require(marker in lines, f'The reference testbench did not pass this checkpoint ({checkpoint}). '
+                                         'Open Results and inspect the verdict for this milestone.')
             else:
-                require(marker in output,'The reference testbench did not finish all checks.')
+                require(marker in lines, 'The reference testbench did not finish all checks.')
+            if lesson.get('sequence_material'):
+                evidence['test_marker'] = marker
+                evidence['sequence_summary'] = f"Reference simulation passed for {lesson['title']}."
         elif kind=='sar':
             samples=result.get('mixed_signal',{}).get('samples',[]);done=[s for s in samples if s['outputs'].get('done')==1]
             actual=[s['outputs'].get('code') for s in done];edges=[s['edge'] for s in done]

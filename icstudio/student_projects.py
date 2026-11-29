@@ -96,6 +96,21 @@ def digital_project(kind):
     from . import student_beacon
     if kind == student_beacon.STARTER:
         return student_beacon.project()
+    from .student_digital_sequence import LABS, project as sequence_project
+    if kind in LABS:
+        return sequence_project(kind, repaired=True)
+    if kind.startswith('workshop_'):
+        from .student_workshops import project
+        return project(kind.removeprefix('workshop_'), completed=4)
+    if kind.startswith('arcade_'):
+        from .student_arcade import project
+        return project(kind.removeprefix('arcade_'), completed=4)
+    if kind.startswith('system_'):
+        from .student_system_rtl import project
+        return project(kind.removeprefix('system_'), repaired=True)
+    if kind.startswith('ext_'):
+        from .student_extension_rtl import project
+        return project(kind.removeprefix('ext_'), repaired=True)
     ports, body, declarations, bindings, checks = DIGITAL[kind]
     p = example('empty'); p['name'] = 'Student lab · '+kind
     top = 'lab_'+kind
@@ -174,6 +189,9 @@ def create(starter, technology=None):
         topic = 'Miller' if starter == 'miller-study' else 'Ahuja'
         project['name'] = f'Student · {topic} compensation study'
         return arrange(project)
+    if starter == 'opamp-pvt':
+        from .student_sequence_checks import pvt_project
+        return arrange(pvt_project(technology))
     if starter in ('analog-opamp', 'analog-tia'):
         from .student_analog import project
         return arrange(project(starter.removeprefix('analog-'), technology))
@@ -205,6 +223,9 @@ def lesson_workspace(project, lesson, step):
         return focus(project, step), 'layout'
     if starter in ('ahuja-study', 'miller-study'):
         return next(c['id'] for c in project['cells'] if c['name'] == 'two_stage_opamp'), 'schematic'
+    if lesson['id'] == 'project-opamp-pvt':
+        from .student_analog import focus_cell
+        return focus_cell(project, 'opamp', 'sizing'), 'schematic'
     if lesson.get('analog_project'):
         from .student_analog import focus_cell
         layout = step in ('layout', 'bias-layout', 'post-layout') or step.startswith('route-')
@@ -214,6 +235,30 @@ def lesson_workspace(project, lesson, step):
 
 
 def _create(starter):
+    if starter.startswith('workshop-rtl-'):
+        from .student_workshops import project
+        return project(starter.removeprefix('workshop-rtl-'))
+    if starter.startswith('arcade-'):
+        from .student_arcade import project
+        return project(starter.removeprefix('arcade-'))
+    if starter.startswith('system-rtl-'):
+        from .student_system_rtl import project
+        return project(starter.removeprefix('system-rtl-'))
+    if starter.startswith('ext-rtl-'):
+        from .student_extension_rtl import project
+        return project(starter.removeprefix('ext-rtl-'))
+    if starter.startswith('ext-path-'):
+        from .student_extension import project
+        return project(starter.removeprefix('ext-path-'))
+    from .student_digital_sequence import LABS, project as sequence_project
+    if starter in LABS:
+        return sequence_project(starter)
+    if starter == 'uart-implementation':
+        from .student_sequences import uart_project
+        return uart_project()
+    if starter == 'sar-dynamic':
+        from .student_sequence_checks import adc_project
+        return adc_project()
     if starter in DIGITAL_LABS:
         from .student_design_labs import faulty_digital
         return faulty_digital(starter)

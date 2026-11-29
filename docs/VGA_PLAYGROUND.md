@@ -25,6 +25,8 @@ workspace pauses rendering and audio. Return to resume the simulation.
 ## Supported interface
 
 To build a playable project in stages, open the [Beacon Run Student Hub lessons](STUDENT_BEACON_RUN.md).
+Student Hub also has a **Play VGA Arcade** launcher and eight original game
+paths. [VGA Arcade controls and lessons](STUDENT_VGA_ARCADE.md)
 
 Use the Tiny Tapeout ports `clk`, `rst_n`, `ena`, `ui_in[7:0]`, `uo_out[7:0]`,
 `uio_in[7:0]`, `uio_out[7:0]`, and `uio_oe[7:0]`. The clock is 25.175 MHz.

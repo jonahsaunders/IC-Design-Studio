@@ -56,7 +56,17 @@ class RunManager(QObject):
         try:
             for row in self.rows:
                 if len(self.processes)>=self.limit:break
-                if row['state']=='Queued':self.launch(row)
+                if row['state'] != 'Queued':
+                    continue
+                lesson = row['job'].get('student_lesson')
+                if row['job'].get('student_sequence') and any(
+                    other['job'].get('student_lesson') == lesson
+                    and other['job']['project']['id'] == row['job']['project']['id']
+                    and other['state'] in ('Running', 'Stopping')
+                    for other in self.rows
+                ):
+                    continue
+                self.launch(row)
         finally:self.scheduling=False
         self.changed.emit()
 

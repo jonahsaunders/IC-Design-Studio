@@ -25,6 +25,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y iverilog xvfb xauth libegl1 libopengl0 libgl1 libxtst6 libxkbfile1 libnss3 libasound2 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0
           python -m pip install -r requirements.txt
+      - name: Verify VGA Arcade progression and grading
+        if: hashFiles('tests/test_student_arcade.py') != ''
+        run: python -m unittest tests.test_student_arcade -v
+      - name: Verify repaired and faulty system RTL lessons
+        run: python -m unittest tests.test_student_system_paths -v
       - uses: ./.github/actions/build-vga-compiler
       - name: Build and test pinned simulator
         run: python scripts/build_vga_playground.py --test
@@ -33,6 +38,9 @@ jobs:
       - name: Verify Beacon Run progression and grading
         if: hashFiles('tests/test_student_beacon.py') != ''
         run: python -m unittest tests.test_student_beacon -v
+      - name: Verify Student Hub design workshops
+        if: hashFiles('tests/test_student_workshops.py') != ''
+        run: python -m unittest tests.test_student_workshops -v
       - name: Verify live embedded rendering and project lifecycle
         env:
           QT_QPA_PLATFORM: xcb

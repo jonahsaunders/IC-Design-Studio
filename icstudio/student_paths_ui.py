@@ -1,4 +1,4 @@
-"""Student Hub picker for evidence-linked paths across existing worlds."""
+"""Student Hub picker for evidence-linked learning paths."""
 
 from html import escape
 
@@ -21,12 +21,12 @@ class CrossWorldPaths(QDialog):
     def __init__(self, hub):
         super().__init__(hub)
         self.hub = hub
-        self.setWindowTitle('Cross-world paths')
+        self.setWindowTitle('Learning paths')
         self.setWindowModality(Qt.WindowModal)
         self.resize(680, 515)
         layout = QVBoxLayout(self)
         self.paths = QComboBox()
-        self.paths.setAccessibleName('Cross-world path')
+        self.paths.setAccessibleName('Learning path')
         for key, route in ROUTES.items():
             self.paths.addItem(route.title,key)
         self.paths.setCurrentIndex(max(0,self.paths.findData(hub.active_path())))
@@ -50,8 +50,15 @@ class CrossWorldPaths(QDialog):
     def refresh(self):
         route = ROUTES[self.paths.currentData()]
         readings = milestones(route,self.hub.portfolio.state,self.hub.by_id)
-        self.next_stage = next((stage.lesson for stage,reading in zip(route.milestones,readings) if reading is None),None)
-        self.resume.setText('Continue path' if self.next_stage else 'Path complete')
+        state = self.hub.portfolio.state
+        if self.hub.by_id[route.milestones[0].lesson].get('extension_route'):
+            from .student_paths import next_extended_stage
+            self.next_stage, prerequisite = next_extended_stage(route, state, self.hub.by_id)
+        else:
+            self.next_stage = next((stage.lesson for stage,reading in zip(route.milestones,readings) if reading is None),None)
+            prerequisite = False
+        self.resume.setText('Open prerequisite' if prerequisite else
+                            'Continue path' if self.next_stage else 'Path complete')
         self.resume.setEnabled(self.next_stage is not None)
         rows = []
         for stage, reading in zip(route.milestones,readings):
@@ -65,7 +72,7 @@ class CrossWorldPaths(QDialog):
 
     def open_stage(self, key):
         route_id = self.paths.currentData()
-        if key not in {stage.lesson for stage in ROUTES[route_id].milestones}:
+        if not key or (key != self.next_stage and key not in {stage.lesson for stage in ROUTES[route_id].milestones}):
             return
         self.hub.studio.settings.setValue('student/crossWorldPath',route_id)
         self.accept()
