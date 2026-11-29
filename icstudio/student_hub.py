@@ -41,7 +41,8 @@ def difficulty_map():
         raise ValueError('Assign each lesson exactly one difficulty.')
     from .student_extension import difficulty
     from .student_system_paths import difficulty as system_difficulty
-    return {**labels, **difficulty(), **system_difficulty()}
+    from .student_arcade import difficulty as arcade_difficulty
+    return {**labels, **difficulty(), **system_difficulty(), **arcade_difficulty()}
 
 
 def difficulty_for(key):
@@ -69,6 +70,8 @@ def curriculum():
     data['lessons'].extend(extended_paths())
     from .student_system_paths import lessons as system_paths
     data['lessons'].extend(system_paths())
+    from .student_arcade import lessons as arcade_lessons
+    data['lessons'].extend(arcade_lessons())
     from .student_loop_study import add_checkpoints
     add_checkpoints(data['lessons'])
     for lesson in data['lessons']:
@@ -150,6 +153,8 @@ def checker_stamp():
                    file_digest(Path(__file__).with_name('student_system_paths.py')),
                    file_digest(Path(__file__).with_name('student_system_models.py')),
                    file_digest(Path(__file__).with_name('student_system_rtl.py')),
+                   file_digest(Path(__file__).with_name('student_arcade.py')),
+                   file_digest(Path(__file__).with_name('student_arcade_benches.py')),
                    file_digest(Path(__file__).with_name('student_digital_sequence.py')),
                    file_digest(Path(__file__).with_name('student_sequence_checks.py')),
                    file_digest(Path(__file__).with_name('student_loop_study.py'))])
@@ -308,7 +313,7 @@ def tools_for_lesson(lesson):
         requirements.append('ngspice')
     if lesson['path']=='digital' or mixed:
         requirements.append('Icarus Verilog')
-    if lesson.get('vga_lesson'):
+    if lesson.get('vga_lesson') or lesson.get('arcade_game'):
         requirements.append('VGA Playground assets for live preview')
     if stage in ('drc','lvs','handoff') or lesson.get('layout_lab') in PROCESS or any(
             s['id']=='post-layout' for s in lesson['steps']):

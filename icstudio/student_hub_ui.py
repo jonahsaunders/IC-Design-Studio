@@ -404,9 +404,10 @@ class StudentHub(QWidget):
         from .analog_widgets import FlowActions
         activities=FlowActions()
         self.cross_world_button=button('Learning paths…',self.open_cross_world_paths,'secondary')
+        self.arcade_button=button('Play VGA Arcade…',lambda:self.call(self.play_arcade),'secondary')
         self.plan_button=button('Plan a short session…',lambda:self.call(self.plan_session),'secondary')
         self.changes_button=button('Curriculum changes…',lambda:self.call(self.show_curriculum_changes),'secondary')
-        for control in (self.cross_world_button,self.plan_button,self.changes_button):
+        for control in (self.cross_world_button,self.arcade_button,self.plan_button,self.changes_button):
             activities.addWidget(control)
         root.addLayout(activities)
         self.map_heading=label('World map','title');root.addWidget(self.map_heading)
@@ -559,6 +560,27 @@ class StudentHub(QWidget):
         dialog.setAttribute(Qt.WA_DeleteOnClose)
         dialog.show()
         return dialog
+
+    def play_arcade(self):
+        from .student_arcade import GAMES, project
+
+        by_title = {game[0]: key for key, game in GAMES.items()}
+        choice, accepted = QInputDialog.getItem(
+            self,'Play VGA Arcade','Choose an original game',list(by_title),0,False)
+        if not accepted:
+            return
+        studio = self.studio
+        self.guide.save_note()
+        if not studio._replace_document():
+            return
+        design = project(by_title[choice], completed=4)
+        if studio.set_project(design, None) is False:
+            return
+        studio.show_design_workspace()
+        studio.cid = design['top']
+        digital = studio.digital_window()
+        digital.workspace.switch_cell(studio.cid)
+        digital.show_vga()
 
     def active_path(self):
         return self.studio.settings.value('student/crossWorldPath','',str)
@@ -2064,7 +2086,7 @@ class LessonGuide(QDockWidget):
         rtl=bool(bound and config(project,mixed.get('digital_cell',project['top'])))
         self.controls['Open RTL'].setVisible(rtl)
         self.controls['Open RTL'].setEnabled(rtl)
-        self.controls['Open VGA Playground'].setVisible(bool(self.lesson.get('vga_lesson')))
+        self.controls['Open VGA Playground'].setVisible(bool(self.lesson.get('vga_lesson') or self.lesson.get('arcade_game')))
         self.controls['Open VGA Playground'].setEnabled(rtl)
         self.controls['Open workspace'].setVisible((not rtl or bool(mixed)) and
                                                   not starter.startswith('ext-path-'))

@@ -28,13 +28,14 @@ def answer_choices(step, lesson=None):
 @lru_cache(maxsize=1)
 def review_course():
     from .getting_started import resource_root
-    from . import student_beacon, student_extension, student_sequences, student_system_paths, student_testbench
+    from . import student_arcade, student_beacon, student_extension, student_sequences, student_system_paths, student_testbench
 
     authored = json.loads((resource_root()/'examples/student-hub/lesson-review.json').read_text(encoding='utf8'))
     embedded = {lesson['id']: student_beacon.teaching(lesson['vga_lesson']) for lesson in student_beacon.lessons()}
     embedded.update({lesson['id']: student_testbench.teaching(lesson['id']) for lesson in student_testbench.lessons()})
-    embedded.update({lesson['id']: sequence_teaching(lesson)
-                     for lesson in (student_sequences.lessons() + student_extension.lessons() + student_system_paths.lessons())})
+    authored_lessons = (student_sequences.lessons() + student_extension.lessons()
+                        + student_system_paths.lessons() + student_arcade.lessons())
+    embedded.update({lesson['id']: sequence_teaching(lesson) for lesson in authored_lessons})
     for key, note in embedded.items():
         authored.setdefault(key, {'exercise': note['try_next'], 'evidence': note['artifact']})
     return authored
@@ -141,8 +142,11 @@ def mode_source():
 
 def lesson_practice(lesson, author_id=None):
     if material := lesson.get('sequence_material'):
-        return dict(tasks={'measure': [material['goal'], list(material['actions']), material['solution']]},
-                    questions={})
+        practice = dict(tasks={'measure': [material['goal'], list(material['actions']), material['solution']]},
+                        questions={})
+        if material.get('code'):
+            practice['code'] = {'measure': material['code']}
+        return practice
     if lesson.get('vga_lesson'):
         from .student_beacon import practice
         return practice(lesson['vga_lesson'])

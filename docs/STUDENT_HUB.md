@@ -1,6 +1,6 @@
 # Student Hub
 
-Open the **Student Hub** tab beside **Design** in IC Design Studio. The Hub has **241 distinct lessons across eleven worlds**, including eight CMOS inverter stages that repeat for each supported PDK revision. Choose **Map** to explore the worlds or **List** to browse them. Both views share your progress, search, and lesson prerequisites. Filter by difficulty, progress, or the tools available on this computer.
+Open the **Student Hub** tab beside **Design** in IC Design Studio. The Hub has **273 distinct lessons across eleven worlds**, including eight CMOS inverter stages that repeat for each supported PDK revision. Choose **Map** to explore the worlds or **List** to browse them. Both views share your progress, search, and lesson prerequisites. Filter by difficulty, progress, or the tools available on this computer.
 
 ![Student Hub in Map view with eleven worlds, including Standard Cells and Testbenches](images/student-hub/world-map.jpg)
 
@@ -395,6 +395,14 @@ package interconnects.
 The destination guide shows the previous checkpoint's reading and the task that
 uses it. On its reflection step, **Add handoff to reflection** brings the
 reading into the draft so you can explain it alongside your own observations.
+
+### Play and build VGA Arcade games
+
+Choose **Play VGA Arcade** for a finished game, or choose its four-lesson
+path in **Learning paths**. The eight games use the same 640 × 480 video
+wrapper and separate game projects. Lessons check a few pixels and game
+ticks without simulating a complete raster.
+[Game controls and milestones](STUDENT_VGA_ARCADE.md)
 
 ### Beacon Run in the VGA Playground
 

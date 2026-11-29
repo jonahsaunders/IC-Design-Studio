@@ -1,5 +1,18 @@
 # Chunks 1–12: progress and forecast
 
+**November 29, 2026 — Original VGA Arcade games (EDU-01, EDU-02,
+EDU-05, EDU-06, UX-02).** On draft base `79a7105`, eight editable VGA games
+and 32 Student Hub milestones share a TinyVGA wrapper, a synchronized
+Gamepad input path, and small per-game reference benches. A Student Hub
+launcher opens a finished project independently of the graded lesson.
+
+Source checks covered course progression, the Playground source handoff,
+and all five versions of each game with compile-only Icarus. No local
+simulations were launched. The instructional implementation is estimated
+90% complete, with medium uncertainty pending execution of the game
+benches and a full-input Playground playtest. This update does not close
+a numbered qualification gate. See the [VGA Arcade guide](STUDENT_VGA_ARCADE.md).
+
 **November 29, 2026 — Ten system design paths in Student Hub (EDU-01,
 EDU-02, EDU-05, EDU-06, EDU-10).** On draft base `b71bbcf`, 40 milestones
 add scan test, logic analysis, protected memory, a programmable controller,
