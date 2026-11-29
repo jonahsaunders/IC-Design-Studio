@@ -28,6 +28,8 @@ jobs:
       - name: Verify VGA Arcade progression and grading
         if: hashFiles('tests/test_student_arcade.py') != ''
         run: python -m unittest tests.test_student_arcade -v
+      - name: Verify repaired and faulty system RTL lessons
+        run: python -m unittest tests.test_student_system_paths -v
       - uses: ./.github/actions/build-vga-compiler
       - name: Build and test pinned simulator
         run: python scripts/build_vga_playground.py --test

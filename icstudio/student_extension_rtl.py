@@ -313,7 +313,7 @@ def project(name, *, repaired=False):
     return make_project(name, top, source, declarations, exercise, 'ext_')
 
 
-def make_project(name, top, source, declarations, exercise, prefix):
+def make_project(name, top, source, declarations, exercise, prefix, *, waveform_scope='lab_tb'):
     design = example('empty')
     design['name'] = f'Student lab · {name.replace("_", " ")}'
     design['cells'][0]['digital'] = dict(
@@ -324,7 +324,7 @@ def make_project(name, top, source, declarations, exercise, prefix):
 module lab_tb;
 {declarations}
 initial begin
-  $dumpfile("wave.vcd"); $dumpvars(0,lab_tb);
+  $dumpfile("wave.vcd"); $dumpvars(0,{waveform_scope});
   {exercise}
   $display("STUDENT_CHECKS PASS {prefix}{name}");
   $finish;

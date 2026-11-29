@@ -457,13 +457,14 @@ module toggle_count(input [7:0] previous, current, output reg [3:0] count);
 endmodule
 ''', ('previous ^ current', 'previous | current'), '''
 reg [7:0] previous, current; wire [3:0] count;
+wire [7:0] toggled = current ^ previous;
 integer i;
 toggle_count dut(.*);
 ''', '''
 previous=8'ha5;
 for(i=0;i<256;i=i+1) begin
   current=i; #1;
-  if(count!==$countones(current ^ previous)) $fatal(1,"Toggle population count mismatch");
+  if(count!==$countones(toggled)) $fatal(1,"Toggle population count mismatch");
 end'''),
     'toggle_isolate': ('gated_alu', POWER, ("valid ? data : 8'd0", 'data'), POWER_BENCH, '''
 @(posedge clk); #1;
@@ -481,12 +482,14 @@ tick(1,8'h02); if(result!==expected(8'h02)) $fatal(1,"Register did not resume");
     'toggle_compare': ('gated_alu', POWER, ("valid ? data : 8'd0", "valid ? data : 8'hff ^ data"), POWER_BENCH+'''
 integer i, baseline=0, isolated=0;
 reg [7:0] last_data=0,last_operand=0, expected_result=0;
+wire [7:0] input_changes = data ^ last_data;
+wire [7:0] operand_changes = operand ^ last_operand;
 ''', '''
 @(posedge clk); #1;
 for(i=0;i<32;i=i+1) begin
   tick(i%8==0,8'h11*i);
-  baseline=baseline+$countones(data ^ last_data);
-  isolated=isolated+$countones(operand ^ last_operand);
+  baseline=baseline+$countones(input_changes);
+  isolated=isolated+$countones(operand_changes);
   last_data=data; last_operand=operand;
   if(valid) expected_result=expected(data);
   if(result!==expected_result) $fatal(1,"Isolation changed the functional result");
@@ -557,4 +560,6 @@ def project(name, *, repaired=False):
         from .student_digital_sequence import project as register_fixture
         rtl += '\n'.join(source['text'] for source in config(register_fixture('byte_registers', repaired=True))['files']
                          if source['role']=='rtl')
-    return make_project(name, top, rtl, declarations, exercise, 'system_')
+    # Keep the PI reference model's real-valued scratch variables out of the digital VCD.
+    scope='lab_tb.dut' if name=='control_fixed' else 'lab_tb'
+    return make_project(name, top, rtl, declarations, exercise, 'system_', waveform_scope=scope)
