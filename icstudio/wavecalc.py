@@ -229,8 +229,9 @@ def plot_result(result,expression,name=None,signal=None):
         kind='fft' if signal.x[0]<=0 else 'ac'
     elif signal.domain=='time':
         xlabel='Time (s)';kind='tran'
-    elif signal.domain=='amplitude':
-        xlabel='Signal amplitude';kind='dc'
+    elif signal.domain in ('amplitude','phase'):
+        xlabel='Signal amplitude' if signal.domain=='amplitude' else 'Sampling phase (UI)'
+        kind='dc'
     else:
         code=isinstance(root,ast.Call) and root.func.id in ('dac_inl','dac_dnl')
         xlabel='Input code' if code else ('Coordinate ('+(unit_name(signal.axis_unit) or '1')+')') if signal.axis_unit is not None else result.get('x_label','X')

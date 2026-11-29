@@ -46,6 +46,8 @@ SIGNATURES = {
 from . import wave_network, wave_operators
 SIGNATURES.update(wave_network.SIGNATURES)
 SIGNATURES.update(wave_operators.SIGNATURES)
+SIGNATURES.update(eye_mask_hits='eye_mask_hits($, 1e-9, 0.4, 0.6, 0.4, 1.4)',
+                  eye_ber='eye_ber($, V("reference"), 1e-9, 0.9, 0.9, 64)')
 
 ARITY = {name:len(ast.parse(template.replace('$','signal'),mode='eval').body.args)
          for name,template in SIGNATURES.items()}
@@ -164,6 +166,9 @@ def calculate(name,args,xunit):
     if len(args)!=ARITY[name] or not isinstance(args[0],Signal):
         raise ValueError('Expected '+SIGNATURES[name].replace('$','waveform')+'.')
     wave=args[0]
+    if name in ('eye_mask_hits','eye_ber'):
+        from .wave_eye import measure
+        return measure(name,args)
     if name in wave_network.SIGNATURES:return wave_network.measure(name,args)
     if name in wave_operators.SIGNATURES:return wave_operators.measure(name,args,xunit)
     if name in TIMING:return transition(name,args)

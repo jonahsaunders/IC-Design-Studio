@@ -1,5 +1,5 @@
 """Postfix calculator entry with recall into a selected expression panel."""
-from PySide6.QtWidgets import QDialog,QHBoxLayout,QLabel,QListWidget,QPushButton,QVBoxLayout
+from PySide6.QtWidgets import QDialog,QHBoxLayout,QLabel,QListWidget,QVBoxLayout
 from .analog_widgets import actions
 
 

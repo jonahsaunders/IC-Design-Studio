@@ -1,6 +1,6 @@
 """Choose a campaign, sweep axis and fixed conditions for a family of measurements."""
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QComboBox, QDialog, QFormLayout, QLabel, QVBoxLayout, QDialogButtonBox
+from PySide6.QtWidgets import QComboBox, QDialog, QFormLayout, QLabel, QVBoxLayout, QDialogButtonBox, QSpinBox, QCheckBox
 from .calculator_charts_ui import CoordinatePlot
 from .calculator_family import coordinates, family_chart, slices
 
@@ -14,7 +14,15 @@ class FamilyDialog(QDialog):
         form.addRow('Saved campaign and test',self.campaigns);form.addRow('Expression',self.expressions)
         form.addRow('Sweep axis',self.axes);form.addRow('Fixed conditions',self.fixed);form.addRow('Display',self.mode)
         self.expressions.setEditable(True);self.expressions.addItems(expressions)
-        self.mode.addItems(['Individual curves','Minimum envelope','Maximum envelope','Mean envelope'])
+        self.mode.addItems(['Individual curves','Minimum envelope','Maximum envelope','Mean envelope','Group similar waveforms'])
+        self.count=QSpinBox();self.count.setRange(2,12);self.count.setValue(2)
+        self.normalize=QCheckBox('Ignore differences in offset and amplitude')
+        self.clusters=QComboBox();self.cluster_data=[]
+        form.addRow('Requested groups',self.count);form.addRow(self.normalize);form.addRow('Show group',self.clusters)
+        def change_mode(mode):
+            for field in (self.count,self.normalize,self.clusters):form.setRowVisible(field,mode=='Group similar waveforms')
+        self.mode.currentTextChanged.connect(change_mode);change_mode(self.mode.currentText())
+        self.clusters.currentIndexChanged.connect(self.show_cluster)
         self.plot=CoordinatePlot();root.addWidget(self.plot,1);self.status=QLabel();self.status.setWordWrap(True)
         self.status.setTextFormat(Qt.PlainText);self.status.setTextInteractionFlags(Qt.TextSelectableByMouse);root.addWidget(self.status)
         buttons=QDialogButtonBox(QDialogButtonBox.Close);root.addWidget(buttons)
@@ -47,14 +55,26 @@ class FamilyDialog(QDialog):
         for fixed in groups:self.fixed.addItem(', '.join(f'{k}={v}' for k,v in fixed) or 'All points')
         self.render()
 
+    def show_cluster(self):
+        ix=self.clusters.currentIndex()
+        if 0<=ix<len(self.cluster_data):
+            chart,labels=self.cluster_data[ix];self.plot.set_chart(chart);self.status.setText(', '.join(labels))
+
     def render(self):
         try:
             ix=self.fixed.currentIndex()
             if ix<0:raise ValueError('Run and retain test-plan points to plot a sweep family.')
             expr=self.expressions.currentText()
+            if self.mode.currentText()=='Group similar waveforms':
+                from .wave_clusters import cluster_curves
+                self.cluster_data=cluster_curves(self.points[ix],expr,self.count.value(),self.normalize.isChecked())
+                self.clusters.blockSignals(True);self.clusters.clear()
+                for i,(_,members) in enumerate(self.cluster_data,1):self.clusters.addItem(f'Group {i} · {len(members)} curves')
+                self.clusters.blockSignals(False);self.show_cluster();return
             chart,labels=family_chart(self.points[ix],expr,self.mode.currentText())
             if chart.xlabel=='Sweep coordinate':chart.xlabel=self.axes.currentText()
             self.plot.set_chart(chart)
             self.status.setText(self.plot.accessibleDescription()+('  '+', '.join(labels) if labels else ''))
         except (ValueError,ArithmeticError) as exc:
+            self.cluster_data=[];self.clusters.clear()
             self.plot.chart=None;self.plot.setAccessibleDescription('');self.plot.update();self.status.setText(str(exc))

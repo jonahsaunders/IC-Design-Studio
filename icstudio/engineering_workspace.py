@@ -211,7 +211,7 @@ class EngineeringWorkspaceMixin:
         from .calculator_ui import add_builder,compare_runs,signal_expressions
         if not isinstance(source,dict):source=self.result
         if not source:return self.calculator_file()
-        dlg=QDialog(self);dlg.setWindowTitle('Waveform calculator');dlg.resize(1100,780);v=QVBoxLayout(dlg);
+        dlg=QDialog(self);dlg.setWindowTitle('Waveform calculator');dlg.resize(1100,780);v=QVBoxLayout(dlg)
         project_id=self.project['id']
         bench=next((b for b in self.project.get('testbenches',[]) if b['id']==source.get('testbench_id')),None)
         owner_id=bench['bench_cell'] if bench else source.get('cell_id') or self.cid
@@ -219,6 +219,8 @@ class EngineeringWorkspaceMixin:
         from .calculator_stack import ExpressionStack
         memory=ExpressionStack()
         first=next(signal_expressions(source),'x')
+        if source.get('phase') or source.get('rf_network'):
+            first='abs('+first+')'
         table=self.simulation_table(['Panel name','Expression']);table.setEditTriggers(QAbstractItemView.AllEditTriggers);table.setMaximumHeight(135);v.addWidget(table);dlg.expression_table=table
         def add(row=None):
             index=table.rowCount();table.insertRow(index);row=row or {'name':'Panel '+str(index+1),'expression':first}

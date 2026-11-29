@@ -104,7 +104,7 @@ def compatible_runs(studio,source):
 def compare_runs(parent,studio,source,definitions):
     from .test_plans import condition_key,condition_name
     dialog=QDialog(parent);dialog.setWindowTitle('Calculator results across saved runs');dialog.resize(900,500)
-    widget=table(['Run','Condition','Expression','Value','Units','Status'])
+    widget=table(['Run','Condition','Expression','Value','Units','Status','Design revision','Engine','Run ID'])
     QVBoxLayout(dialog).addWidget(widget)
     for row,result in compatible_runs(studio,source):
         case=row['job'].get('case',{})
@@ -117,7 +117,7 @@ def compare_runs(parent,studio,source,definitions):
                 value=signal.real_values()[0];unit=display_unit(expression,signal);status='Evaluated'
             except (ValueError,ArithmeticError) as exc:value=None;unit='';status=str(exc)
             i=widget.rowCount();widget.insertRow(i)
-            for j,data in enumerate([row['name'],condition,expression,value,unit,status]):
+            for j,data in enumerate([row['name'],condition,expression,value,unit,status,result.get('revision'),result.get('engine'),row.get('id')]):
                 item=QTableWidgetItem()
                 if data is not None:item.setData(Qt.DisplayRole,data)
                 widget.setItem(i,j,item)

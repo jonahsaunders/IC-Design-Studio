@@ -189,6 +189,25 @@ class CalculatorWorkflows(unittest.TestCase):
         eye=make_chart(data,'Recovered-clock eye','V("v")',period=2,level=.5)
         self.assertEqual(len(eye.series),5)
 
+    def test_empirical_eye_mask_and_bathtub(self):
+        data=transient([0,.1,.9,1,1.1,1.9,2],[0,1,1,1,0,0,0])
+        data['traces']['ref']=[1,1,1,0,0,0,0]
+        self.assertEqual(scalar('eye_mask_hits(V("v"),1,.4,.6,.25,.75)',data),0)
+        self.assertEqual(scalar('eye_mask_hits(V("v"),1,0,.1,.25,.75)',data),2)
+        source='eye_ber(V("v"),V("ref"),1,.5,.5,20)'
+        ber=evaluate(source,data)
+        self.assertEqual(ber.values[0],1);self.assertEqual(ber.values[10],0)
+        self.assertEqual(plot_result(data,source)['x_label'],'Sampling phase (UI)')
+
+    def test_waveform_groups_by_shape_with_optional_normalization(self):
+        from icstudio.wave_clusters import cluster_curves
+        x=[0,1,2,3]
+        rows=[(0,'ramp',transient(x,x)),(1,'large ramp',transient(x,[3*y+2 for y in x])),
+              (2,'fall',transient(x,[3,2,1,0])),(3,'large fall',transient(x,[9,6,3,0]))]
+        groups=cluster_curves(rows,'V("v")',2,True)
+        self.assertEqual([labels for _,labels in groups],[['ramp','large ramp'],['fall','large fall']])
+        with self.assertRaises(ValueError):cluster_curves(rows,'max(V("v"))',2)
+
     def test_portable_csv_complex_and_held_logic(self):
         import tempfile
         from pathlib import Path
