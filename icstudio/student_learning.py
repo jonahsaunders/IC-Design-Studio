@@ -29,6 +29,7 @@ def answer_choices(step, lesson=None):
 def review_course():
     from .getting_started import resource_root
     from . import student_arcade, student_beacon, student_extension, student_sequences, student_system_paths, student_testbench, student_workshops
+    from .student_converter_course import review as converter_review
 
     authored = json.loads((resource_root()/'examples/student-hub/lesson-review.json').read_text(encoding='utf8'))
     embedded = {lesson['id']: student_beacon.teaching(lesson['vga_lesson']) for lesson in student_beacon.lessons()}
@@ -38,6 +39,7 @@ def review_course():
     embedded.update({lesson['id']: sequence_teaching(lesson) for lesson in authored_lessons})
     for key, note in embedded.items():
         authored.setdefault(key, {'exercise': note['try_next'], 'evidence': note['artifact']})
+    authored.update(converter_review())
     return authored
 
 
@@ -108,6 +110,9 @@ def review_html(lesson):
 
 
 def lesson_hints(lesson, author_id=None):
+    if lesson.get('converter_route'):
+        from .student_converter_course import hints
+        return hints(lesson)
     if lesson.get('vga_lesson'):
         from .student_beacon import hints
         return hints(lesson['vga_lesson'])
@@ -141,6 +146,9 @@ def mode_source():
 
 
 def lesson_practice(lesson, author_id=None):
+    if lesson.get('converter_route'):
+        from .student_converter_course import practice
+        return practice(lesson)
     if material := lesson.get('sequence_material'):
         from .student_reasoning import cases
         practice = dict(tasks={'measure': [material['goal'], list(material['actions']), material['solution']]},

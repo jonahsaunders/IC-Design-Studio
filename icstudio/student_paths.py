@@ -86,7 +86,17 @@ def extended_routes():
         )
 
 
+def converter_routes():
+    from .student_converter_course import PATHS, lesson_id
+
+    for lab, (title, goal, _, stages) in PATHS.items():
+        yield lab, Route(title, goal, tuple(
+            Milestone(lesson_id(lab, stage), stage.key, stage.transfer) for stage in stages
+        ), single_world=True)
+
+
 ROUTES.update(extended_routes())
+ROUTES.update(converter_routes())
 
 
 def next_extended_stage(route, state, by_id):

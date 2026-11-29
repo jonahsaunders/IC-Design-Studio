@@ -43,7 +43,9 @@ def difficulty_map():
     from .student_system_paths import difficulty as system_difficulty
     from .student_arcade import difficulty as arcade_difficulty
     from .student_workshops import difficulty as workshop_difficulty
-    return {**labels, **difficulty(), **system_difficulty(), **arcade_difficulty(), **workshop_difficulty()}
+    from .student_converter_course import difficulty as converter_difficulty
+    return {**labels, **difficulty(), **system_difficulty(), **arcade_difficulty(),
+            **workshop_difficulty(), **converter_difficulty()}
 
 
 def difficulty_for(key):
@@ -135,6 +137,8 @@ def checker_stamp():
                    file_digest(Path(__file__).with_name('student_layout_signoff.py')),
                    file_digest(Path(__file__).with_name('student_signal_labs.py')),
                    file_digest(Path(__file__).with_name('student_signal_circuits.py')),
+                   file_digest(Path(__file__).with_name('student_converter_checks.py')),
+                   file_digest(Path(__file__).with_name('student_converter_circuits.py')),
                    file_digest(Path(__file__).with_name('student_device_labs.py')),
                    file_digest(Path(__file__).with_name('student_testbench.py')),
                    file_digest(Path(__file__).with_name('student_opamp_verification.py')),
