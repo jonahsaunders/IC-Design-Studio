@@ -71,6 +71,16 @@ class RunInspector(QDialog):
             from .setup_results_ui import inspect_delay
             from .testbenches import get
             return inspect_delay(self,get(self.project,self.row['job']['settings']['testbench']),definition)
+        if definition.get('expression') and not definition.get('stage') and self.wave.get('x'):
+            from .timing_editor import crossing_markers
+            markers=crossing_markers(definition['expression'],self.wave)
+            if markers:
+                self.tabs.setCurrentIndex(0)
+                self.plot.set_result(self.wave,list(dict.fromkeys(n for n,x,y in markers)))
+                self.plot.markers=[]
+                for net,x,y in markers:self.plot.add_marker('X',x,y,net)
+                self.note.setText(f"{definition['name']} · {markers[1][1]-markers[0][1]:.7g} s")
+                return
         if definition.get('device'):
             index=next((i for i,r in enumerate(self.device_rows) if r['name'].casefold()==definition['device'].casefold()),None)
             if index is not None:self.select_device(index);self.devices.selectRow(index);self.tabs.setCurrentIndex(0);self.note.setText(definition['name']+' · '+self.note.text());return

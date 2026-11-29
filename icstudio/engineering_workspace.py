@@ -192,7 +192,7 @@ class EngineeringWorkspaceMixin:
         return panel
 
     def calculator_file(self):
-        from .calculator_files import read_csv,digital_signal
+        from .calculator_files import digital_signal
         from .digital_waveform import read_vcd
         from PySide6.QtWidgets import QInputDialog
         path,_=QFileDialog.getOpenFileName(self,'Open calculator samples','','Waveform data (*.csv *.vcd)')
@@ -203,15 +203,20 @@ class EngineeringWorkspaceMixin:
                                          [row['name'] for row in vcd['signals']],0,False)
             if not ok:return
             source=digital_signal(vcd,name)
-        else:source=read_csv(path)
+        else:
+            from .import_preview_ui import ImportPreview
+            preview=ImportPreview(self,path,self.settings)
+            if preview.exec()!=QDialog.Accepted:return
+            source=preview.source
         return self.wavecalc_dialog(source)
 
-    def wavecalc_dialog(self,source=None):
+    def wavecalc_dialog(self,source=None,definition=None):
         from .wavecalc import plot_result,parse,evaluate,display_unit
         from .calculator_ui import add_builder,compare_runs,signal_expressions
         if not isinstance(source,dict):source=self.result
         if not source:return self.calculator_file()
-        dlg=QDialog(self);dlg.setWindowTitle('Waveform calculator');dlg.resize(1100,780);v=QVBoxLayout(dlg)
+        from .review_controls import content
+        dlg=QDialog(self);v=content(dlg,'Waveform calculator',(1100,780))
         project_id=self.project['id']
         bench=next((b for b in self.project.get('testbenches',[]) if b['id']==source.get('testbench_id')),None)
         owner_id=bench['bench_cell'] if bench else source.get('cell_id') or self.cid
@@ -225,7 +230,8 @@ class EngineeringWorkspaceMixin:
         def add(row=None):
             index=table.rowCount();table.insertRow(index);row=row or {'name':'Panel '+str(index+1),'expression':first}
             for j,k in enumerate(('name','expression')):table.setItem(index,j,QTableWidgetItem(row[k]))
-        for row in owner.get('plot_layouts',[]) or [{'name':'Output','expression':first}]:add(row)
+        panels=[definition] if definition else owner.get('plot_layouts',[]) or [{'name':'Output','expression':first}]
+        for row in panels:add(row)
         add_builder(v,table,source,add,self)
         linked=QCheckBox('Link X zoom and pan for panels with the same axis');linked.setChecked(True);v.addWidget(linked)
         area=QScrollArea();area.setWidgetResizable(True);host=QWidget();plots_layout=QVBoxLayout(host);area.setWidget(host);v.addWidget(area,1);error=QLabel();error.setWordWrap(True);v.addWidget(error);plots=[]
@@ -294,13 +300,50 @@ class EngineeringWorkspaceMixin:
             if not definitions:raise ValueError('Add a calculator expression first.')
             save_fixture_output(self,source,definitions[max(0,table.currentRow())])
             error.setText('Output saved to the originating testbench for future runs.')
+        def timing():
+            from .timing_editor_ui import TimingDialog
+            from .timing_editor import decode
+            index=max(0,table.currentRow())
+            current=rows()[index] if table.rowCount() else {}
+            definition=current if decode(current.get('expression','')) else None
+            saved=next((r['job'] for r in self.run_manager.rows if r.get('result') is source),None)
+            snapshot=saved['project'] if saved else self.project
+            cell=next((c for c in snapshot['cells'] if c['id']==owner_id),None)
+            if not saved or snapshot['id']!=source.get('project_id'):cell=None
+            editor=TimingDialog(dlg,snapshot,cell,source,definition,self.dark)
+            if editor.exec()==QDialog.Accepted:
+                if not table.rowCount():add()
+                for col,key in enumerate(('name','expression')):table.setItem(index,col,QTableWidgetItem(editor.definition[key]))
+                render()
+        def review():
+            from .history_review_ui import HistoryReview
+            if not bench:raise ValueError('Open a saved fixture result to review testbench histories.')
+            index=max(0,table.currentRow())
+            expr=table.item(index,1).text() if table.rowCount() else ''
+            rid=next((r['id'] for r in self.run_manager.rows if r.get('result') is source),None)
+            dlg.history_review=HistoryReview(dlg,self,owner_id,run_id=rid,expr=expr)
+            dlg.history_review.show()
         def sweep_family():
             from .calculator_family_ui import FamilyDialog
             from .calculator_ui import compatible_runs
             dlg.sweep_family=FamilyDialog(dlg,compatible_runs(self,source),[r['expression'] for r in rows()])
             dlg.sweep_family.show()
         dlg.compare_runs=family;dlg.open_chart=chart;dlg.open_family=sweep_family;dlg.save_output=save_output
-        self.engineering_buttons(v,[('Open CSV / VCD…',self.calculator_file),('Charts…',chart),('Stack / history…',open_stack),('Compare saved runs',family),('Sweep families…',sweep_family),('Add panel',add),('Remove panel',lambda:table.removeRow(table.currentRow())),('Calculate / plot',render),('Save plot layout',save),('Save selected output to testbench',save_output)])
+        from .review_controls import action_menu
+        from PySide6.QtWidgets import QPushButton
+        controls=QHBoxLayout();v.addLayout(controls)
+        for title,items in [
+            ('Panels',[('Add panel',add),('Remove selected panel',lambda:table.removeRow(table.currentRow())),('Save plot layout',save)]),
+            ('Tools',[('Open CSV / VCD…',self.calculator_file),('Charts…',chart),('Stack / history…',open_stack),
+                      ('Compare saved runs',family),('Sweep families…',sweep_family),('Review testbench histories…',review)])]:
+            controls.addWidget(action_menu(title,items,self.guard))
+        controls.addStretch()
+        for title,fn in [('Timing measurement…',timing),('Save output to testbench',save_output),('Calculate',render)]:
+            button=QPushButton(title);button.setAutoDefault(False);controls.addWidget(button)
+            button.clicked.connect(lambda checked=False,fn=fn:self.guard(fn))
+            if fn==save_output:button.setEnabled(bench is not None)
+            if fn==timing:button.setEnabled(source.get('settings',{}).get('type')=='tran')
+            if fn==render:button.setProperty('role','primary');button.setDefault(True)
         dlg.render_plots=render;self._wavecalc_dialog=dlg;render();dlg.show();return dlg
 
     def case_dialog(self,kind):

@@ -128,7 +128,11 @@ def evaluate(expression,result):
             return out
         raise ValueError('Unsupported expression.')
     try:
-        value=visit(parse(expression))
+        root=parse(expression)
+        if result.get('magnitude_only'):
+            from .import_mapping import needs_phase
+            needs_phase(root,{k.casefold() for k in result['magnitude_only']})
+        value=visit(root)
         if not isinstance(value,Signal):raise ValueError('Expression must produce a numeric result.')
         return value
     except (TypeError,ZeroDivisionError,OverflowError,IndexError) as exc:raise ValueError('Invalid waveform function arguments or numeric domain.') from exc

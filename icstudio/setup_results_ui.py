@@ -14,7 +14,7 @@ class FixtureResults(QDialog):
         self.table.setSortingEnabled(True);root.addWidget(self.table)
         self.baseline=QComboBox();root.addWidget(QLabel('Reference run for overlay'));root.addWidget(self.baseline)
         self.note=QLabel();self.note.setWordWrap(True);root.addWidget(self.note)
-        actions(root,[('Inspect waveform',self.inspect),('Waveform calculator…',self.calculator),('Overlay with reference',self.overlay),('Refresh',self.refresh)],self.call)
+        actions(root,[('Inspect waveform',self.inspect),('Sweep measurements…',lambda:self.review(False)),('Compare revisions…',lambda:self.review(True)),('Waveform calculator…',self.calculator),('Overlay with reference',self.overlay),('Refresh',self.refresh)],self.call)
         self.table.itemActivated.connect(lambda *_:self.call(self.inspect));self.refresh()
 
     def call(self,fn):
@@ -61,11 +61,22 @@ class FixtureResults(QDialog):
             if spec:self.viewer.call(lambda:self.viewer.focus_requirement(spec))
         return self.viewer
 
+    def review(self,comparison=False):
+        from .history_review_ui import HistoryReview
+        selected=self.selected() if self.table.currentItem() else (None,'')
+        self.review_window=HistoryReview(self,self.studio,self.fixture,comparison=comparison,
+                                         run_id=selected[0]['id'] if selected[0] else None,metric_name=selected[1])
+        self.review_window.show()
+        return self.review_window
+
     def calculator(self):
-        row,_=self.selected()
+        row,name=self.selected()
         result=row.get('result') or {}
         if not result.get('x'):raise ValueError('Select a completed simulation with saved samples.')
-        return self.studio.wavecalc_dialog(result)
+        job=row['job']
+        bench=next((b for b in job['project'].get('testbenches',[]) if b['id']==job['settings'].get('testbench')), {})
+        definition=next((o for o in bench.get('outputs',[]) if o['name']==name and o.get('expression')),None)
+        return self.studio.wavecalc_dialog(result,definition)
 
     def overlay(self):
         row,_=self.selected()
@@ -122,6 +133,9 @@ def install_outputs(view,layout):
         from .setup_outputs import evaluate_output
         result=evaluate_output(definition,view.wave)
         if result.get('error') and 'value' not in result:raise ValueError(result['error'])
+        from .timing_editor import crossing_markers
+        if crossing_markers(definition['expression'],view.wave):
+            return view.focus_requirement(definition)
         if evaluate(definition['expression'],view.wave).x is not None:
             data=plot_result(view.wave,definition['expression'],definition['name'])
             view.plot.set_result(data,list(data['traces']))

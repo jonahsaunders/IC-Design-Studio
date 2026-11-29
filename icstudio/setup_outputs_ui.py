@@ -1,7 +1,7 @@
 """Pick voltage and fixture branch signals on the saved-analysis schematic."""
 import json
 from PySide6.QtCore import Qt,Signal
-from PySide6.QtWidgets import (QWidget,QVBoxLayout,QLabel,QComboBox,QTableWidgetItem,QSplitter)
+from PySide6.QtWidgets import (QWidget,QVBoxLayout,QLabel,QComboBox,QTableWidgetItem,QSplitter,QDialog)
 from .canvas import Canvas
 from .analog_widgets import actions,table
 from .model import clone
@@ -17,6 +17,18 @@ class ProbeCanvas(Canvas):
         event.accept()
 
 
+    def net_at_target(self,target):
+        cell=self.cell
+        if not target or not cell:return None
+        if target[0]=='pin':
+            part=next((d for d in cell['devices'] if d['id']==target[1]),None)
+            return part['nets'].get(target[2]) if part else None
+        if target[0]=='wire':
+            return next((w.get('net') for w in cell.get('wires',[]) if w['id']==target[1]),None)
+        if target[0]=='label':
+            return next((l['name'] for l in cell.get('labels',[]) if l['id']==target[1]),None)
+
+
 class OutputEditor(QWidget):
     fields=('name','expression','unit','min','max')
 
@@ -30,8 +42,23 @@ class OutputEditor(QWidget):
         self.table=table(['Save','Plot','Name','Expression','Units','Minimum','Maximum'],True);split.addWidget(self.table)
         self.set_cell(cell)
         self.canvas.picked.connect(self.pick);self.mode.currentIndexChanged.connect(self.mode_changed)
-        actions(layout,[('Add expression',lambda:self.add({})),('Remove output',self.remove)],lambda fn:fn())
+        actions(layout,[('Add timing measurement…',lambda:self.timing(False)),('Edit timing measurement…',lambda:self.timing(True)),('Add expression',lambda:self.add({})),('Remove output',self.remove)],lambda fn:fn())
         for row in rows:self.add(row)
+
+    def timing(self,edit):
+        from .timing_editor_ui import TimingDialog
+        index=self.table.currentRow()
+        if self.analysis()!='tran':
+            self.note.setText('Choose a transient analysis to measure timing.');return
+        if edit and index<0:
+            self.note.setText('Select a timing output to edit.');return
+        original=self.rows()[index] if edit else None
+        dialog=TimingDialog(self,self.project,self.cell,definition=original,dark=self.canvas.dark)
+        if dialog.exec()!=QDialog.Accepted:return
+        if edit:
+            for col,key in enumerate(('name','expression','unit'),2):
+                self.table.item(index,col).setText(dialog.definition[key])
+        else:self.add({**dialog.definition,'save':True,'plot':False})
 
     def mode_changed(self):
         self.first=None
@@ -43,18 +70,12 @@ class OutputEditor(QWidget):
         self.canvas.set_data(clone(cell),self.project['pdk']);self.canvas.fit()
 
     def pick(self,target):
-        part=None
-        if target[0]=='pin':
-            part=next(d for d in self.cell['devices'] if d['id']==target[1]);net=part['nets'][target[2]]
-        elif target[0]=='wire':
-            net=next(w for w in self.cell.get('wires',[]) if w['id']==target[1]).get('net')
-        elif target[0]=='label':
-            net=next((l['name'] for l in self.cell.get('labels',[]) if l['id']==target[1]),None)
-        else:return
+        net=self.canvas.net_at_target(target)
         if not net:return
         mode=self.mode.currentIndex();name=net;unit='V'
         expr='V('+json.dumps(net)+')'
         if mode==2:
+            part=next((d for d in self.cell['devices'] if target[0]=='pin' and d['id']==target[1]),None)
             if not part or part['kind']!='V':
                 self.note.setText('Select a terminal on a fixture voltage source.');return
             name=part['name'];unit='A';expr='I('+json.dumps(name)+')'

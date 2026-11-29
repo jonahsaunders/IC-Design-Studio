@@ -39,6 +39,11 @@ def folded_eye(data, boundaries):
 
 
 def make_chart(result, mode, expression, secondary='', period=0., level=0., impedance=50.):
+    if mode in ('Polar','Smith') and result.get('magnitude_only'):
+        from .wavecalc import parse
+        from .import_mapping import needs_phase
+        if needs_phase(parse(expression),{k.casefold() for k in result['magnitude_only']}):
+            raise ValueError('This chart needs phase. Map a phase column or a real/imaginary pair.')
     data = evaluate(expression, result)
     axis(data, mode)
     unit = display_unit(expression, data)

@@ -86,7 +86,7 @@ def event_times(signal,level,rising):
     return crossings(signal.x,signal.real_values(),level,'rising' if rising else 'falling')
 
 
-def transition(name,args):
+def transition(name,args,*,crossing_points=False):
     from .wavecalc import Signal,SECOND,ONE
     wave=args[0]
     axis(wave,name,'time')
@@ -126,6 +126,9 @@ def transition(name,args):
     j=bisect.bisect_left(events,t)+offset
     if j>=len(events) or end is not None and events[j]>=end:
         raise ValueError('No corresponding target crossing in this cycle.')
+    if crossing_points:
+        target_level=scalar_arg(args[4],target.unit) if name=='edge_delay' else high
+        return ((t,threshold),(events[j],target_level))
     duration=events[j]-t
     return Signal([duration/(end-t) if name=='duty_cycle' else duration],
                   unit=ONE if name=='duty_cycle' else SECOND)
