@@ -15,7 +15,6 @@ if __package__ in (None, ''):
     sys.path.insert(0, str(ROOT))
 
 UNIT_MODULES = (
-    'test_ai_assistant', 'gui_ai_investigation',
     'test_ci_candidate', 'test_recover_pw2dn_diagnostics', 'test_frozen_physical', 'test_ci_feedback', 'test_reference_toolchain', 'test_checkout_integrity',
     'test_core', 'test_lifecycle', 'test_project_data_safety', 'test_project_versions', 'test_project_git', 'test_github_pull_requests',
     'test_workflows', 'test_project_pdk',

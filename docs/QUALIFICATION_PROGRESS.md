@@ -11,10 +11,12 @@ Fourteen focused Windows source and offscreen Qt tests passed, including
 ngspice 46 startup at 27 and 85 °C, a cursor on the measured peak, a visit to
 `XDUT/XSTART`, and a reopened RC baseline/variant overlay. At 27 °C this
 runtime measured a 2.72424 V peak against the 0.75 V limit. The ngspice 42
-reference records 2.71929 V. Four existing local HTTP test scenarios could
-not reach their loopback provider in the sandbox. They are included in hosted
-source feedback. Implementation of these three assistant features is estimated
-100% complete for experimental source. Packaged desktop acceptance remains open.
+reference records 2.71929 V. The dedicated assistant checks passed on hosted
+Ubuntu and Windows at `025328b`. Cases requiring ngspice depend on runner
+availability. The repository-wide contracts still report the previously
+recorded GF180 density acceptance mismatch for `annotations.py`.
+Implementation of these three assistant features is estimated 100% complete
+for experimental source. Packaged desktop acceptance remains open.
 
 **November 25, 2026 — Apple HIG second pass for the Student Hub analog
 workbench (EDU-01–08, UX-02).** On draft base `288edda`, contextual View
