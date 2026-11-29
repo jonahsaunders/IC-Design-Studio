@@ -1,5 +1,7 @@
 # Chunks 1–12: progress and forecast
 
+**November 29, 2026 — Experimental branch integration.** The Student Hub, project investigations and simulation setup changes share one test-plan implementation. The merged tracker preserves all three workstreams. An Icarus regression reproduced and fixed an arcade grading mismatch between the template name and the game key printed by the reference bench. All eight games now pass their cumulative repair tests on Windows while unfinished checkpoints still fail. This is application evidence. The process acceptance estimates below carry forward.
+
 **November 29, 2026 — Second teaching pass for the Student Hub design paths
 (EDU-01, EDU-02, EDU-05, EDU-06, EDU-10).** On draft base `252680b`, all
 156 new milestones now have separately authored principles, predictions

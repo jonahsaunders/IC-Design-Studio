@@ -517,7 +517,8 @@ def evaluate(step, lesson, project, rows=(), path=None, answer=None, note=''):
             require([f for f in files if f['role']=='testbench']==[wanted],'Restore the original reference testbench before earning this checkpoint.')
             require(result.get('digital_result',{}).get('stage')=='simulate','Run the reference simulation, not only compilation or synthesis.')
             log=result['digital_result']['artifacts']['log']['path']
-            marker = 'STUDENT_CHECKS PASS '+rule['design']
+            # Arcade reference benches report the game key. The design key also identifies the project template.
+            marker = 'STUDENT_CHECKS PASS '+lesson.get('arcade_game',rule['design'])
             output = (Path(record['run'])/log).read_text(encoding='utf-8')
             lines = {line.strip() for line in output.splitlines()}
             if checkpoint := rule.get('checkpoint'):

@@ -43,7 +43,7 @@ module arcade_tb;
       end
       @(negedge clk); video_inputs=8'h10;
       repeat(5) @(negedge clk);
-      if(screen.buttons!==8'h95) $fatal(1,"Gamepad mapping expected 95, got %h (received %h)",screen.buttons,screen.controls.received);
+      if(screen.buttons!==8'h95) $fatal(1,"Gamepad serial frame or dual control mapping failed");
       video_inputs=0;
     end
   endtask
