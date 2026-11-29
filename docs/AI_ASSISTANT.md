@@ -1,8 +1,37 @@
-# AI Assistant
+# AI Assistant user guide
+
+Use the assistant to investigate a circuit, trace a connection, or test a change against a measured requirement. To follow the worked example below, use a build containing the assistant investigation changes from the experimental branch and configure ngspice in **Tools → Engine diagnostics and paths**.
+
+| I want to… | Where to start |
+| --- | --- |
+| Explain a component or signal | Right-click the schematic selection and choose **Ask About This…**. |
+| Understand a missed limit | Right-click the requirement in Results and choose **Ask About This…**. |
+| Test an idea | From the answer, choose **Compare → Compare One Change…**. |
+| Change the schematic | Select the parts or wire, then choose **Request a Change…**. |
+| Build a fixture | Choose **Create a testbench** in the assistant. |
+| Investigate layout or get help with a lesson | Use **Ask About This…** on a layout finding or **Ask Resisty…** in Student Hub. |
+
+## Connect a model
 
 Open **Tools → AI Assistant…** and choose **Set Up…**. Choose a provider and enter a text model ID or deployment name available to your account. To change it later, open **Options → Connection Settings…**. Studio remembers your model and endpoint on this computer. A key or access token entered in the dialog lasts for the current Studio session. The dialog also shows the environment variable you can set before starting Studio.
 
 The **Request** tab summarizes the selected components, connections or saved run. Expand **Full request** to read the exact text, including any follow-up history. **Send** shares that text with the selected provider.
+
+## Walk through a startup failure
+
+1. Open a copy of the **first-pass** [GF180 Banba project](../examples/gf180-banba/README.md). In **Analysis → Simulation Explorer**, highlight **Banba power-on startup** and choose **Run selected setup**. When it finishes, open the saved run and find **Startup overshoot limit**.
+2. Right-click that requirement, choose **Ask About This…**, and ask *“VREF settles near 0.6 V. Which startup check failed? Show where and suggest one experiment.”* The recorded reference passes the final-voltage window of 0.5–0.7 V at 0.59591 V. The same transient peaks at 2.71929 V against a 0.75 V ceiling. Use the values from your own run when comparing results. [Reference measurements](../examples/gf180-banba/validation.json)
+3. In **Answer**, click the linked **Startup overshoot limit** reading. Studio opens the run and revision behind the link. For a supported minimum, maximum, or final-value expression, an X marker identifies the sample when it reproduces the recorded measurement. A waveform link opens the trace. A device link opens the saved device row. A hypothesis in the answer still needs a measurement or an experiment.
+4. Choose **Follow connection… → Net · VREF**. Select a row in the viewer to highlight the connected object in its owning schematic. To inspect the startup subcircuit, choose **Instance · XDUT/XSTART**. The complete path distinguishes occurrences of a shared cell. Ask *“Which startup devices are connected here?”* The most recently followed connection appears under **Pinned connectivity** in **Full request**. You can also open a **Follow net** or **Follow instance** link offered in an answer. Opening a connection is local.
+5. Choose **Compare → Compare One Change…**. For a repeatable trial, choose **Temperature (°C)** and change 27 to 85. Choose **Run Both**. This tests temperature sensitivity under the saved conditions. In **Answer**, read the original and proposed settings, the two measured outcomes, their statuses and the delta. Choose **Open waveform overlay** to compare the traces again after closing the trial. Ask *“Did temperature improve the peak, and did the final output still pass?”* Review **Full request** and choose **Send** to share the results.
+6. Use **Keep Variant…** in the trial if you want a separate editable project. **Options → New Investigation** clears the conversation and attached comparison. The runs remain in simulation history.
+
+### When evidence is missing
+
+- **Unavailable evidence** means the answer cited an unknown reference. Open the saved run and choose its actual requirement or probe.
+- **No matching saved waveform** means the measurement has no available trace for that expression. Read the recorded value and status. To investigate further, rerun with the relevant probe.
+- **Follow connection…** uses the pinned schematic or the saved run's circuit. Select a complete path from its list if a suggested name cannot be found. The viewer reports omitted objects for large fan-outs.
+- A comparison can finish with a failed or cancelled job. Read each run's state before interpreting its measurements. The latest comparison in this investigation is included with the next question.
 
 ## Ask about a lesson
 

@@ -1,10 +1,11 @@
 """Exercise scoped answers, evidence navigation and the real simulation queue."""
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QUrl
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QFileDialog, QInputDialog
 from icstudio import ai_fixture_ui, ai_investigation as evidence, analog_guided, simulation, specifications
@@ -20,6 +21,104 @@ class InvestigationDesktop(unittest.TestCase):
     setUp = desktop.AssistantDesktop.setUp
     wait = desktop.AssistantDesktop.wait
     ask = desktop.AssistantDesktop.ask
+
+    @unittest.skipUnless(os.environ.get('ICSTUDIO_NGSPICE'), 'requires configured ngspice')
+    def test_banba_cited_peak_and_hierarchical_connection(self):
+        from icstudio.engines import run_ngspice
+        from icstudio.canvas import Canvas
+        from icstudio.ai_evidence import follow
+        project_dir = Path(__file__).resolve().parents[1]/'examples/gf180-banba'
+        project = load_project(project_dir/'banba.icproj')
+        setup = next(s for s in project['simulation_setups'] if s['name'] == 'Banba power-on startup')
+        studio, panel = self.studio, self.panel
+        studio.set_project(project)
+        job = studio.prepare_simulation(setup['settings'], 'ngspice', project, setup['cell'])
+        with tempfile.TemporaryDirectory() as folder:
+            result = run_ngspice(project, setup['cell'], setup['settings'], os.environ['ICSTUDIO_NGSPICE'], folder)
+        specifications.attach(job, result)
+        row = studio.run_manager.enqueue(job, studio.jobs_dir, setup['name'], dict(id='fixture', result=result))
+        studio.ask_about(row=row, requirement='Startup overshoot limit')
+        reference = json.loads((project_dir/'validation.json').read_text())['startup']
+        peak = panel.check['actual']['value']
+        self.assertEqual(peak, max(result['traces']['vref']))
+        self.assertEqual(panel.check['actual']['status'], reference['specifications'][1]['status'])
+        final = evidence.saved_check(row, 'Reference initial window')['actual']
+        self.assertEqual(final['value'], result['traces']['vref'][-1])
+        self.assertEqual(final['status'], reference['specifications'][0]['status'])
+        panel.current_prompt()
+        key = next(k for k,v in panel.citations.items() if v.definition['name'] == 'Startup overshoot limit')
+        panel.remember_send()
+        panel.receive_explanation(f'Peak [[e:{key}]]. Inspect [[net:VREF]]. <a href="other">Other</a>')
+        self.assertIn(f'{peak:.6g} V', panel.answer.toPlainText())
+        self.assertIn('max .75 V', panel.answer.toPlainText())
+        self.assertNotIn('href="other"', panel.answer.toHtml())
+        link = next(k for k,v in panel.answer_links.items() if v is panel.citations[key])
+        panel.answer.anchorClicked.emit(QUrl('studio:'+link))
+        inspector = panel.windows[-1]
+        marker = inspector.plot.markers[0]
+        self.assertAlmostEqual(marker['y'], peak)
+        self.assertEqual(marker['x'], result['x'][result['traces']['vref'].index(peak)])
+        inspector.close()
+        link = next(k for k,v in panel.answer_links.items() if v == 'net:VREF')
+        panel.answer.anchorClicked.emit(QUrl('studio:'+link))
+        self.assertEqual(panel.followed['net'].upper(), 'VREF')
+        self.assertTrue(panel.windows[-1].findChild(Canvas).selection)
+        panel.windows[-1].close()
+        with patch.object(QInputDialog, 'getItem', return_value=('Instance · XDUT/XSTART', True)):
+            panel.follow_button.click()
+        self.assertEqual(panel.followed['cell'], 'startup')
+        self.assertIn('XDUT/XSTART/', panel.preview.toPlainText())
+        with self.assertRaises(ValueError):
+            follow(project, setup['cell'], 'instance', 'XSTART')
+        panel.windows[-1].close()
+        panel.experiment_button.trigger()
+        trial = panel.windows[-1]
+        trial.target.setCurrentIndex(trial.target.findData('temperature'))
+        trial.value.setText('85')
+        trial.start.click()
+        self.wait(lambda: panel.comparison is not None)
+        replay, warmer = panel.comparison['baseline'], panel.comparison['variant']
+        self.assertEqual((replay['state'], warmer['state']), ('Complete','Complete'))
+        self.assertEqual(warmer['conditions']['temperature'], 85)
+        origin_peak = next(m for m in replay['measurements'] if m['name'] == 'Startup overshoot limit')
+        self.assertAlmostEqual(origin_peak['value'], peak, places=5)
+        measured = next(m for m in warmer['measurements'] if m['name'] == origin_peak['name'])
+        self.assertEqual(measured['value'], max(trial.rows[1]['result']['traces']['vref']))
+        self.assertAlmostEqual(measured['delta'], measured['value'] - origin_peak['value'])
+        trial.close()
+
+    def test_experiment_returns_to_its_question_and_reopens_overlay(self):
+        studio, panel = self.studio, self.panel
+        row = self.saved('100n', 85)
+        studio.ask_about(row=row, requirement='Output swing')
+        panel.note.setText('Will a smaller load help?')
+        panel.remember_send()
+        panel.receive_explanation('Try a smaller load.\n```experiment\n{"target":"C1.value","value":"1n"}\n```')
+        panel.experiment_button.trigger()
+        trial = panel.windows[-1]
+        trial.start.click()
+        self.wait(lambda: panel.comparison is not None)
+        recorded = panel.comparison
+        self.assertEqual(recorded['question'], 'Will a smaller load help?')
+        self.assertEqual(recorded['baseline']['measurements'][0]['status'], 'FAIL')
+        changed = recorded['variant']['measurements'][0]
+        self.assertEqual(changed['status'], 'PASS')
+        self.assertGreater(changed['delta'], 0)
+        self.assertEqual(recorded['variant']['id'], trial.rows[1]['id'])
+        self.assertIn('C1.value', panel.answer.toPlainText())
+        trial.close()
+        panel.answer.anchorClicked.emit(QUrl('studio:overlay'))
+        self.assertIsNotNone(panel.windows[-1].layout().itemAt(0).widget().plot.compare)
+        panel.windows[-1].close()
+        panel.note.setText('What changed?')
+        self.assertIn(recorded['variant']['id'], panel.current_prompt())
+        panel.experiment_button.trigger()
+        old_trial = panel.windows[-1]
+        studio.ask_about(row=row, requirement='Output swing')
+        old_trial.comparison_completed.emit(('C1.value', 1e-7, '1n'), trial.rows)
+        self.assertIsNone(panel.comparison)
+        self.assertNotIn('Measured one-change experiment', panel.current_prompt())
+        old_trial.close()
 
     def saved(self, capacitance, temp):
         s = self.studio

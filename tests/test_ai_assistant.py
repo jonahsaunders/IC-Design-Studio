@@ -5,6 +5,35 @@ import tempfile
 import unittest
 from icstudio import ai_providers as providers, ai_testbench, analog_guided, simulation, testbenches
 from icstudio.model import clone, example
+from pathlib import Path
+
+
+class SavedEvidenceContracts(unittest.TestCase):
+    def test_recorded_banba_readings_and_scoped_references(self):
+        from icstudio import ai_evidence
+        from icstudio.model import load_project
+        folder = Path(__file__).resolve().parents[1]/'examples/gf180-banba'
+        p = load_project(folder/'banba.icproj')
+        setup = next(s for s in p['simulation_setups'] if s['name'] == 'Banba power-on startup')
+        recorded = json.loads((folder/'validation.json').read_text())['startup']
+        row = dict(id='recorded-startup', job=dict(project=p, cell=setup['cell'], settings=setup['settings']),
+                   result=dict(specifications=recorded['specifications']))
+        items = ai_evidence.citations(row, None, None, [])
+        self.assertEqual(len(items), 2)
+        self.assertEqual({i.value for i in items.values()}, {recorded['final_vref'], recorded['peak_vref']})
+        self.assertTrue(any('2.71929 V' in item.label and 'FAIL' in item.label for item in items.values()))
+        key = next(iter(items))
+        self.assertNotIn(key, ai_evidence.citations({**row, 'id':'other-run'}, None, None, []))
+        links = {}
+        html = ai_evidence.answer_html(f'[[e:{key}]] [[e:00000000000000000000]] [[net:DATA[1]]] <img src="x">', items, links)
+        self.assertIn('Unavailable evidence', html)
+        self.assertNotIn('<img', html)
+        self.assertIn('net:DATA[1]', links.values())
+        net = ai_evidence.follow(p, setup['cell'], 'net', 'vref')
+        self.assertTrue(any(r['instance'].startswith('XDUT/') for r in net['connected']))
+        branch = ai_evidence.follow(p, setup['cell'], 'instance', 'XDUT/XSTART')
+        self.assertEqual(branch['cell'], 'startup')
+        self.assertTrue(all(d['instance'].startswith('XDUT/XSTART/') for d in branch['components']))
 
 
 def rc_spec():

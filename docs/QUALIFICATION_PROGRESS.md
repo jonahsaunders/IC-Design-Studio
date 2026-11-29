@@ -1,5 +1,21 @@
 # Chunks 1–12: progress and forecast
 
+**November 29, 2026 — AI Assistant investigations (UX-02, UX-10, EXP-01).**
+On experimental base `c6a3211`, the assistant links recorded measurements to
+their saved traces and devices, follows a net or instance through the pinned
+hierarchy, and returns a one-change experiment to the original conversation.
+The [user guide](AI_ASSISTANT.md#walk-through-a-startup-failure) walks through
+the first-pass GF180 Banba startup check.
+
+Fourteen focused Windows source and offscreen Qt tests passed, including
+ngspice 46 startup at 27 and 85 °C, a cursor on the measured peak, a visit to
+`XDUT/XSTART`, and a reopened RC baseline/variant overlay. At 27 °C this
+runtime measured a 2.72424 V peak against the 0.75 V limit. The ngspice 42
+reference records 2.71929 V. Four existing local HTTP test scenarios could
+not reach their loopback provider in the sandbox. They are included in hosted
+source feedback. Implementation of these three assistant features is estimated
+100% complete for experimental source. Packaged desktop acceptance remains open.
+
 **November 25, 2026 — Apple HIG second pass for the Student Hub analog
 workbench (EDU-01–08, UX-02).** On draft base `288edda`, contextual View
 and Edit commands reflect the active lesson and selection. Guide bookmarks

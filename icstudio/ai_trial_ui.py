@@ -1,6 +1,6 @@
 """Preview, execute and compare isolated Studio simulation jobs."""
 from pathlib import Path
-from PySide6.QtCore import Qt, QEvent
+from PySide6.QtCore import Qt, QEvent, Signal
 from PySide6.QtWidgets import (QComboBox, QDialog, QFileDialog, QFormLayout, QLabel, QLineEdit, QVBoxLayout, QWidget)
 from . import ai_investigation as investigation
 from .analog_widgets import table, fill, actions
@@ -85,12 +85,15 @@ class Overlay(QWidget):
 
 
 class Trial(QDialog):
+    comparison_completed = Signal(object, object)
+
     def __init__(self, studio, job, name, *, single=False, suggestion=None, definition=None):
         super().__init__(studio)
         self.setAttribute(Qt.WA_DeleteOnClose)
         self.studio, self.job, self.name = studio, job, name
         self.single, self.definition = single, definition
         self.rows = []
+        self.pending_change = None
         self.variant = None
         self.setWindowTitle('Run Draft' if single else 'Compare One Change')
         self.resize(750, 650)
@@ -158,6 +161,7 @@ class Trial(QDialog):
             self.variant = investigation.variant_job(self.job, key, self.value.text().strip())
             jobs.append(self.variant)
             names.append(self.name + ' · ' + key + ' = ' + self.value.text().strip())
+            self.pending_change = (key, self.params[key], self.value.text().strip())
         # Preserve actual conditions without re-entering the original plan's matrix.
         for job in jobs:
             labels = investigation.conditions(job)
@@ -200,6 +204,9 @@ class Trial(QDialog):
             self.keep.setEnabled(not self.single)
         elif not busy:
             self.status.setText(self.status.text() + '\n' + '\n'.join(r.get('log','')[-500:] for r in self.rows if not r.get('result')))
+        if not busy and self.pending_change and len(self.rows) == 2:
+            change, self.pending_change = self.pending_change, None
+            self.comparison_completed.emit(change, list(self.rows))
 
     def save_variant(self):
         if not self.variant or not self.keep.isEnabled():

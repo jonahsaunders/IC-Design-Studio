@@ -6,7 +6,7 @@ from PySide6.QtCore import Qt, QEvent, QSize, QTimer, QUrl
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QDockWidget, QFormLayout, QHBoxLayout,
                                QLabel, QLineEdit, QMenu, QPlainTextEdit, QPushButton, QTabWidget, QToolButton,
-                               QVBoxLayout, QWidget)
+                               QTextBrowser, QVBoxLayout, QWidget)
 
 from . import ai_context, ai_providers as providers, ai_testbench
 from .ai_investigation import solver
@@ -156,7 +156,10 @@ class Assistant(ReviewTools, QDockWidget):
         layout.addWidget(self.pins_widget)
         self.tabs = QTabWidget()
         layout.addWidget(self.tabs, 1)
-        self.preview, self.answer, self.review = QPlainTextEdit(), QPlainTextEdit(), QPlainTextEdit()
+        self.preview, self.answer, self.review = QPlainTextEdit(), QTextBrowser(), QPlainTextEdit()
+        self.answer.setAcceptRichText(False)
+        self.answer.setOpenLinks(False)
+        self.answer.anchorClicked.connect(lambda url: self.call_local(lambda: self.open_answer_link(url)))
         for title, editor in [('Request', self.preview), ('Answer', self.answer), ('Testbench preview', self.review)]:
             editor.setReadOnly(True)
             editor.setAccessibleName(title)
@@ -188,7 +191,9 @@ class Assistant(ReviewTools, QDockWidget):
                 self.pass_button = menu.addAction('Compare with Passing Run…',lambda:self.call_local(self.compare_passing))
                 self.experiment_button = menu.addAction('Compare One Change…',lambda:self.call_local(self.experiment))
                 self.compare_button.setMenu(menu)
-                for button in (self.wave_button,self.device_button,self.compare_button):
+                self.follow_button = QPushButton('Follow connection…')
+                self.follow_button.clicked.connect(lambda: self.call_local(self.choose_connection))
+                for button in (self.wave_button,self.device_button,self.follow_button,self.compare_button):
                     button.setProperty('evidenceAction',True)
                     evidence_actions.addWidget(button)
                 content.addWidget(self.evidence_widget)
@@ -399,6 +404,8 @@ class Assistant(ReviewTools, QDockWidget):
         self.origin = self.proposal = None
         self.answer.clear()
         self.answer.setReadOnly(self.action.currentData() != 'bench')
+        if self.action.currentData() != 'bench':
+            self.answer.setTextInteractionFlags(Qt.TextBrowserInteraction)
         self.review.clear()
         self.tabs.setCurrentIndex(self.layout_tab if self.action.currentData()=='layout' else 0)
         self.attachment_bar()
@@ -460,6 +467,10 @@ class Assistant(ReviewTools, QDockWidget):
                 for caption, items in [('Components', names), ('Nets', nets)]:
                     if items:
                         lines.append(caption + ': ' + listed(items))
+        if self.followed:
+            lines.append('Following '+(self.followed.get('net') or self.followed['instance']))
+        if self.comparison:
+            lines.append('Experiment · '+self.comparison['parameter']+' → '+str(self.comparison['proposed']))
         self.scope_detail.setText('\n'.join(lines))
 
     def update_preview(self, text=None):
