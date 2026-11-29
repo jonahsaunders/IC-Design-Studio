@@ -28,7 +28,7 @@ def read_instructions(project_file):
     if len(data) > MAX_BYTES:
         raise ValueError('Keep project AGENTS.md at or below 16 KiB.')
     try:
-        return data.decode('utf-8-sig')
+        return data.decode('utf-8-sig').replace('\r\n', '\n').replace('\r', '\n')
     except UnicodeError as exc:
         raise ValueError('Save project AGENTS.md as UTF-8 Markdown.') from exc
 

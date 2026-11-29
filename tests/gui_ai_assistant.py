@@ -92,6 +92,7 @@ class AssistantDesktop(unittest.TestCase):
     def test_project_instructions_and_local_mcp(self):
         from concurrent.futures import ThreadPoolExecutor
         from urllib.request import Request, urlopen
+        from PySide6.QtWidgets import QDialog, QDialogButtonBox, QPlainTextEdit
         from icstudio.model import save_project, uid
         from icstudio.test_plans import sources
 
@@ -109,7 +110,17 @@ class AssistantDesktop(unittest.TestCase):
         studio.set_project(project, project_path)
         instructions = project_path.with_name('AGENTS.md')
         rules = '# Design rules\nPreserve the 1.8 V input range.'
-        instructions.write_text(rules, encoding='utf-8')
+
+        def enter_instructions(dialog):
+            dialog.findChild(QPlainTextEdit).setPlainText(rules)
+            dialog.findChild(QDialogButtonBox).button(QDialogButtonBox.Save).click()
+            return dialog.result()
+
+        tools = studio.task_menus['Tools']
+        with patch.object(QDialog, 'exec', enter_instructions):
+            next(a for a in tools.actions() if a.text() == 'Project Agent Instructions…').trigger()
+        self.assertEqual(instructions.read_text(encoding='utf-8'), rules)
+        instructions.write_bytes(rules.replace('\n', '\r\n').encode('utf-8'))
         panel.update_preview()
         self.assertIn(rules, panel.preview.toPlainText())
         profile = panel.project_tools.agents.requests(

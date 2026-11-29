@@ -10,11 +10,13 @@ A changed instruction file requires scheduled reviews to be rearmed.
 
 The Windows source check compiled the edited Python modules and tests. Three
 focused tests passed for Markdown validation, MCP protocol messages, and
-connection authorization. The local sandbox blocked live loopback traffic and
-lacks the pinned Qt dependencies. The hosted desktop test exercises the
-real connection, preview, apply and undo, and a built-in simulation. This
-increment is estimated 90% complete with medium uncertainty pending that
-check and a Codex or Claude Code session. It does not close a numbered
+connection authorization. The initial Ubuntu assistant suite also passed the
+live connection, preview, apply and undo, and a built-in simulation. Windows
+found a CRLF discrepancy between rendered and sent instructions. The reader
+now normalizes Markdown line endings, with local verification and hosted
+retests for the editor and bridge. This increment is estimated 90% complete
+with medium uncertainty pending the hosted retests and a Codex or Claude
+Code session. It does not close a numbered
 tapeout qualification gate. [Assistant guide](AI_ASSISTANT.md#connect-codex-or-claude-code)
 
 **November 29, 2026 — Experimental branch integration.** The Student Hub, project investigations and simulation setup changes share one test-plan implementation. The merged tracker preserves all three workstreams. An Icarus regression reproduced and fixed an arcade grading mismatch between the template name and the game key printed by the reference bench. All eight games now pass their cumulative repair tests on Windows while unfinished checkpoints still fail. The toggle-count bench uses explicit eight-bit XOR signals for its population count. The fixed-point PI bench compares against its real-valued reference and captures the digital DUT signals for the waveform viewer. The native system-path regression passed with the repaired designs and rejected its starter faults. This is application evidence. The process acceptance estimates below carry forward.
