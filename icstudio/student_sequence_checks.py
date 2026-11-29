@@ -164,6 +164,7 @@ def adc_record(result, name):
     from .student_hub import at
 
     period = ADC_PERIODS[name]
+    cycle_ends = [i*ADC_STRIDE*period for i in range(1, ADC_COUNT+1)]
     values = [at(result, 'held', (i*ADC_STRIDE + .125)*period)
               for i in range(1, ADC_COUNT+1)]
     codes = []
@@ -174,7 +175,13 @@ def adc_record(result, name):
             if held >= 1.8*trial/16:
                 code = trial
         codes.append(code)
-    return dict(**spectrum(codes), held_volts=values)
+    reading = dict(**spectrum(codes), held_volts=values)
+    if 'vin' in result.get('traces', {}):
+        # The switch opens at the middle of the falling track edge.
+        aperture = [at(result, 'vin', end-period/80) for end in cycle_ends]
+        reading['acquisition_rms_mv'] = 1000*math.sqrt(
+            sum((held-signal)**2 for held,signal in zip(values,aperture,strict=True))/ADC_COUNT)
+    return reading
 
 
 def spectrum(codes):
@@ -318,7 +325,7 @@ def check_experiment(project, rows, experiment, *, require_improvement=True):
         if not all(isinstance(v, (int, float)) and math.isfinite(v) for v in (phase, unity)) or unity <= 0:
             raise ValueError(f'Missing phase margin or a falling unity crossing for {key}.')
         readings[key] = dict(variant=variant, **conditions, phase_margin_deg=phase,
-                             unity_frequency_hz=unity, **evidence)
+                             unity_frequency_hz=unity, meets_phase_target=phase>=45, **evidence)
     expected = {(variant, *case) for variant in ('reduced', 'design') for case in PVT_CASES}
     if set(readings) != expected:
         raise ValueError('Complete every declared amplifier case for the current project.')

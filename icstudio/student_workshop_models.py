@@ -73,6 +73,8 @@ def sram(step, v, out):
     if step=='sram-hold':
         trip = cell_trip(pd,1.1)
         out.add('Inverter switching point at 0.9 V',trip,'V',low=.38,high=.47)
+        out.add('Distance from ground to trip',trip,'V')
+        out.add('Distance from trip to supply',.9-trip,'V')
         out.add('Smaller distance from the switching point to a rail',min(trip,.9-trip),'V',low=.38)
     elif step=='sram-read':
         disturb = cell_read(pd,ax)
@@ -106,8 +108,13 @@ def trim_code(offset, step, rounds):
 def trim(step, v, out):
     dac_step = v['step_mv']
     if step=='trim-measure':
-        out.add('Captured trip point from opposite sweeps',22,'mV')
-        out.add('Estimated trip error',abs(v['offset_mv']-22),'mV',high=.5)
+        rising, falling = 24, 20
+        midpoint = (rising+falling)/2
+        out.add('Rising input crossing',rising,'mV')
+        out.add('Falling input crossing',falling,'mV')
+        out.add('Trip midpoint',midpoint,'mV')
+        out.add('Hysteresis span',rising-falling,'mV')
+        out.add('Estimated trip error',abs(v['offset_mv']-midpoint),'mV',high=.5)
     elif step=='trim-dac':
         out.add('Bipolar correction span',63*dac_step,'mV',low=45)
         out.add('Half-LSB correction limit',dac_step/2,'mV',high=.5)
@@ -134,6 +141,8 @@ def buck(step, v, out):
     falling = 1.2*(1-duty)*period/inductance
     if step=='buck-cycle':
         out.add('Average switch voltage',5*duty,'V',low=1.195,high=1.205)
+        out.add('On-interval inductor-current change',rising*1000,'mA')
+        out.add('Off-interval inductor-current change',-falling*1000,'mA')
         out.add('Inductor-current change over one cycle',abs(rising-falling)*1000,'mA',high=6)
     elif step=='buck-filter':
         out.add('Ideal inductor ripple',rising*1000,'mA',low=100,high=240)
@@ -151,22 +160,43 @@ def buck(step, v, out):
         out.add('Time to replace the additional load current',recovery_us,'µs',high=6)
 
 
+def timing_paths(v):
+    """Reconcile the fixture endpoints against the current teaching constraints."""
+    broad = v['exception']==1
+    scoped = v['exception']==2
+    return (
+        ('async_request → u_sync0/D', 'Excluded' if broad or scoped else 'Unconstrained'),
+        ('u_sync0/Q → u_sync1/D', 'Excluded' if broad else 'Timed'),
+        ('u_source/Q → u_shift/D', 'Excluded' if broad else 'Timed'),
+        ('u_shift/Q → tx', 'Excluded' if broad else 'Timed' if v['output_delay'] else 'Unconstrained'),
+        ('tx_data → u_source/D', 'Timed'),
+    )
+
+
 def clocks(step, v, out):
     generated = v['divide']*10
+    paths = dict(timing_paths(v))
     if step=='clocks-generated':
         out.add('Master period',10,'ns')
         out.add('Generated period',generated,'ns',low=40,high=40)
     elif step=='clocks-related':
-        slack = generated-33.7-1.2
+        arrival, setup = 33.7, 1.2
+        slack = generated-arrival-setup
+        out.add('Selected capture edge',generated,'ns')
+        out.add('Data arrival',arrival,'ns')
+        out.add('Setup plus uncertainty',setup,'ns')
         out.add('Related-clock setup slack',slack,'ns')
         out.add('Predicted slack error',abs(slack-v['slack_ns']),'ns',high=.1)
     elif step=='clocks-audit':
-        out.add('Asynchronous entry path excluded',int(v['exception'] in (1,2)),low=1)
-        out.add('Synchronizer second-stage path retained',int(v['exception']!=1),low=1)
-        out.add('Related-clock functional path retained',int(v['exception']!=1),low=1)
+        out.add('Asynchronous entry path excluded',int(paths['async_request → u_sync0/D']=='Excluded'),low=1)
+        out.add('Synchronizer second-stage path retained',int(paths['u_sync0/Q → u_sync1/D']=='Timed'),low=1)
+        out.add('Related-clock functional path retained',int(paths['u_source/Q → u_shift/D']=='Timed'),low=1)
     else:
-        out.add('Output endpoints with missing timing',1-v['output_delay'],high=0)
-        out.add('Clock and input paths retained',3,low=3)
+        output = paths['u_shift/Q → tx']
+        out.add('Output endpoints with missing timing',int(output=='Unconstrained'),high=0)
+        out.add('Output endpoints retained for timing',int(output=='Timed'),low=1)
+        count = sum(status=='Timed' for name,status in paths.items() if name!='u_shift/Q → tx')
+        out.add('Clock and input paths retained',count,low=3)
 
 
 def handoff(step, v, out):

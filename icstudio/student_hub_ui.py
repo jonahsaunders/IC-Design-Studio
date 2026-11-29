@@ -1795,12 +1795,19 @@ class LessonGuide(QDockWidget):
 
         self.flush()
         self.require_idle()
+        rule = next(step['rule'] for step in self.lesson['steps']
+                    if step.get('rule',{}).get('type')=='path_experiment')
+        key = rule['experiment']
+        opening = None
         old = getattr(self, 'path_experiment', None)
         if old is not None:
+            project = self.studio.project
+            if old.key == key and old.identity[:3] == (project['id'],project['revision'],self.lesson['id']):
+                opening = old.opening
             old.close()
             old.deleteLater()
-        key = self.active_step['rule']['experiment']
-        self.path_experiment = ExperimentDialog(self, key)
+        self.path_experiment = ExperimentDialog(
+            self, key, opening=opening, read_only=self.active_step['kind']=='reflection')
         self.path_experiment.show()
 
     def signal_study_action(self):
@@ -2066,9 +2073,12 @@ class LessonGuide(QDockWidget):
         self.analog_action.hide()
         self.layout_action.hide()
         self.signal_action.hide()
-        experiment = is_check and self.active_step['rule']['type']=='path_experiment'
+        experiment = self.active_step and any(
+            step.get('rule',{}).get('type')=='path_experiment' for step in self.lesson['steps'])
         self.experiment_action.setVisible(bool(experiment))
         self.experiment_action.setEnabled(can_run)
+        if experiment:
+            self.experiment_action.setText('Edit and measure…' if is_check else 'Review measurements…')
         bandgap=self.lesson.get('bandgap')
         lab=self.lesson.get('layout_lab')
         signal=self.lesson.get('signal_lab')
@@ -2262,15 +2272,19 @@ class LessonGuide(QDockWidget):
             evidence = check_experiment(s.project, rows, experiment, require_improvement=False)
             measurements = evidence['sequence_measurements']
             if experiment == 'adc':
-                headers = ('Acquisition case', 'SNDR (dB)', 'ENOB (bits)', 'Held voltages (V)', 'SAR codes', 'Bin powers (code²)')
-                values = [(key.title(), f"{m['sndr_db']:.2f}", f"{m['enob']:.2f}",
+                headers = ('Acquisition case', 'Acquisition RMS error (mV)', 'SNDR (dB)', 'ENOB (bits)',
+                           'Held voltages (V)', 'SAR codes', 'Bin powers (code²)')
+                values = [(key.title(), f"{m['acquisition_rms_mv']:.2f}" if 'acquisition_rms_mv' in m else '—',
+                           f"{m['sndr_db']:.2f}", f"{m['enob']:.2f}",
                            ', '.join(f'{v:.3f}' for v in m['held_volts']),
                            ', '.join(map(str, m['codes'])), ', '.join(f'{p:.3g}' for p in m['bin_power']))
                           for key, m in measurements.items()]
             else:
-                headers = ('Design', 'Corner', 'Temperature (°C)', 'Supply (V)', 'Phase margin (°)', 'Unity gain (Hz)')
+                headers = ('Design', 'Corner', 'Temperature (°C)', 'Supply (V)', 'Phase margin (°)',
+                           'Unity gain (Hz)', '45° target')
                 values = [(m['variant'].title(), m['corner'], m['temperature'], m['voltage'],
-                           f"{m['phase_margin_deg']:.2f}", f"{m['unity_frequency_hz']:.5g}")
+                           f"{m['phase_margin_deg']:.2f}", f"{m['unity_frequency_hz']:.5g}",
+                           'Met' if m['meets_phase_target'] else 'Below target')
                           for m in measurements]
             def table_row(items, tag):
                 cells = ''.join(f'<{tag}>{html.escape(str(item))}</{tag}>' for item in items)

@@ -64,7 +64,7 @@ class SmithChart(QWidget):
 
 
 class ExperimentDialog(QDialog):
-    def __init__(self, guide, key):
+    def __init__(self, guide, key, *, opening=None, read_only=False):
         super().__init__(guide)
         self.guide, self.key = guide, key
         project = guide.studio.project
@@ -85,6 +85,7 @@ class ExperimentDialog(QDialog):
             value = project['student_path_study']['settings'][name]
             self.edits[name] = QLineEdit(f'{value:g}')
             self.edits[name].setAccessibleName(label)
+            self.edits[name].setReadOnly(read_only)
             form.addRow(label, self.edits[name])
         self.results = QTextBrowser()
         self.results.setAccessibleName('Calculated measurements and targets')
@@ -93,28 +94,41 @@ class ExperimentDialog(QDialog):
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
         controls = QDialogButtonBox(QDialogButtonBox.Close)
-        controls.addButton('Apply and measure', QDialogButtonBox.ApplyRole).clicked.connect(self.apply)
+        if not read_only:
+            controls.addButton('Apply and measure', QDialogButtonBox.ApplyRole).clicked.connect(self.apply)
         controls.rejected.connect(self.reject)
         if key.startswith('handoff-'):
             controls.addButton('Export teaching ZIP…', QDialogButtonBox.ActionRole).clicked.connect(self.export_handoff)
             controls.addButton('Inspect ZIP…', QDialogButtonBox.ActionRole).clicked.connect(self.inspect_handoff)
         layout.addWidget(controls)
+        self.opening = (opening if opening is not None else
+                        {row['name']: row['value'] for row in experiments.measure(project, key)})
         self.show_readings(project)
 
     def show_readings(self, project):
-        lines = ['<table><thead><tr><th>Measurement</th><th>Value</th><th>Target</th><th>Status</th></tr></thead>']
+        lines = ['<table><thead><tr><th>Measurement</th><th>On open</th><th>Current</th>'
+                 '<th>Target</th><th>Status</th></tr></thead>']
         for row in experiments.measure(project, self.key):
             low, high = row['low'], row['high']
             target = ' · '.join(filter(None, [f'≥ {low:g}' if low is not None else '',
                                                f'≤ {high:g}' if high is not None else '']))
-            values = (row['name'], f"{row['value']:.4g} {row['units']}".strip(), target or '—',
+            before = self.opening.get(row['name'])
+            opening = '—' if before is None else f"{before:.4g} {row['units']}".strip()
+            values = (row['name'], opening, f"{row['value']:.4g} {row['units']}".strip(), target or '—',
                       ('Pass' if row['passed'] else 'Revise') if target else '—')
             lines.append('<tr>'+''.join(f'<td>{html.escape(value)}</td>' for value in values)+'</tr>')
         rendered = ''.join(lines)+'</table>'
         if self.key.startswith('clocks-'):
+            from .student_workshop_models import timing_paths
             from .student_workshop_package import clocks_sdc
             settings = project['student_path_study']['settings']
-            rendered += '<h3>Constraint source</h3><pre>'+html.escape(clocks_sdc(settings))+'</pre>'
+            endpoints = ''.join(
+                f'<tr><td>{html.escape(name)}</td><td>{html.escape(state)}</td></tr>'
+                for name, state in timing_paths(settings)
+            )
+            rendered += ('<h3>Fixture path coverage</h3><table><tr><th>Path</th><th>Status</th></tr>'
+                         +endpoints+'</table><h3>Constraint source</h3><pre>'
+                         +html.escape(clocks_sdc(settings))+'</pre>')
         self.results.setHtml(rendered)
 
     def export_handoff(self):
@@ -163,11 +177,16 @@ class ExperimentDialog(QDialog):
         try:
             revised = clone(project)
             experiments.update(revised, self.key, values)
-            self.show_readings(revised)
-            studio.commit(lambda p: experiments.update(p, self.key, values), 'Edit lesson experiment')
+            settings = revised['student_path_study']['settings']
+            studio.commit(lambda p: p['student_path_study']['settings'].update(
+                {field[0]: settings[field[0]] for field in experiments.fields(self.key)}), 'Edit lesson experiment')
         except ValueError as exc:
             self.status.setText(str(exc))
             return
         current = studio.project
+        if current['revision']==project['revision']:
+            self.status.setText('The settings were not applied. Check the active project fields and retry.')
+            return
+        self.show_readings(current)
         self.identity = (current['id'], current['revision'], *self.identity[2:])
         self.status.setText('Measurements updated. Use Check this step to record your evidence.')

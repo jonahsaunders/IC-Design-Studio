@@ -396,6 +396,20 @@ The destination guide shows the previous checkpoint's reading and the task that
 uses it. On its reflection step, **Add handoff to reflection** brings the
 reading into the draft so you can explain it alongside your own observations.
 
+### Predict, measure and explain in the design paths
+
+The newer design paths ask for a prediction before each edit. Look for the
+quantities under **Evidence to keep**, then compare your prediction with a saved
+run or the measured values in the guide. **Learn** explains the mechanism.
+**Show solution** contains the worked repair. **Try another case** changes one
+condition so you can test whether your explanation still holds.
+
+Analytical lessons show the opening and current readings side by side. From
+the reflection step, **Review measurements** reopens them without editing the
+design. Use the stated model or captured test conditions when deciding what
+the result establishes. For example, compare the voltage at the sampling
+aperture with the held voltage before using the digitized record to discuss SNDR.
+
 ### Build instruments and reusable circuits
 
 The [design workshops](STUDENT_DESIGN_WORKSHOPS.md) add ten four-milestone

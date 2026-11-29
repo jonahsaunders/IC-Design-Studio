@@ -1,5 +1,21 @@
 # Chunks 1–12: progress and forecast
 
+**November 29, 2026 — Second teaching pass for the Student Hub design paths
+(EDU-01, EDU-02, EDU-05, EDU-06, EDU-10).** On draft base `252680b`, all
+156 new milestones now have separately authored principles, predictions
+and evidence prompts. Guided steps expose the test method and keep the
+worked repair in Show solution. Analytical lessons retain the opening
+readings for comparison in the guide and in the reflection review. The
+ADC and PVT results show acquisition error and the 45° target respectively.
+The comparator, buck, SRAM and generated-clock fixtures expose the
+intermediate quantities needed to explain their verdicts.
+
+Focused Windows source checks cover all authored prompts, the existing
+learning paths, worked settings, the ADC aperture, and timing coverage.
+The teaching pass is estimated 95% complete with medium uncertainty
+pending native desktop interaction. No local simulations were launched.
+These checks do not close a numbered qualification gate.
+
 **November 29, 2026 — Ten Student Hub design workshops (EDU-01, EDU-02,
 EDU-05, EDU-06, EDU-10).** On draft base `494048f`, 40 milestones add a VGA
 scope and tile renderer, a UART level editor, game-synchronized audio, a

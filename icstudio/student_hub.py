@@ -519,14 +519,16 @@ def evaluate(step, lesson, project, rows=(), path=None, answer=None, note=''):
             log=result['digital_result']['artifacts']['log']['path']
             marker = 'STUDENT_CHECKS PASS '+rule['design']
             output = (Path(record['run'])/log).read_text(encoding='utf-8')
+            lines = {line.strip() for line in output.splitlines()}
             if checkpoint := rule.get('checkpoint'):
-                require(marker+' '+checkpoint in (line.strip() for line in output.splitlines()),
-                        'The reference testbench did not pass this checkpoint. Review the run log.')
+                marker += ' '+checkpoint
+                require(marker in lines, f'The reference testbench did not pass this checkpoint ({checkpoint}). '
+                                         'Open Results and inspect the verdict for this milestone.')
             else:
-                require(marker in (line.strip() for line in output.splitlines()),
-                        'The reference testbench did not finish all checks.')
+                require(marker in lines, 'The reference testbench did not finish all checks.')
             if lesson.get('sequence_material'):
-                evidence['sequence_summary'] = 'Reference simulation passed. '+step['instructions']
+                evidence['test_marker'] = marker
+                evidence['sequence_summary'] = f"Reference simulation passed for {lesson['title']}."
         elif kind=='sar':
             samples=result.get('mixed_signal',{}).get('samples',[]);done=[s for s in samples if s['outputs'].get('done')==1]
             actual=[s['outputs'].get('code') for s in done];edges=[s['edge'] for s in done]

@@ -142,8 +142,10 @@ def mode_source():
 
 def lesson_practice(lesson, author_id=None):
     if material := lesson.get('sequence_material'):
+        from .student_reasoning import cases
         practice = dict(tasks={'measure': [material['goal'], list(material['actions']), material['solution']]},
-                        questions={})
+                        questions={}, reasoning=cases()[lesson['id']],
+                        directions=sequence_directions(lesson))
         if material.get('code'):
             practice['code'] = {'measure': material['code']}
         return practice
@@ -194,11 +196,61 @@ def lesson_practice(lesson, author_id=None):
     return dict(tasks=tasks, questions=questions)
 
 
+def sequence_directions(lesson):
+    rule = next(step['rule'] for step in lesson['steps'] if step['kind']=='check')
+    kind = rule['type']
+    if kind == 'path_experiment':
+        directions = (
+            'Open Edit and measure. Read the fixture assumptions and the starting readings.',
+            'Change one relevant setting or related pair and choose Apply and measure.',
+            'Compare the opening values with the current values. Identify which requirement limits the design.',
+        )
+        if rule['experiment'] in ('handoff-reopen', 'handoff-reproduce'):
+            return (*directions, 'Use Export teaching ZIP and Inspect ZIP to verify a copy of the checked artifact.')
+        return directions
+    if kind == 'sequence_experiment':
+        if rule['experiment'] == 'adc':
+            return (
+                'Open the sample-and-hold schematic. Identify the input, track clock and held node.',
+                'Choose Run both clock cases once, then open Results after both runs complete.',
+                'Compare the capture and code records using the same spectral bin and reference.',
+            )
+        return (
+            'Open the amplifier core and find compensation capacitors CC1 and CC2.',
+            'Choose a compensation change, keep the AC testbench fixed and run the PVT comparison.',
+            'Open Results. Compare the two designs at matching supply, temperature and process conditions.',
+        )
+    if kind == 'uart_implementation':
+        workflows = {
+            'map': ('Open RTL in Digital, select SKY130 HD and run Simulate on the original testbench.',
+                    'Run mapped synthesis and choose that captured netlist for equivalence.',
+                    'Read the simulator log, cell count and equivalence partition report.'),
+            'timing': ('Open the saved UART constraint file and inventory the clock and input/output budgets.',
+                       'Restore the missing budget using the lesson guide. Apply sources and run Timing on the mapped result.',
+                       'Inspect the coverage diagnostic and mark the worst setup and hold paths.'),
+            'route': ('Keep the original constraints and choose Run to GDS.',
+                      'Use the Finish result as upstream for extracted Timing and physical equivalence.',
+                      'Compare setup and hold at one shared corner and inspect the corresponding routed SPEF evidence.'),
+        }
+        return workflows[rule['stage']]
+    directions = (
+        'Open RTL and find the state, expression or output from your prediction. Keep the reference bench unchanged.',
+        'Use a current baseline run if you have one. Make one change, apply sources and choose Run lesson.',
+        'Open Results to locate the relevant edge or value. For milestone benches, match the verdict to this step.',
+    )
+    if lesson.get('arcade_game') or lesson.get('vga_workshop'):
+        return (*directions, 'Use Open VGA Playground to try the same input sequence in the preview.')
+    return directions
+
+
 def sequence_teaching(lesson):
+    from .student_reasoning import cases
+
     material = lesson['sequence_material']
-    return dict(concept=material['goal'], worked_example=material['solution'],
-                try_next=material['followup'], interview=material['followup'],
-                artifact='Keep the measured checkpoint and explain it using one signal, path or test condition.')
+    reasoning = cases()[lesson['id']]
+    return dict(concept=reasoning.principle, worked_example=material['solution'],
+                try_next=material['followup'], interview=reasoning.prediction,
+                artifact=reasoning.evidence)
 
 
 def study_guide(data):
@@ -255,6 +307,9 @@ def task_html(step, practice, guided, workflow='graphical'):
             'Choose Check this step and read the explanation.',
         ]) if guided else '')
     if step['kind'] == 'reflection':
+        if reasoning := practice.get('reasoning'):
+            return (_paragraph(reasoning.evidence)
+                    + _paragraph('Compare the observation with your prediction. Explain which mechanism produced the result.'))
         prompt = _paragraph(step['instructions'])
         return prompt + (_numbered([
             'If this lesson has a saved run, open Results to revisit it. For a geometry, source, or study exercise, reopen the workspace or study you used.',
@@ -262,6 +317,11 @@ def task_html(step, practice, guided, workflow='graphical'):
             'Enter at least 40 characters in Your reflection and choose Record reflection.',
         ]) if guided else '')
     goal, actions, _ = practice['tasks'][step['id']]
+    if reasoning := practice.get('reasoning'):
+        content = _paragraph(goal) + '<h3>Predict before changing</h3>' + _paragraph(reasoning.prediction)
+        if guided:
+            content += _numbered([*practice['directions'], 'Choose Check this step to save passing evidence.'])
+        return content + '<h3>Evidence to keep</h3>' + _paragraph(reasoning.evidence)
     if not guided:
         return _paragraph(goal)
     bench = practice.get('bench_workflows', {}).get(step['id'])
@@ -292,6 +352,9 @@ def solution_html(step, practice, note):
         answer = html.escape(step['options'][step['answer']])
         return title + '<p><b>' + answer + '</b></p>' + _paragraph(step['explanation'])
     if step['kind'] == 'reflection':
+        if reasoning := practice.get('reasoning'):
+            return (title + _paragraph(reasoning.principle) + '<h3>Evidence to discuss</h3>'
+                    + _paragraph(reasoning.evidence))
         return (title + '<h3>Example reasoning</h3>' + _paragraph(note['worked_example'])
                 + _paragraph('Use your own observed values, test conditions and reasoning for this prompt.')
                 + _paragraph(step['instructions']))
@@ -323,9 +386,12 @@ RELATED_EXAMPLES = {
 
 def notes_html(note, lesson=None):
     idea = '<h3>Understand the idea</h3>'+_paragraph(note['concept'])
-    related = '<h3>Worked example with different conditions</h3>'+_paragraph(RELATED_EXAMPLES[lesson['path']]) if lesson else ''
-    return idea+related+''.join('<h3>'+title+'</h3>'+_paragraph(note[key]) for key,title in (
-        ('artifact','Keep for your portfolio'),('interview','Explain the result')))
+    related = ('<h3>Worked example with different conditions</h3>'+_paragraph(RELATED_EXAMPLES[lesson['path']])
+               if lesson and not lesson.get('sequence_material') else '')
+    evidence = '<h3>Keep for your portfolio</h3>'+_paragraph(note['artifact'])
+    if lesson and lesson.get('sequence_material'):
+        return idea+evidence
+    return idea+related+evidence+'<h3>Explain the result</h3>'+_paragraph(note['interview'])
 
 
 def overview_html(note):
