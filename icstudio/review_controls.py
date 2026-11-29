@@ -46,13 +46,15 @@ def notice():
 
 
 def finish(dialog, layout, title, callback):
-    buttons=QDialogButtonBox(QDialogButtonBox.Cancel)
+    buttons=QDialogButtonBox(QDialogButtonBox.Cancel,parent=dialog)
+    buttons.button(QDialogButtonBox.Cancel).setAutoDefault(False)
     primary=buttons.addButton(title,QDialogButtonBox.AcceptRole)
     primary.setProperty('role','primary')
-    primary.setDefault(True)
     buttons.accepted.connect(callback)
     buttons.rejected.connect(dialog.reject)
     layout.addWidget(buttons)
+    primary.setAutoDefault(True)
+    primary.setDefault(True)
     return primary
 
 

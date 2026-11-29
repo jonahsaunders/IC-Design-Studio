@@ -14,7 +14,12 @@ class ProbeCanvas(Canvas):
     def mousePressEvent(self,event):
         if event.button()!=Qt.LeftButton:return super().mousePressEvent(event)
         target=self.wire_target(self.model(event.position()))
-        if target:self.picked.emit(target[1])
+        if target:
+            if hasattr(self,'measurement_labels'):
+                net=self.net_at_target(target[1])
+                self.picked_locations=getattr(self,'picked_locations',{})
+                if net:self.picked_locations[net]=target[0]
+            self.picked.emit(target[1]);self.update()
         event.accept()
 
     def paintEvent(self,event):
@@ -25,17 +30,22 @@ class ProbeCanvas(Canvas):
         ink=self.palette().color(QPalette.Text);background=self.palette().brush(QPalette.Base)
         pending=dict(labels)
         nets={d['id']:d['nets'] for d in self.cell['devices']}
-        for (device,terminal),xy in self.wire_spatial()[0]:
-            net=nets[device].get(terminal)
+        from itertools import chain
+        pins=((nets[device].get(terminal),xy) for (device,terminal),xy in self.wire_spatial()[0])
+        occupied=[]
+        for net,xy in chain(getattr(self,'picked_locations',{}).items(),pins):
             if net not in pending:continue
             point=self.offset+QPointF(*xy)*self.scale
             if not self.rect().contains(point.toPoint()):continue
             caption=pending.pop(net)+' · '+net
             width=painter.fontMetrics().horizontalAdvance(caption)+12
             height=painter.fontMetrics().height()+6
-            x=max(1,min(point.x()+7,self.width()-width-1))
-            y=max(1,min(point.y()-height-5,self.height()-height-1))
-            box=QRectF(x,y,width,height)
+            bounds=QRectF(self.rect()).adjusted(1,1,-1,-1)
+            locations=[(point.x()+7,point.y()-height-5),(point.x()-width-7,point.y()-height-5),
+                       (point.x()+7,point.y()+5),(point.x()-width-7,point.y()+5)]
+            boxes=[QRectF(max(1,min(x,bounds.right()-width)),max(1,min(y,bounds.bottom()-height)),width,height) for x,y in locations]
+            box=next((r for r in boxes if not any(r.intersects(other) for other in occupied)),boxes[0])
+            occupied.append(box.adjusted(-2,-2,2,2))
             painter.setPen(QPen(ink,1.2));painter.setBrush(background)
             painter.drawEllipse(point,4,4);painter.drawRoundedRect(box,4,4)
             painter.drawText(box,Qt.AlignCenter,caption)

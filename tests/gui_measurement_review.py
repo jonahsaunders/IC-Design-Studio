@@ -81,8 +81,11 @@ def main():
                     assert d.signals[0 if dev=='VIN' else 1].currentText()==part['nets']['p'],(dev,pin,pos,hit,d.canvas.size(),d.canvas.scale,d.canvas.offset)
                 assert [s.currentText() for s in d.signals]==['vin','vout'],([s.currentText() for s in d.signals],d.pick_role.currentIndex(),pos,d.canvas.size())
                 assert d.levels[0].unit.currentText()=='% of rail'
-                assert d.apply_button.isDefault() and d.apply_button.isEnabled()
-                capture(d,'timing-editor');QTest.mouseClick(d.apply_button,Qt.LeftButton)
+                d.name.setFocus();app.processEvents();capture(d,'timing-editor')
+                assert d.apply_button.isEnabled(),d.status.text()
+                assert d.apply_button.isDefault(),('Default action',type(app.focusWidget()).__name__)
+                QTest.keyClick(d,Qt.Key_Return)
+                assert d.result()==QDialog.Accepted,'Return did not apply the timing measurement.'
             def edit_fixture(d):
                 modal(TimingDialog,configure)
                 d.output_page.timing(False)
@@ -149,7 +152,9 @@ def main():
                     r,n,u=d.editors[key];r.setCurrentText(role);n.setText('out');u.setCurrentText('1')
                 d.save_name.setText('AC sweep');d.refresh()
                 assert d.import_button.isEnabled(),d.message.text()
-                capture(d,'import-preview');d.use()
+                capture(d,'import-preview')
+                QTest.keyClick(d,Qt.Key_Return)
+                assert d.result()==QDialog.Accepted,d.message.text()
                 assert 'AC sweep' in d.settings.value('calculator/csvMappingsV1',''),(d.save_name.text(),d.settings.status(),d.message.text())
             modal(ImportPreview,map_columns)
             with patch.object(QFileDialog,'getOpenFileName',return_value=(str(csv),'CSV')):calc=w.calculator_file()
