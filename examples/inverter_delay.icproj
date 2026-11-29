@@ -1,0 +1,458 @@
+{
+  "schema": 1,
+  "id": "c1e47484c21d4516",
+  "name": "Inverter propagation delay",
+  "revision": 0,
+  "top": "d3e3587347ba4e07",
+  "created": "2026-11-29T17:00:40+00:00",
+  "modified": "2026-11-29T17:00:40+00:00",
+  "pdk": {
+    "name": "Generic teaching process",
+    "revision": "generic-1",
+    "status": "unqualified",
+    "dbu_um": 0.001,
+    "grid": 5,
+    "layers": [
+      {
+        "name": "active",
+        "gds": 1,
+        "datatype": 0,
+        "color": "#64c77b",
+        "width": 150,
+        "space": 150
+      },
+      {
+        "name": "poly",
+        "gds": 2,
+        "datatype": 0,
+        "color": "#f18c89",
+        "width": 150,
+        "space": 180
+      },
+      {
+        "name": "contact",
+        "gds": 3,
+        "datatype": 0,
+        "color": "#d2d9de",
+        "width": 150,
+        "space": 150
+      },
+      {
+        "name": "metal1",
+        "gds": 4,
+        "datatype": 0,
+        "color": "#68a6f4",
+        "width": 200,
+        "space": 200
+      },
+      {
+        "name": "via1",
+        "gds": 5,
+        "datatype": 0,
+        "color": "#ddc086",
+        "width": 150,
+        "space": 150
+      },
+      {
+        "name": "metal2",
+        "gds": 6,
+        "datatype": 0,
+        "color": "#b49cef",
+        "width": 250,
+        "space": 250
+      },
+      {
+        "name": "nwell",
+        "gds": 7,
+        "datatype": 0,
+        "color": "#d2ab6a",
+        "width": 1000,
+        "space": 500
+      }
+    ]
+  },
+  "cells": [
+    {
+      "id": "d7ccd6698f7a4cf9",
+      "name": "inverter",
+      "ports": [
+        "IN",
+        "OUT",
+        "VDD",
+        "VSS"
+      ],
+      "devices": [
+        {
+          "id": "b08bceca58a74d56",
+          "kind": "PMOS",
+          "name": "MP1",
+          "x": 420,
+          "y": 130,
+          "rotation": 0,
+          "nets": {
+            "g": "IN",
+            "d": "OUT",
+            "s": "VDD",
+            "b": "VDD"
+          },
+          "value": "1",
+          "params": {
+            "w": "2u",
+            "l": "0.18u",
+            "vto": "0.45",
+            "kp": "100u",
+            "lambda": "0.02"
+          },
+          "source": {
+            "type": "dc",
+            "low": "0",
+            "high": "1.8",
+            "period": "20u",
+            "delay": "0",
+            "duty": "0.5",
+            "ac": "1"
+          },
+          "net_labels": {
+            "g": "IN",
+            "d": "OUT",
+            "s": "VDD",
+            "b": "VDD"
+          }
+        },
+        {
+          "id": "372ed57cfbb84d1b",
+          "kind": "NMOS",
+          "name": "MN1",
+          "x": 420,
+          "y": 390,
+          "rotation": 0,
+          "nets": {
+            "g": "IN",
+            "d": "OUT",
+            "s": "VSS",
+            "b": "VSS"
+          },
+          "value": "1",
+          "params": {
+            "w": "2u",
+            "l": "0.18u",
+            "vto": "0.45",
+            "kp": "100u",
+            "lambda": "0.02"
+          },
+          "source": {
+            "type": "dc",
+            "low": "0",
+            "high": "1.8",
+            "period": "20u",
+            "delay": "0",
+            "duty": "0.5",
+            "ac": "1"
+          },
+          "net_labels": {
+            "g": "IN",
+            "d": "OUT",
+            "s": "VSS",
+            "b": "VSS"
+          }
+        }
+      ],
+      "shapes": [],
+      "wires": [],
+      "junctions": [],
+      "wiring_migration": "named_connections"
+    },
+    {
+      "name": "tb_inverter",
+      "id": "d3e3587347ba4e07",
+      "ports": [],
+      "shapes": [],
+      "devices": [
+        {
+          "id": "c47254568f0140b2",
+          "kind": "X",
+          "name": "XDUT",
+          "x": 440,
+          "y": 240,
+          "rotation": 0,
+          "nets": {
+            "IN": "vin",
+            "OUT": "vout",
+            "VDD": "vdd",
+            "VSS": "0"
+          },
+          "value": "1",
+          "params": {
+            "w": "2u",
+            "l": "0.18u",
+            "vto": "0.45",
+            "kp": "100u",
+            "lambda": "0.02"
+          },
+          "source": {
+            "type": "dc",
+            "low": "0",
+            "high": "1.8",
+            "period": "20u",
+            "delay": "0",
+            "duty": "0.5",
+            "ac": "1"
+          },
+          "cell": "d7ccd6698f7a4cf9",
+          "net_labels": {
+            "IN": "vin",
+            "OUT": "vout",
+            "VDD": "vdd",
+            "VSS": "0"
+          }
+        },
+        {
+          "id": "9319ace319044bf8",
+          "kind": "V",
+          "name": "VDD",
+          "x": 100,
+          "y": 120,
+          "rotation": 0,
+          "nets": {
+            "p": "vdd",
+            "n": "0"
+          },
+          "value": "1.8",
+          "params": {
+            "w": "2u",
+            "l": "0.18u",
+            "vto": "0.45",
+            "kp": "100u",
+            "lambda": "0.02"
+          },
+          "source": {
+            "type": "dc",
+            "low": "0",
+            "high": "1.8",
+            "period": "20u",
+            "delay": "0",
+            "duty": "0.5",
+            "ac": "1"
+          },
+          "net_labels": {
+            "p": "vdd",
+            "n": "0"
+          }
+        },
+        {
+          "id": "3c5e0c401fa3461f",
+          "kind": "V",
+          "name": "VIN",
+          "x": 100,
+          "y": 420,
+          "rotation": 0,
+          "nets": {
+            "p": "vin",
+            "n": "0"
+          },
+          "value": "1.8",
+          "params": {
+            "w": "2u",
+            "l": "0.18u",
+            "vto": "0.45",
+            "kp": "100u",
+            "lambda": "0.02"
+          },
+          "source": {
+            "type": "pulse",
+            "low": "0",
+            "high": "1.8",
+            "period": "4n",
+            "delay": "1n",
+            "duty": "0.5",
+            "ac": "0"
+          },
+          "net_labels": {
+            "p": "vin",
+            "n": "0"
+          }
+        },
+        {
+          "id": "72d5249a1c7845ec",
+          "kind": "C",
+          "name": "CL",
+          "x": 760,
+          "y": 300,
+          "rotation": 0,
+          "nets": {
+            "p": "vout",
+            "n": "0"
+          },
+          "value": "{CL}",
+          "params": {
+            "w": "2u",
+            "l": "0.18u",
+            "vto": "0.45",
+            "kp": "100u",
+            "lambda": "0.02"
+          },
+          "source": {
+            "type": "dc",
+            "low": "0",
+            "high": "1.8",
+            "period": "20u",
+            "delay": "0",
+            "duty": "0.5",
+            "ac": "1"
+          },
+          "net_labels": {
+            "p": "vout",
+            "n": "0"
+          }
+        }
+      ],
+      "wires": [],
+      "junctions": [],
+      "wiring_migration": "named_connections"
+    }
+  ],
+  "analysis": {
+    "type": "tran",
+    "stop": "100u",
+    "step": "200n",
+    "start": "10",
+    "end": "10meg",
+    "points": 150,
+    "source": "V1",
+    "dc_start": "0",
+    "dc_stop": "1.8",
+    "dc_step": "0.01",
+    "temperature": 27
+  },
+  "waivers": [],
+  "parameters": {
+    "CL": "20f"
+  },
+  "testbenches": [
+    {
+      "id": "58c7cf0902454aca",
+      "name": "inverter_transient",
+      "bench_cell": "d3e3587347ba4e07",
+      "dut_cell": "d7ccd6698f7a4cf9",
+      "dut_instance": "c47254568f0140b2",
+      "analysis": {
+        "type": "tran",
+        "stop": "16n",
+        "step": "2p",
+        "start": "10",
+        "end": "10meg",
+        "points": 150,
+        "source": "V1",
+        "dc_start": "0",
+        "dc_stop": "1.8",
+        "dc_step": "0.01",
+        "temperature": 27,
+        "corner": "nominal"
+      },
+      "initial_conditions": {},
+      "probes": [
+        "vin",
+        "vout",
+        "vdd"
+      ],
+      "measurements": [
+        {
+          "kind": "tPLH",
+          "name": "tPLH",
+          "input": "vin",
+          "node": "vout",
+          "trigger_threshold": "VDD/2",
+          "target_threshold": "VDD/2",
+          "edge_number": 2
+        },
+        {
+          "kind": "tPHL",
+          "name": "tPHL",
+          "input": "vin",
+          "node": "vout",
+          "trigger_threshold": "VDD/2",
+          "target_threshold": "VDD/2",
+          "edge_number": 2
+        }
+      ],
+      "outputs": [
+        {
+          "name": "vin",
+          "expression": "V(\"vin\")",
+          "save": true,
+          "plot": true,
+          "unit": "V"
+        },
+        {
+          "name": "vout",
+          "expression": "V(\"vout\")",
+          "save": true,
+          "plot": true,
+          "unit": "V"
+        }
+      ]
+    },
+    {
+      "id": "7d3d91076afc47b1",
+      "name": "inverter_bias",
+      "bench_cell": "d3e3587347ba4e07",
+      "dut_cell": "d7ccd6698f7a4cf9",
+      "dut_instance": "c47254568f0140b2",
+      "analysis": {
+        "type": "op",
+        "stop": "100u",
+        "step": "200n",
+        "start": "10",
+        "end": "10meg",
+        "points": 150,
+        "source": "V1",
+        "dc_start": "0",
+        "dc_stop": "1.8",
+        "dc_step": "0.01",
+        "temperature": 27,
+        "corner": "nominal"
+      },
+      "initial_conditions": {},
+      "probes": [
+        "vdd",
+        "vin",
+        "vout"
+      ],
+      "measurements": [],
+      "setup_enabled": false
+    }
+  ],
+  "test_plans": [
+    {
+      "id": "505be1ad47874429",
+      "name": "Inverter load sweep",
+      "corners": [
+        "nominal"
+      ],
+      "temperatures": [
+        27
+      ],
+      "voltages": [],
+      "sweep": {
+        "variable": "CL",
+        "values": [
+          "10f",
+          "20f",
+          "40f"
+        ]
+      },
+      "entries": [
+        {
+          "id": "bench:58c7cf0902454aca",
+          "name": "inverter_transient",
+          "cell": "d3e3587347ba4e07",
+          "engine": "ngspice",
+          "settings": {
+            "type": "testbench",
+            "testbench": "58c7cf0902454aca"
+          }
+        }
+      ]
+    }
+  ]
+}

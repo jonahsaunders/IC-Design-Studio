@@ -62,7 +62,9 @@ def main():
     from PySide6.QtCore import QTimer, Qt
     from .gui import Studio
     QApplication.setAttribute(Qt.AA_ShareOpenGLContexts)
-    app=QApplication(sys.argv);app.setApplicationName('IC Design Studio');app.setOrganizationName('ICDesignStudio');app.setStyle('Fusion');window=Studio(recover=False)
+    app=QApplication(sys.argv);app.setApplicationName('IC Design Studio');app.setOrganizationName('ICDesignStudio')
+    if sys.platform!='darwin':app.setStyle('Fusion')
+    window=Studio(recover=False)
     if '--project' in sys.argv:
         from .model import load_project
         path=sys.argv[sys.argv.index('--project')+1]

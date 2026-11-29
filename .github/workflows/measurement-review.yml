@@ -1,0 +1,48 @@
+name: macOS measurement review
+on:
+  pull_request:
+    branches: [experimental]
+    paths:
+      - 'icstudio/**.py'
+      - 'tests/*measurement_review.py'
+      - 'examples/inverter_delay.icproj'
+      - 'requirements.txt'
+      - '.github/workflows/measurement-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: measurement-review-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  review:
+    name: Native Mac measurement workflows
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install Qt and simulation dependencies
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: |
+          python -m pip install -r requirements.txt
+          brew install ngspice
+      - name: Check measurement contracts
+        run: python -m unittest tests.test_measurement_review tests.test_calculator_workflows
+      - name: Exercise native sheets and history windows in both appearances
+        env:
+          QT_QPA_PLATFORM: cocoa
+        run: |
+          for appearance in light dark; do
+            python tests/gui_measurement_review.py --appearance "$appearance" --screenshots "build/measurement-review/$appearance"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-measurement-review-${{ github.sha }}
+          path: build/measurement-review
+          if-no-files-found: ignore

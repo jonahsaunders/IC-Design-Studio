@@ -45,6 +45,8 @@ class RunInspector(QDialog):
         self.tabs.addTab(self.requirements,'Requirements');self.requirements.cellClicked.connect(lambda i,j:self.call(lambda:self.focus_requirement(self.requirement_rows[i])))
         self.requirements.itemActivated.connect(lambda *_:self.call(lambda:self.focus_requirement(self.requirement_rows[self.requirements.currentRow()])))
         self.populate_wave();self.populate_verification()
+        from .setup_results_ui import install_outputs
+        install_outputs(self,self.tabs.widget(0).layout())
         from .ai_entry_points import install_inspector
         install_inspector(self,row,selectors)
         for i in range(2):
@@ -65,6 +67,20 @@ class RunInspector(QDialog):
     def focus_requirement(self,definition):
         """Follow exact saved V/I references; do not guess a derived trace."""
         import ast
+        if definition.get('kind') in ('tPLH','tPHL') and not definition.get('stage'):
+            from .setup_results_ui import inspect_delay
+            from .testbenches import get
+            return inspect_delay(self,get(self.project,self.row['job']['settings']['testbench']),definition)
+        if definition.get('expression') and not definition.get('stage') and self.wave.get('x'):
+            from .timing_editor import crossing_markers
+            markers=crossing_markers(definition['expression'],self.wave)
+            if markers:
+                self.tabs.setCurrentIndex(0)
+                self.plot.set_result(self.wave,list(dict.fromkeys(n for n,x,y in markers)))
+                self.plot.markers=[]
+                for net,x,y in markers:self.plot.add_marker('X',x,y,net)
+                self.note.setText(f"{definition['name']} · {markers[1][1]-markers[0][1]:.7g} s")
+                return
         if definition.get('device'):
             index=next((i for i,r in enumerate(self.device_rows) if r['name'].casefold()==definition['device'].casefold()),None)
             if index is not None:self.select_device(index);self.devices.selectRow(index);self.tabs.setCurrentIndex(0);self.note.setText(definition['name']+' · '+self.note.text());return

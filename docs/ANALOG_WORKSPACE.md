@@ -19,6 +19,26 @@ Interface Guidelines and the platform/accessibility checks still outstanding.
 
 ![Analog setup with design variables and measurement limits](images/analog-workspace/setup.png)
 
+## Run a fixture from its schematic
+
+Open **Analysis → Simulation setup…** from a DUT or its fixture. The schematic context menu also opens setup for a selected circuit instance. **Create testbench from cell…** brings the DUT ports into an editable fixture. In **Stimulus & Load**, choose the ground, supply, input source, and output load. A portless basic circuit uses the fixture editor's standalone snapshot. **Use this schematic as fixture…** adopts an existing source-and-load schematic with one DUT instance.
+
+The **Analyses** page groups the saved analyses that share that fixture. Add an analysis for each independent set of settings and outputs. The checkbox controls the nominal batch. **Netlist and Run** (F5 inside setup) queues each enabled analysis through ngspice. An older saved bench appears as one enabled analysis. In **Design variables**, edit project values, discover referenced names with **Copy from schematic**, or use **Bind fixture load to variable…** to parameterize an R, L, or C value.
+
+Under **Select outputs on schematic…**, click a wire to measure voltage, or select the positive and negative wires in order for differential voltage. Click a fixture voltage-source terminal to select its branch current, positive into the source's + terminal. Each named output has capture and plot controls, an expression, units and optional limits. A scalar expression checks its value. A waveform checks all saved samples against its bounds and reports the final value along with its extrema.
+
+Under **Measurements**, choose **Add inverter delays…** to define separate low-to-high and high-to-low output delays. Select input and output nets and a threshold such as `VDD/2`. The trigger and target thresholds, measurement window, and trigger edge number are editable per direction. The **delay** measurement in earlier projects still reports the average of paired inverting transitions.
+
+#The [waveform calculator guide](CALCULATOR_WORKFLOWS.md) covers saved formulas, timing and spectral measurements, eye and RF plots, sweep families and batch processing.
+
+## Try the inverter load sweep
+
+1. Open the [inverter delay project](../examples/inverter_delay.icproj) with ngspice configured. Open **Simulation setup…** and choose **Netlist and Run**. The enabled transient uses a 1.8 V supply, a 20 fF load and the second matching input edge.
+2. Open **Results…**. Select **tPLH** or **tPHL** and choose **Inspect waveform** to see both interpolated crossing times. **Re-evaluate…** tries new thresholds on the saved samples.
+3. Open **Analysis → Analog design workspace → Results matrix**, select **Inverter load sweep**, and choose **Run preview…**. The three rows use 10, 20 and 40 fF. Select the 40 fF row, inspect **View netlist**, then choose **Run selected**. To build a plan from your own setup, choose **Create PVT / sweep plan…** and enter the variable and its sweep values.
+4. In the fixture results, refresh, choose the nominal run as the overlay reference, and select the 40 fF run. **Overlay with reference** plots both. Select a delay measurement to see its crossing markers. A reference run with ngspice 46 gave **17.686 ps tPLH** and **17.643 ps tPHL** at 20 fF. These numbers belong to the included generic MOS models.
+5. To compare a Spectre run, match the device models, stimulus, load, temperature, measurement window and thresholds. Export the two voltage traces as CSV with the header `time_s,vin,vout`, times in seconds and voltages in volts. In the inspector choose the delay and **Compare reference CSV…**. Studio measures both files using the same crossing definition, overlays the waveforms, and reports the signed difference in seconds.
+
 ## Setup and PVT results
 
 1. In **Setup**, enter project variables as `name = value`, then save expressions

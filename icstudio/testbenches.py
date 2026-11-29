@@ -19,6 +19,8 @@ def validate_testbenches(p,objid=lambda _:None):
         if not NAME.fullmatch(name) or name.casefold() in names:raise ValueError('Testbench names must be unique identifiers.')
         names.add(name.casefold())
         if t.get('bench_cell') not in by or t.get('dut_cell') not in by or t['bench_cell']==t['dut_cell']:raise ValueError('Testbench and circuit must be separate existing cells.')
+        if 'setup_enabled' in t and type(t['setup_enabled']) is not bool:
+            raise ValueError('Choose whether the saved analysis is enabled.')
         bench=by[t['bench_cell']];dut=by[t['dut_cell']]
         if t.get('implementation_view'):
             from .implementation_views import get as get_view
@@ -62,15 +64,20 @@ def validate_testbenches(p,objid=lambda _:None):
             if not NAME.fullmatch(m.get('name','')) or m['name'].casefold() in mn:raise ValueError('Measurement names must be unique identifiers.')
             mn.add(m['name'].casefold())
             kind=m.get('kind')
-            if kind not in ('frequency','delay','range','voltage','current',*MEASUREMENTS):raise ValueError('Choose a supported waveform or saved diagnostic measurement.')
+            if kind not in ('frequency','delay','tPLH','tPHL','range','voltage','current',*MEASUREMENTS):raise ValueError('Choose a supported waveform or saved diagnostic measurement.')
             if typ=='noise' and kind not in ('input_noise','output_noise'):raise ValueError('Noise benches use integrated input/output noise measurements in volts; spectrum samples are voltage density, not voltage.')
             if kind in MEASUREMENTS:validate_measurement(t,m)
             elif kind=='current':
                 if not any(d['kind']=='V' and d['name']==m.get('source') for d in fixture):raise ValueError('Current measurements need a voltage source in the fixture (positive from its + to − terminal).')
             elif m.get('node') not in probes:raise ValueError('Measurement nodes must be saved probes.')
             if m.get('reference') and (kind!='voltage' or m['reference'] not in probes):raise ValueError('A differential voltage reference must be another saved probe.')
-            if kind in ('frequency','delay') and typ!='tran':raise ValueError('Frequency and delay need transient analysis.')
-            if kind=='delay' and (m.get('input') not in probes or m.get('input')==m['node']):raise ValueError('Delay requires a different saved input probe.')
+            if kind in ('frequency','delay','tPLH','tPHL') and typ!='tran':raise ValueError('Frequency and delay need transient analysis.')
+            if kind in ('delay','tPLH','tPHL') and (m.get('input') not in probes or m.get('input')==m['node']):raise ValueError('Delay requires a different saved input probe.')
+            if kind in ('tPLH','tPHL'):
+                from .edge_delay import thresholds
+                thresholds(p,t,m)
+                if not re.fullmatch(r'[1-9][0-9]{0,5}',str(m.get('edge_number',1))):
+                    raise ValueError('Choose a positive trigger edge number up to 999999.')
             if kind in ('frequency','delay'):scalar(m.get('threshold','0.9'))
             if kind=='frequency' and not 2<=int(m.get('min_cycles',3))<=10000:raise ValueError('Frequency requires at least two complete cycles.')
             if kind=='frequency' and not 0<scalar(m.get('max_period_variation',.2))<=1:raise ValueError('Period variation must be in (0, 1].')
@@ -78,6 +85,9 @@ def validate_testbenches(p,objid=lambda _:None):
             for key in ('min','max','start','stop','at'):
                 if key in m:scalar(m[key])
             if typ=='tran' and not 0<=scalar(m.get('start',0))<scalar(m.get('stop',a['stop']))<=scalar(a['stop']):raise ValueError('Measurement window must fit within the transient.')
+        if 'outputs' in t:
+            from .setup_outputs import validate as validate_outputs
+            validate_outputs(t['outputs'],t,nets,{d['name'] for d in fixture if d['kind']=='V'})
         if t.get('characterization') is not None:
             if type(t['characterization'].get('compare_layout',False)) is not bool:raise ValueError('Layout comparison must be enabled or disabled.')
             from .studies import cases
@@ -154,8 +164,15 @@ def deck(p,t,subcircuit_path,ports=None,bias_capture=None,subcircuit_name=None):
             if isinstance(node,ast.Call) and isinstance(node.func,ast.Name) and node.func.id=='I' and len(node.args)==1 and isinstance(node.args[0],ast.Constant) and isinstance(node.args[0].value,str):
                 emitted=by_name.get(node.args[0].value.casefold())
                 if emitted:current_sources.add(emitted)
+    from .setup_outputs import signals
+    saved_nets = list(t['probes'])
+    for output in t.get('outputs',[]):
+        if output['save']:
+            for kind,name in signals(output['expression']):
+                if kind=='I':current_sources.add(by_name[name.casefold()])
+                elif kind=='V' and name!='0' and name not in saved_nets:saved_nets.append(name)
     current_sources=sorted(current_sources)
-    if t['analysis']['type']!='noise':text+='.save '+' '.join(['v('+n+')' for n in t['probes']]+['i('+n+')' for n in current_sources])+'\n'
+    if t['analysis']['type']!='noise':text+='.save '+' '.join(['v('+n+')' for n in saved_nets]+['i('+n+')' for n in current_sources])+'\n'
     if t['analysis'].get('diagnostic',{}).get('kind')=='bias':
         if bias_capture is None:
             from .saved_bias import capture
@@ -183,7 +200,7 @@ def crossings(xs,ys,threshold,edge='rising',start=-math.inf,stop=math.inf):
     return out
 
 
-def measure(result,t):
+def measure(result,t,project=None):
     xs=result['x'];traces=result['traces'];rows=[];a=t['analysis']
     for m in t.get('measurements',[]):
         row={'name':m['name'],'kind':m['kind'],'status':'failed'};rows.append(row)
@@ -210,6 +227,10 @@ def measure(result,t):
                 average=sum(periods)/len(periods);variation=(max(periods)-min(periods))/average
                 if variation>scalar(m.get('max_period_variation',.2)):raise ValueError('Oscillation period has not settled within the configured tolerance.')
                 val=1/average;row.update(unit='Hz',cycles=len(periods),period_s=average,period_variation=variation)
+            elif kind in ('tPLH','tPHL'):
+                from .edge_delay import measure as edge_measure, thresholds
+                levels=thresholds(project,t,m) if project is not None else tuple(scalar(m.get(k,m.get('threshold','.9'))) for k in ('trigger_threshold','target_threshold'))
+                row.update(edge_measure(result,m,levels,start,stop));val=row['value']
             elif kind=='delay':
                 threshold=scalar(m.get('threshold','.9'));delays=[]
                 for input_edge,output_edge in (('rising','falling'),('falling','rising')):
@@ -240,6 +261,9 @@ def measure(result,t):
             if 'max' in m and high>scalar(m['max']):raise ValueError('Measured result is above the configured maximum.')
             row['status']='passed'
         except (ValueError,KeyError,ZeroDivisionError) as exc:row['error']=str(exc)
+    if t.get('outputs'):
+        from .setup_outputs import evaluate_output
+        rows.extend(evaluate_output(output,result) for output in t['outputs'] if output['save'])
     return {'status':'passed' if all(r['status']=='passed' for r in rows) else 'failed','samples':len(xs),'measurements':rows,'probes':t['probes']}
 
 
@@ -293,7 +317,9 @@ def simulate(p,t,executable,directory,subcircuit_path=None,ports=None,progress=l
         if d['kind']=='V':
             for field in ('currents','current_phase'):
                 if spice_name(d).lower() in r.get(field,{}):r[field][d['name'].lower()]=r[field][spice_name(d).lower()]
-    r['testbench_id']=t['id'];r['settings']=saved_analysis;r['effective_analysis']=clone(t['analysis']);r['measurements']=measure(r,t);r.setdefault('warnings',[]).append('Saved testbench: '+t['name']+'. '+('Extracted circuit' if ports else 'Schematic circuit')+'.')
+    from .design_ops import parameters
+    r['design_variables']=parameters(p.get('parameters',{}))
+    r['testbench_id']=t['id'];r['settings']=saved_analysis;r['effective_analysis']=clone(t['analysis']);r['measurements']=measure(r,t,p);r.setdefault('warnings',[]).append('Saved testbench: '+t['name']+'. '+('Extracted circuit' if ports else 'Schematic circuit')+'.')
     if selected_view:
         from .implementation_views import get as get_view
         from .model import file_digest
@@ -317,7 +343,7 @@ def compare_implementation(p,t,executable,directory,progress=lambda *_:None):
     rows=measurement_comparison(before['measurements']['measurements'],after['measurements']['measurements'])
     specs=measurement_comparison(before.get('specifications',[]),after.get('specifications',[]))
     passed=all(r.get('status') in ('passed','PASS') for r in before['measurements']['measurements']+after['measurements']['measurements']+before.get('specifications',[])+after.get('specifications',[]))
-    has_limits=bool(specs) or any('min' in m or 'max' in m for m in t.get('measurements',[]))
+    has_limits=bool(specs) or any('min' in m or 'max' in m for m in t.get('measurements',[])+[o for o in t.get('outputs',[]) if o['save']])
     after['implementation_comparison']={'status':('passed' if has_limits else 'completed') if passed else 'failed','measurements':rows,'specifications':specs,
         'schematic_result':'schematic/result.json','implementation_result':'implementation/result.json',
         'qualification':'Same saved fixture and limits. This comparison does not establish DRC, LVS or extraction accuracy.'}

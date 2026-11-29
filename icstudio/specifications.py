@@ -42,6 +42,8 @@ def for_job(job):
 
 
 def attach(job,result):
+    from .design_ops import parameters
+    result['design_variables']=parameters(job['project'].get('parameters',{}))
     rows=for_job(job)
     if rows and result.get('x') and result.get('traces'):
         result['specifications']=evaluate_rows(rows,result);result['specification_hash']=digest(rows)
@@ -50,6 +52,9 @@ def attach(job,result):
 
 
 def validate_project(p):
+    if 'calculator_templates' in p:
+        from .calculator_templates import validate
+        validate(p['calculator_templates'])
     for owner in p['cells']+p.get('testbenches',[]):
         validate_rows(owner.get('specifications',[]))
         layouts=owner.get('plot_layouts',[])
