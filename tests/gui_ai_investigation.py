@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 from PySide6.QtCore import Qt, QUrl
@@ -21,6 +22,148 @@ class InvestigationDesktop(unittest.TestCase):
     setUp = desktop.AssistantDesktop.setUp
     wait = desktop.AssistantDesktop.wait
     ask = desktop.AssistantDesktop.ask
+
+    def test_saved_cell_review_resume_and_separate_design_branch(self):
+        from icstudio.model import save_project
+        from icstudio.project_git import ProjectGit
+        studio,panel = self.studio,self.panel
+        tools = panel.project_tools
+        row = self.saved('100n',85)
+        studio.ask_about(row=row,requirement='Output swing')
+        panel.note.setText('Why is the swing low?')
+        panel.remember_send()
+        panel.receive_explanation('The saved output missed the limit.')
+        key = tools.save('Cold start')
+        tools.show()
+        report = tools.review()
+        self.assertTrue(any(f.get('run')==row['id'] and f['status']=='FAIL' for f in report['findings']))
+        self.assertTrue(tools.window.findings.count())
+        self.assertIn('Why is the swing low?',tools.window.history.toPlainText())
+        studio.path = self.settings_file.parent/'branch-test.icproj'
+        save_project(studio.project,studio.path)
+        branch = tools.fork()
+        git = ProjectGit(studio.path,studio.project['id'])
+        self.assertEqual(git.active().name,'main')
+        self.assertEqual(design_digest(git.load(branch.head)),design_digest(row['job']['project']))
+        self.assertNotEqual(branch.head,git.active().head)
+        panel.new_investigation()
+        tools.resume(key)
+        self.assertEqual(panel.current_row()['id'],row['id'])
+        self.assertIn('saved output',panel.answer.toPlainText())
+        self.assertEqual(tools.fork().head,branch.head)
+        self.assertIn('cell review',panel.current_prompt())
+        tools.window.close()
+
+    @unittest.skipUnless(os.environ.get('ICSTUDIO_NGSPICE'), 'requires configured ngspice')
+    def test_voltage_reference_procedure_runs_real_jobs(self):
+        from PySide6.QtWidgets import QMessageBox
+        project = load_project(Path(__file__).resolve().parents[1]/'examples/gf180-banba/banba.icproj')
+        self.studio.set_project(project)
+        self.studio.ask_about()
+        tools = self.panel.project_tools
+        tools.show()
+        work = tools.window
+        self.assertEqual(work.recipes.currentText(),'Characterize voltage reference')
+        with patch.object(QMessageBox,'question',return_value=QMessageBox.Yes):
+            work.run_recipe()
+        end = time.monotonic()+60
+        while tools.batches and time.monotonic()<end:
+            QTest.qWait(20)
+        self.assertFalse(tools.batches)
+        result = self.panel.project_evidence['procedure results']
+        self.assertTrue(all(r['state']=='Complete' for r in result['runs']),result)
+        self.assertEqual(len(result['runs']),6)
+        self.assertTrue(any(r.get('maximum_V',0)>.75 for r in result['runs']))
+        self.assertTrue(result['temperature_drift'])
+        self.assertTrue(any('endpoint_line_sensitivity_V_per_V' in r for r in result['runs']))
+        work.show_results()
+        self.assertIn(result['runs'][0]['run'],work.results.toPlainText())
+        work.close()
+
+    def test_reviewers_complete_in_original_thread_and_restore_routine(self):
+        from PySide6.QtCore import QByteArray,QObject,QTimer,Signal
+        from PySide6.QtNetwork import QNetworkReply
+        class Reply(QObject):
+            readyRead = Signal()
+            finished = Signal()
+
+            def setReadBufferSize(self,_): pass
+            def readAll(self):
+                return QByteArray(b'{"choices":[{"message":{"content":"Check the recorded limits."}}]}')
+            def error(self): return QNetworkReply.NoError
+            def attribute(self,_): return 200
+            def abort(self): self.finished.emit()
+
+        calls = []
+        def post(req,body):
+            calls.append((req.url().toString(),bytes(body)))
+            reply = Reply(agents)
+            QTimer.singleShot(0,reply.finished.emit)
+            return reply
+
+        self.studio.ask_about()
+        panel = self.panel
+        tools = panel.project_tools
+        agents = tools.agents
+        report = tools.review()
+        key = panel.thread_key
+        roles = {k:'custom' for k in ('Layout reviewer','Simulation reviewer')}
+        cfg = dict(roles=roles,question='Review the cell.',reference=None,peer=None)
+        requests = agents.requests(roles,report,cfg['question'])
+        with patch.object(agents.network,'post',side_effect=post):
+            group = agents.launch(requests,'https://example.invalid/phone')
+            panel.new_investigation()
+            tools.save('Other question')
+            self.wait(lambda:any(k=='phone notification' for k,_ in tools.store().history(key)))
+        self.assertNotIn(group,agents.groups)
+        self.assertNotIn('reviewers',panel.project_evidence)
+        self.assertEqual(len(calls),3)
+        self.assertNotIn(report['design'].encode(),calls[-1][1])
+        tools.resume(key)
+        self.assertEqual([r['state'] for r in panel.project_evidence['reviewers']['reviews']],['Complete','Complete'])
+        agents.arm(requests,'Webhook','',report,cfg)
+        try:
+            self.assertTrue(agents.server.server_port)
+            old = agents.secret
+            agents.disarm(forget=False)
+            agents.restore()
+            self.assertNotEqual(agents.secret,old)
+            with patch.object(agents,'automatic') as automatic:
+                agents.webhook_received(old)
+                automatic.assert_not_called()
+                agents.webhook_received(agents.secret)
+                automatic.assert_called_once()
+        finally:
+            agents.disarm()
+
+    def test_authenticated_webhook_dispatches_two_provider_profiles(self):
+        from http.client import HTTPConnection
+        self.studio.ask_about()
+        panel = self.panel
+        panel.configure('ollama',panel.profile('custom')[0],'second-test-model','')
+        tools = panel.project_tools
+        agents = tools.agents
+        report = tools.review()
+        key = panel.thread_key
+        roles = {'Layout reviewer':'ollama','Simulation reviewer':'custom'}
+        cfg = dict(roles=roles,question='Review the cell.',reference=None,peer=None)
+        requests = agents.requests(roles,report,cfg['question'])
+        self.server.answer = 'Review complete.'
+        agents.arm(requests,'Webhook','',report,cfg)
+        try:
+            for token,expected in [('incorrect',403),(agents.secret,202)]:
+                connection = HTTPConnection('127.0.0.1',agents.server.server_port,timeout=3)
+                try:
+                    connection.request('POST','/review',headers={'Authorization':'Bearer '+token})
+                    self.assertEqual(connection.getresponse().status,expected)
+                finally:
+                    connection.close()
+            self.wait(lambda:any(k=='delegation finished' for k,_ in tools.store().history(key)))
+            reviews = panel.project_evidence['reviewers']['reviews']
+            self.assertEqual({(r['provider'],r['model'],r['state']) for r in reviews},
+                             {('ollama','second-test-model','Complete'),('custom','local-test','Complete')})
+        finally:
+            agents.disarm()
 
     @unittest.skipUnless(os.environ.get('ICSTUDIO_NGSPICE'), 'requires configured ngspice')
     def test_banba_cited_peak_and_hierarchical_connection(self):

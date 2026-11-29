@@ -100,6 +100,43 @@ This example uses the RC simulator's recorded maximum of 0.0997 V and a scripted
 
 Choose **Compare → Compare One Change…** from the answer. Review the parameter, baseline and proposed value, or enter your own. For a missing room-temperature run, choose **Temperature (°C)** and enter **27**. **Run Both** simulates the saved baseline and a copy with that one change. Compare their traces and the change in measured values. **Keep Variant…** saves the modified copy as a separate editable project. **Discard Variant** closes the comparison. Completed runs remain available in the simulation history.
 
+## Keep an investigation with the project
+
+Open **Tools → AI Assistant… → Options → Project Investigations…**. The **Investigations** tab lists the conversations saved for this project on this computer. Circuit questions, failed-run explanations and schematic edit investigations can be named. Completed question-and-answer turns and one-change comparisons are recorded automatically.
+
+1. Right-click a failed measurement, choose **Ask About This…**, and ask what set its peak. In **Investigations**, choose **Save / name…** and enter a name such as *Banba startup at 85 °C*.
+2. Use **Options → New Investigation** to try a different explanation. To return, select the saved name and choose **Resume**. The assistant restores the pinned circuit, selected run and requirement, recent conversation, and available experiment evidence. The journal retains older turns. If a saved run has been removed, you can still inspect the recorded circuit snapshot.
+3. To work on an alternative design, save the project file and choose **Create design branch**. Studio checkpoints the working design and offers to switch to a Git branch based on the investigation’s pinned design. Save versions as you edit. Choose a second investigation and **Compare with active** to inspect design differences and recorded experiments. **Branches and merge…** opens Studio’s branch manager, including its merge review and conflict resolution. Resuming a conversation leaves branch switching as a separate action.
+
+## Review a multi-step schematic change
+
+Select the devices or wires that the proposal may use. Choose **Change selected schematic** in the assistant and request a complete change, for example “Add a startup NMOS between the selected output and ground. Drive its gate from a new bias net and attach a resistor from the selected supply to that net.”
+
+Studio can declare a net, place a listed primitive, PDK symbol or subcircuit with an explicit connection for every pin, connect eligible selected pins, and change listed numeric parameters. The request preview shows the available symbols, terminals and nets for this selection. Rewiring a physically drawn wire requires the schematic editor. The **ERC** tab in the proposal compares Studio’s electrical-rule findings before and after the full change. Inspect the drawing, pin mappings, values and findings before applying. **Edit → Undo** reverses the full proposal in one step.
+
+## Review a cell and trace a finding
+
+In **Project Investigations → Cell review**, choose **Review this cell**. The report runs Studio ERC and layout DRC where geometry exists, lists saved measurement results for the pinned design, and identifies missing cases from applicable test plans. A completed simulation can still contain a failed requirement. An **Unchecked** condition identifies evidence you still need to collect.
+
+Select a finding and choose **Open finding** to inspect its saved run, requirement, or drawing marker. To review a design against a manual, choose **Attach document excerpt…**. Enter its name or URL, page or section, exact excerpt and device pin. Send the review to a background reviewer. An accepted document judgment records the quoted text, claim, pin and reviewer confidence separately from the deterministic checks. A missing or unmatched quote leaves that document check unchecked.
+
+## Run a reusable engineering procedure
+
+Open the bundled GF180 Banba project and choose **Project Investigations → Procedures → Characterize voltage reference**. The default selection includes saved setups and test plans associated with the pinned circuit or a shared subcircuit.
+
+1. Inspect the selected tests. Set **Output voltage net** to `VREF` and **Supply current source** to the source instance used by the supply sweep, `VDD` in the example.
+2. Choose **Preview and run…**, check the case counts, and confirm. Studio queues the tests in Simulation Explorer. You can keep working while the jobs run.
+3. Choose **Show results** for per-run conditions, output extrema and final value, available supply current, DC endpoint line sensitivity, and endpoint temperature drift across matching plan cases. Each row identifies its saved simulation. An absent trace or operating current is marked unchecked. Endpoint drift and line sensitivity use the displayed endpoints.
+4. Adjust the selected steps or signals and choose **Save procedure as…** to reuse them in this project. If a saved setup or plan changes, inspect the new definition and reselect it. An assistant reply can also open a named procedure for preview.
+
+## Delegate or schedule a review
+
+In **Background reviewers**, select a configured connection for **Layout reviewer**, **Simulation reviewer**, or both. The layout reviewer receives ERC and layout findings. The simulation reviewer receives run, measurement and coverage evidence. Enter the question and optionally include the last reviewers’ answers. **Delegate…** shows the recipients, models and outgoing evidence. Choose **Send to reviewers** to start. Results return to the originating investigation even if you have switched to another one. **Cancel reviewers** stops its active requests.
+
+Use **Arm routine…** to review after a simulation, hourly while Studio is open, or on a local webhook. The preview identifies the approved revision and recipients. A changed design or reviewer destination requires a new preview. Reopen the assistant on the project to restore an armed routine after restarting Studio. **Disarm** stops future triggers.
+
+For **Webhook**, **Show reviewer results** displays a local POST address and bearer credential for the current listener. Send an HTTP POST to that address with the displayed Authorization header from the same computer. Reopening the listener issues a new credential. To receive a completion alert on a phone, enter an HTTPS notification topic that accepts plain-text POSTs and is connected to your phone. Studio sends the reviewer roles and completion states. The journal records whether the notification endpoint accepted delivery.
+
 ## Connections
 
 | Provider | What to enter |

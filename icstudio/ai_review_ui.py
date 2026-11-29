@@ -24,6 +24,8 @@ class ReviewTools:
 
     def reset_context(self):
         self.reset_evidence()
+        self.thread_key,self.thread_version,self.thread_title = None,0,''
+        self.project_evidence = {}
         if hasattr(self,'layout_tools'):
             self.layout_tools.reset()
         self.pinned = self.row = self.check = self.probe_ref = self.device_ref = self.suggestion = None
@@ -34,6 +36,11 @@ class ReviewTools:
 
     def reset_project(self):
         self.cancel()
+        if hasattr(self,'project_tools'):
+            self.project_tools.agents.disarm(forget=False)
+            if self.project_tools.window:
+                self.project_tools.window.close()
+            self.call_local(self.project_tools.agents.restore)
         for window in getattr(self, 'windows', [])[:]:
             window.close()
         self.reset_context()
@@ -106,6 +113,8 @@ class ReviewTools:
 
     def remove_attachment(self, kind):
         self.reset_evidence()
+        self.thread_key,self.thread_version,self.thread_title = None,0,''
+        self.project_evidence = {}
         self.turns.clear()
         self.suggestion = None
         if kind == 'run':
@@ -204,6 +213,9 @@ class ReviewTools:
                            '{"target":"listed parameter","value":"new value"}. Choose a single change.\n'+
                            json.dumps(dict(list(permitted.items())[:96])))
         if self.row or action == 'circuit':
+            recipes = ['Characterize voltage reference',*self.project_tools.store().procedures()]
+            prompt += ('\nYou can offer [[review-cell]] or [[procedure:exact name]]. The engineer reviews the '
+                       'operation before running it. Available procedures: '+json.dumps(recipes,ensure_ascii=False))
             prompt += ('\nTo inspect connectivity, offer [[net:exact name]] or [[instance:full/path]] '
                        'from the pinned design. The user can open the connection and ask a follow-up.')
             job = self.experiment_source()
@@ -301,6 +313,9 @@ class ReviewTools:
             self.context_prompt = None
             self.context_prompt = self.base_prompt()
         prompt = self.context_prompt
+        if self.project_evidence:
+            from .ai_project_tools import prompt_evidence
+            prompt += '\nInvestigation records\n'+prompt_evidence(self.project_evidence)
         if self.note.text().strip():
             prompt += '\n\nQuestion\n' + self.note.text().strip()
         if self.turns:
@@ -336,6 +351,7 @@ class ReviewTools:
         self.render_explanation()
         self.answer.verticalScrollBar().setValue(self.answer.verticalScrollBar().maximum())
         self.update_evidence()
+        self.call_local(lambda:self.project_tools.checkpoint('turn',dict(question=self.pending_question,answer=text)))
 
     def render_explanation(self):
         self.answer_links = {}
@@ -362,7 +378,7 @@ class ReviewTools:
                     lines.append(f'{run["omitted"]} more measurements in the saved run')
                 content.append(escape(label.title()+' · '+run['state'])+'<br>'+
                                '<br>'.join(escape(line) for line in lines or ['No recorded measurements']))
-            if all(r.get('result') for r in self.comparison_rows):
+            if len(self.comparison_rows or [])==2 and all(r.get('result') for r in self.comparison_rows):
                 content.append('<a href="studio:overlay">Open waveform overlay</a>')
         self.answer.setHtml('<p>'+'</p><p>'.join(content)+'</p>')
 
@@ -381,7 +397,21 @@ class ReviewTools:
             self.open_window(win)
             return
         item = self.answer_links.get(key)
-        if isinstance(item, str):
+        if item=='review-cell':
+            self.project_tools.show()
+            self.project_tools.window.tabs.setCurrentIndex(1)
+            self.project_tools.review()
+        elif isinstance(item,str) and item.startswith('procedure:'):
+            self.project_tools.show()
+            win = self.project_tools.window
+            win.reload_recipes()
+            index = win.recipes.findText(item.split(':',1)[1],Qt.MatchExactly)
+            if index<0:
+                raise ValueError('This procedure is unavailable in the current project.')
+            win.tabs.setCurrentIndex(2)
+            win.recipes.setCurrentIndex(index)
+            win.run_recipe()
+        elif isinstance(item, str):
             self.follow_connection(*item.split(':', 1))
         elif isinstance(item, ai_evidence.Citation):
             from .analog_run_ui import RunInspector
@@ -494,6 +524,7 @@ class ReviewTools:
                 self.comparison = ai_evidence.comparison(*change, rows)
                 self.comparison['question'] = question
                 self.comparison_rows = rows
+                self.call_local(lambda:self.project_tools.checkpoint('experiment',self.comparison))
                 self.render_explanation()
                 self.update_preview()
         trial.comparison_completed.connect(attach)

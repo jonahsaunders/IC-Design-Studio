@@ -89,6 +89,8 @@ class Assistant(ReviewTools, QDockWidget):
         self.windows = []
         self.change = self.change_window = None
         self.reset_context()
+        from .ai_project_tools import ProjectTools
+        self.project_tools = ProjectTools(self)
         self.provider = str(studio.settings.value('assistant/provider', 'openai'))
         if self.provider not in providers.PROVIDERS:
             self.provider = 'openai'
@@ -131,6 +133,7 @@ class Assistant(ReviewTools, QDockWidget):
         menu = QMenu(self.connection)
         menu.addAction('Refresh Preview', self.refresh_request)
         menu.addAction('New Investigation', self.new_investigation)
+        menu.addAction('Project Investigations…',lambda:self.call_local(self.project_tools.show))
         menu.addSeparator()
         menu.addAction('Connection Settings…', lambda: Connection(self).exec())
         self.connection.setMenu(menu)
@@ -274,6 +277,7 @@ class Assistant(ReviewTools, QDockWidget):
         self.apply_theme()
         self.update_connection()
         self.refresh()
+        self.call_local(self.project_tools.agents.restore)
 
     def apply_theme(self):
         from .ui_style import palette
@@ -600,6 +604,7 @@ class Assistant(ReviewTools, QDockWidget):
                 self.turns.append((self.pending_question,'\n'.join([summary,*reviewed])))
                 self.turns = self.turns[-4:]
                 self.answer.setPlainText(summary)
+                self.project_tools.checkpoint('turn',dict(question=self.pending_question,answer=summary))
                 if self.change:
                     self.status.setText('Review the proposed changes before applying.')
                     self.open_change_review()

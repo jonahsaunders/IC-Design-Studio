@@ -1,5 +1,23 @@
 # Chunks 1–12: progress and forecast
 
+**November 29, 2026 — Project AI Assistant workflows (UX-02, UX-10, EXP-01).**
+On experimental investigation base `a331514`, the desktop now saves named
+conversations with evidence, previews multi-device schematic changes with ERC,
+reviews cell findings and coverage, creates investigation design branches,
+runs named simulation procedures and delegates revision-bound reviews to
+independently configured models. The [assistant guide](AI_ASSISTANT.md#keep-an-investigation-with-the-project)
+includes the desktop commands and a GF180 Banba characterization walkthrough.
+
+Twenty-one focused Windows source and offscreen desktop tests passed. The
+Banba procedure ran six real ngspice jobs and checked startup peak, endpoint
+line sensitivity and temperature drift. The desktop tests reopened a failed
+RC requirement, verified a real Git branch against the originating design,
+and checked that two background reviews returned to the original conversation.
+Procedure results retain each job ID. Notification transport was tested with
+a controlled reply. Live provider accounts, delivery to a physical phone
+and packaged desktop acceptance remain open. The six requested workflows
+are estimated 100% implemented for experimental source.
+
 **November 29, 2026 — AI Assistant investigations (UX-02, UX-10, EXP-01).**
 On experimental base `c6a3211`, the assistant links recorded measurements to
 their saved traces and devices, follows a net or instance through the pinned

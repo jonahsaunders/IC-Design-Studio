@@ -6,6 +6,7 @@ import unittest
 from icstudio import ai_providers as providers, ai_testbench, analog_guided, simulation, testbenches
 from icstudio.model import clone, example
 from pathlib import Path
+from tests.ai_project_contracts import ProjectWorkspaceContracts
 
 
 class SavedEvidenceContracts(unittest.TestCase):

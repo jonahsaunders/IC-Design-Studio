@@ -87,7 +87,7 @@ def mark_sample(plot, citation):
         plot.add_marker('X', axis[index], values[index], name)
 
 
-TOKENS = re.compile(r'\[\[(e:[0-9a-f]{20}|(?:net|instance):(?:[^\[\]\r\n]|\[[^\[\]\r\n]{1,32}\]){1,240})\]\]')
+TOKENS = re.compile(r'\[\[(review-cell|e:[0-9a-f]{20}|(?:procedure|net|instance):(?:[^\[\]\r\n]|\[[^\[\]\r\n]{1,32}\]){1,240})\]\]')
 
 
 def answer_html(text, catalog, links):
@@ -99,6 +99,9 @@ def answer_html(text, catalog, links):
         if token.startswith('e:'):
             item = catalog.get(token[2:])
             label = item.label if item else 'Unavailable evidence'
+        elif token=='review-cell' or token.startswith('procedure:'):
+            item = token
+            label = 'Review this cell' if token=='review-cell' else 'Preview '+token.split(':',1)[1]
         else:
             item = token
             label = 'Follow ' + token.replace(':', ' ', 1)
