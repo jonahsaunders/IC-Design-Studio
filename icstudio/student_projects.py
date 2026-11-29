@@ -99,6 +99,9 @@ def digital_project(kind):
     from .student_digital_sequence import LABS, project as sequence_project
     if kind in LABS:
         return sequence_project(kind, repaired=True)
+    if kind.startswith('ext_'):
+        from .student_extension_rtl import project
+        return project(kind.removeprefix('ext_'), repaired=True)
     ports, body, declarations, bindings, checks = DIGITAL[kind]
     p = example('empty'); p['name'] = 'Student lab · '+kind
     top = 'lab_'+kind
@@ -223,6 +226,12 @@ def lesson_workspace(project, lesson, step):
 
 
 def _create(starter):
+    if starter.startswith('ext-rtl-'):
+        from .student_extension_rtl import project
+        return project(starter.removeprefix('ext-rtl-'))
+    if starter.startswith('ext-path-'):
+        from .student_extension import project
+        return project(starter.removeprefix('ext-path-'))
     from .student_digital_sequence import LABS, project as sequence_project
     if starter in LABS:
         return sequence_project(starter)

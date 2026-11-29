@@ -69,6 +69,33 @@ ROUTES = {
         ), single_world=True),
 }
 
+def extended_routes():
+    from .student_extension import PATHS, lessons
+
+    units = lessons()
+    for path, (title, _, _) in PATHS.items():
+        stages = [lesson for lesson in units if lesson['extension_route'] == path]
+        yield path, Route(
+            title, stages[-1]['summary'],
+            tuple(Milestone(lesson['id'], 'measure', lesson['summary']) for lesson in stages),
+            single_world=len({lesson['path'] for lesson in stages}) == 1,
+        )
+
+
+ROUTES.update(extended_routes())
+
+
+def next_extended_stage(route, state, by_id):
+    """Resume the first incomplete lesson, including its reflection and prerequisites."""
+    from .student_hub import complete, missing_prerequisites
+
+    for stage in route.milestones:
+        lesson = by_id[stage.lesson]
+        if not complete(state, lesson):
+            prerequisites = missing_prerequisites(state, lesson, None, by_id=by_id)
+            return (prerequisites[0], True) if prerequisites else (stage.lesson, False)
+    return None, False
+
 
 def validate_routes(lessons):
     by_id = {lesson['id']:lesson for lesson in lessons}

@@ -28,12 +28,13 @@ def answer_choices(step, lesson=None):
 @lru_cache(maxsize=1)
 def review_course():
     from .getting_started import resource_root
-    from . import student_beacon, student_sequences, student_testbench
+    from . import student_beacon, student_extension, student_sequences, student_testbench
 
     authored = json.loads((resource_root()/'examples/student-hub/lesson-review.json').read_text(encoding='utf8'))
     embedded = {lesson['id']: student_beacon.teaching(lesson['vga_lesson']) for lesson in student_beacon.lessons()}
     embedded.update({lesson['id']: student_testbench.teaching(lesson['id']) for lesson in student_testbench.lessons()})
-    embedded.update({lesson['id']: sequence_teaching(lesson) for lesson in student_sequences.lessons()})
+    embedded.update({lesson['id']: sequence_teaching(lesson)
+                     for lesson in student_sequences.lessons() + student_extension.lessons()})
     for key, note in embedded.items():
         authored.setdefault(key, {'exercise': note['try_next'], 'evidence': note['artifact']})
     return authored
@@ -63,6 +64,8 @@ def evidence_label(step):
         return 'Physical geometry or model evidence'
     if kind=='loop_study':
         return 'Saved loop-response measurements'
+    if kind=='path_experiment':
+        return 'Calculated measurements from saved lesson settings'
     return 'Simulation or measured result'
 
 

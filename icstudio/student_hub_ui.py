@@ -1355,6 +1355,8 @@ class LessonGuide(QDockWidget):
         self.layout_action.hide();v.addWidget(self.layout_action)
         self.signal_action=button('Edit experiment…',lambda:self.call(self.signal_study_action))
         self.signal_action.hide();v.addWidget(self.signal_action)
+        self.experiment_action=button('Edit and measure…',lambda:self.call(self.path_experiment_action))
+        self.experiment_action.hide();v.addWidget(self.experiment_action)
         self.warmup_button=button('Analyze before running…',lambda:self.call(self.show_warmup))
         self.warmup_button.hide();v.addWidget(self.warmup_button)
         self.qualify=button('Run qualification',lambda:self.call(self.qualification));v.addWidget(self.qualify)
@@ -1766,6 +1768,19 @@ class LessonGuide(QDockWidget):
         s.mode_combo.setCurrentIndex(1 if mode=='layout' else 0);s.refresh(True)
         self.show();self.raise_()
 
+    def path_experiment_action(self):
+        from .student_path_experiment_ui import ExperimentDialog
+
+        self.flush()
+        self.require_idle()
+        old = getattr(self, 'path_experiment', None)
+        if old is not None:
+            old.close()
+            old.deleteLater()
+        key = self.active_step['rule']['experiment']
+        self.path_experiment = ExperimentDialog(self, key)
+        self.path_experiment.show()
+
     def signal_study_action(self):
         from .student_signal_ui import open_form
         self.flush();self.require_idle()
@@ -2029,6 +2044,9 @@ class LessonGuide(QDockWidget):
         self.analog_action.hide()
         self.layout_action.hide()
         self.signal_action.hide()
+        experiment = is_check and self.active_step['rule']['type']=='path_experiment'
+        self.experiment_action.setVisible(bool(experiment))
+        self.experiment_action.setEnabled(can_run)
         bandgap=self.lesson.get('bandgap')
         lab=self.lesson.get('layout_lab')
         signal=self.lesson.get('signal_lab')
@@ -2048,7 +2066,8 @@ class LessonGuide(QDockWidget):
         self.controls['Open RTL'].setEnabled(rtl)
         self.controls['Open VGA Playground'].setVisible(bool(self.lesson.get('vga_lesson')))
         self.controls['Open VGA Playground'].setEnabled(rtl)
-        self.controls['Open workspace'].setVisible(not rtl or bool(mixed))
+        self.controls['Open workspace'].setVisible((not rtl or bool(mixed)) and
+                                                  not starter.startswith('ext-path-'))
         self.controls['Mixed-signal experiment…'].setVisible(bool(mixed))
         self.controls['Mixed-signal experiment…'].setEnabled(bool(mixed))
         stage=self.lesson.get('inverter_stage')

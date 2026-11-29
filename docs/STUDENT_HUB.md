@@ -1,6 +1,6 @@
 # Student Hub
 
-Open the **Student Hub** tab beside **Design** in IC Design Studio. The Hub has **169 distinct lessons across eleven worlds**, including eight CMOS inverter stages that repeat for each supported PDK revision. Choose **Map** to explore the worlds or **List** to browse them. Both views share your progress, search, and lesson prerequisites. Filter by difficulty, progress, or the tools available on this computer.
+Open the **Student Hub** tab beside **Design** in IC Design Studio. The Hub has **201 distinct lessons across eleven worlds**, including eight CMOS inverter stages that repeat for each supported PDK revision. Choose **Map** to explore the worlds or **List** to browse them. Both views share your progress, search, and lesson prerequisites. Filter by difficulty, progress, or the tools available on this computer.
 
 ![Student Hub in Map view with eleven worlds, including Standard Cells and Testbenches](images/student-hub/world-map.jpg)
 
@@ -381,6 +381,11 @@ milestone. Lesson prerequisites appear in its overview.
 | [Streaming and clock crossings](STUDENT_DESIGN_SEQUENCES.md#streaming-and-clock-crossings) | Digital | The handshake carries from a single stored byte to FIFO ordering, arbitration and an acknowledged cross-clock event. |
 | [Register maps and interrupts](STUDENT_DESIGN_SEQUENCES.md#register-maps-and-interrupts) | Digital | The verified decoder enters the byte-enabled bank, which is reused in the interrupt peripheral. |
 | [UART from RTL to routed timing](STUDENT_DESIGN_SEQUENCES.md#uart-from-rtl-to-routed-timing) | Digital | A shared UART project carries behavioral, mapped and timing evidence into routed closure. |
+
+Eight [extended learning paths](STUDENT_EXTENDED_PATHS.md) add the dual-clock
+FIFO, RTL verification, sensor interface, power sequencing, sampling and
+decimation, chip I/O, Kelvin routes and RF matching. Each has four milestones.
+The numerical exercises run within the guide. The RTL exercises run on demand.
 
 The destination guide shows the previous checkpoint's reading and the task that
 uses it. On its reflection step, **Add handoff to reflection** brings the

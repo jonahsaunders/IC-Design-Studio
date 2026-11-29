@@ -10,7 +10,7 @@ from .model import atomic_write, clone, design_digest, digest, file_digest, load
 
 RULES = {'structure','nets','value','hierarchy','layout','saved','result','current','difference','standard_cell',
          'digital_sources','digital','sar','config','config_number','rtl_contains','capstone','campaign',
-         'device_metrics','layout_exercise','inverter','analog_project','layout_decisions','layout_study','signal_study','lc_bode','bench_lesson','loop_study','uart_implementation','sequence_experiment'}
+         'device_metrics','layout_exercise','inverter','analog_project','layout_decisions','layout_study','signal_study','lc_bode','bench_lesson','loop_study','uart_implementation','sequence_experiment','path_experiment'}
 # Increment for a change to grading semantics. Unrelated application releases
 # must not erase a student's earned progression; exact grader identity is also
 # retained on each newly awarded evidence record.
@@ -39,7 +39,8 @@ def difficulty_map():
     labels = {key: band for band, keys in bands.items() for key in keys}
     if set(bands) != set(DIFFICULTIES) or len(labels) != sum(map(len,bands.values())):
         raise ValueError('Assign each lesson exactly one difficulty.')
-    return labels
+    from .student_extension import difficulty
+    return {**labels, **difficulty()}
 
 
 def difficulty_for(key):
@@ -63,6 +64,8 @@ def curriculum():
     data['lessons'].extend(student_beacon.lessons())
     from .student_sequences import lessons as design_sequences
     data['lessons'].extend(design_sequences())
+    from .student_extension import lessons as extended_paths
+    data['lessons'].extend(extended_paths())
     from .student_loop_study import add_checkpoints
     add_checkpoints(data['lessons'])
     for lesson in data['lessons']:
@@ -138,6 +141,9 @@ def checker_stamp():
                    file_digest(Path(__file__).with_name('student_layout_passives.py')),
                    file_digest(Path(__file__).with_name('student_spi.py')),
                    file_digest(Path(__file__).with_name('student_sequences.py')),
+                   file_digest(Path(__file__).with_name('student_extension.py')),
+                   file_digest(Path(__file__).with_name('student_extension_rtl.py')),
+                   file_digest(Path(__file__).with_name('student_path_experiments.py')),
                    file_digest(Path(__file__).with_name('student_digital_sequence.py')),
                    file_digest(Path(__file__).with_name('student_sequence_checks.py')),
                    file_digest(Path(__file__).with_name('student_loop_study.py'))])
@@ -371,6 +377,9 @@ def evaluate(step, lesson, project, rows=(), path=None, answer=None, note=''):
             raise ValueError('Record the test conditions, an observation and your reasoning in at least 40 characters.')
         return dict(**evidence,note=note.strip(),assessment='Recorded reflection for instructor review.')
     rule=step['rule'];kind=rule['type']
+    if kind=='path_experiment':
+        from .student_path_experiments import check
+        return dict(**evidence, **check(project, rule['experiment']))
     if kind=='uart_implementation':
         from .student_sequence_checks import check_uart
         return dict(**evidence, **check_uart(project, rows, rule['stage']))

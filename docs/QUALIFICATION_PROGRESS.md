@@ -1,5 +1,23 @@
 # Chunks 1–12: progress and forecast
 
+**November 29, 2026 — Eight extended Student Hub paths (EDU-01, EDU-02,
+EDU-05, EDU-06, EDU-10).** On draft base `d922484`, 32 milestones add
+dual-clock FIFO design, RTL verification, sensor interfaces, power-rail
+behavior, anti-aliasing and decimation, chip I/O, Kelvin sense routing,
+and RF matching. Twenty-three milestones use bounded analytical
+fixtures inside the guide. Nine use small RTL fixtures and a reference
+bench on demand. The shared experimental workspaces retain settings
+between lessons.
+
+Targeted source checks cover path progression and all analytical worked
+examples. Icarus elaborated both versions of each RTL fixture without
+running a simulation. No local simulator runs were launched
+for this update. The instructional implementation is estimated 90%
+complete with medium uncertainty until the nine RTL runtime checks and
+native desktop interaction are exercised on this candidate. This update
+does not close a numbered qualification gate. See the
+[extended path guide](STUDENT_EXTENDED_PATHS.md).
+
 **November 29, 2026 — Student Hub design sequences (EDU-01, EDU-02,
 EDU-05, EDU-06, EDU-10).** On experimental base `c6a3211`, three Digital
 paths add ten lessons covering ready/valid streams and clock crossings,
