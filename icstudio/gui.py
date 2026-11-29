@@ -705,6 +705,8 @@ class Studio(DigitalMixin,LiveCollaborationMixin,CollaborationMixin,Interoperabi
         assistant=getattr(self,'_ai_assistant',None)
         if assistant:
             assistant.reset_project()
+        if hasattr(self, '_ai_mcp'):
+            self._ai_mcp.sync_project()
         hub=getattr(self,'_student_hub',None)
         if hub:
             hub.guide.update_run_state()
@@ -732,7 +734,10 @@ class Studio(DigitalMixin,LiveCollaborationMixin,CollaborationMixin,Interoperabi
         # arrangement used while the learning page occupies the window.
         if was_hub:self.show_design_workspace()
         super().closeEvent(event)
-        if not event.isAccepted():
+        if event.isAccepted():
+            if hasattr(self, '_ai_mcp'):
+                self._ai_mcp.stop()
+        else:
             if was_hub:tabs.setCurrentIndex(1)
             if sharing:self.study_share_action.setChecked(True)
 

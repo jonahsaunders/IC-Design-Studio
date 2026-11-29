@@ -17,6 +17,67 @@ Open **Tools → AI Assistant…** and choose **Set Up…**. Choose a provider a
 
 The **Request** tab summarizes the selected components, connections or saved run. Expand **Full request** to read the exact text, including any follow-up history. **Send** shares that text with the selected provider.
 
+## Write project instructions
+
+Save the circuit, then choose **Tools → Project Agent Instructions…**. Write
+Markdown in the editor and choose **Save**. Studio writes `AGENTS.md` beside the
+project file. You can also create or edit that file in a text editor. Projects in
+the same folder share the file. Use a separate folder to give a project its own
+instructions. Studio reads UTF-8 Markdown up to 16 KiB.
+
+```markdown
+# Design conventions
+
+- Keep the input range at 0–1.8 V.
+- Use catalog devices from the project's PDK.
+- Report which saved test-plan cases passed, failed, or remain unchecked.
+```
+
+Studio includes the Markdown in **Full request** for circuit questions, edit
+proposals, layout reviews, and testbench drafts. Reviewer previews include it
+too. A scheduled review asks you to rearm it after the instructions change.
+Project instructions guide agents within the same existing edit and review
+permissions.
+
+## Connect Codex or Claude Code
+
+1. Open a saved project and choose **Tools → Local Agent Connection…**.
+2. Choose **Start** and copy the endpoint and bearer token. The default endpoint
+   is `http://127.0.0.1:8765/mcp`. The token lasts until you stop the connection
+   or open a different project. The listener accepts connections from the same
+   computer.
+3. Configure your MCP client. For Codex, put the following in its
+   `config.toml`, set `ICSTUDIO_MCP_TOKEN` to the displayed token in the
+   environment that launches Codex, and restart the client.
+
+   ```toml
+   [mcp_servers.icstudio]
+   url = "http://127.0.0.1:8765/mcp"
+   bearer_token_env_var = "ICSTUDIO_MCP_TOKEN"
+   ```
+
+   For Claude Code, use the displayed endpoint and token in the following
+   command. Update or re-add the server when you start a new Studio connection.
+
+   ```text
+   claude mcp add --transport http icstudio http://127.0.0.1:8765/mcp --header "Authorization: Bearer YOUR_TOKEN"
+   ```
+
+   [Codex MCP configuration](https://developers.openai.com/codex/mcp) ·
+   [Claude Code MCP configuration](https://code.claude.com/docs/en/mcp)
+
+4. Select a component or net in the schematic and ask the client to use
+   IC Design Studio. For example, ask *“Read the project instructions and
+   trace vout. Propose changing the selected resistor to 22 kΩ.”* Studio opens
+   the same **Before / Proposed** review used by its built-in assistant.
+   **Apply Changes** commits the edit and **Edit → Undo** reverses it.
+
+Clients can read the active cell and project instructions, trace a hierarchical
+net, open a review for a native schematic proposal, queue a saved interactive
+test plan, and retrieve the resulting run measurements. A saved plan runs the
+revision in the active editor when it is queued. Use a resumable campaign in
+Studio for plans that exceed the interactive limit.
+
 ## Walk through a startup failure
 
 1. Open a copy of the **first-pass** [GF180 Banba project](../examples/gf180-banba/README.md). In **Analysis → Simulation Explorer**, highlight **Banba power-on startup** and choose **Run selected setup**. When it finishes, open the saved run and find **Startup overshoot limit**.

@@ -13,6 +13,7 @@ from PySide6.QtCore import QCoreApplication, QObject, QTimer, QUrl, Signal, Qt
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkRequest, QNetworkReply
 
 from . import ai_providers as providers
+from .ai_instructions import instructions_digest, read_instructions, with_instructions
 from .model import uid
 
 
@@ -83,14 +84,17 @@ class ReviewAgents(QObject):
     def requests(self,roles,report,question,reference=None,peer=None):
         p = self.tools.panel
         requests = []
+        instructions = read_instructions(self.tools.studio.path)
+        instruction_hash = instructions_digest(instructions)
         for role,key in roles.items():
             base,model = p.profile(key)
             if not model:
                 raise ValueError('Set up a model for '+providers.PROVIDERS[key].name+' first.')
-            prompt = packet(report,role,question,reference,peer)
+            prompt = with_instructions(packet(report,role,question,reference,peer), instructions)
             if len(prompt.encode())>80000:
                 raise ValueError('Reduce the reference excerpt or review a smaller cell.')
-            requests.append(dict(role=role,provider=key,model=model,base=base,prompt=prompt,reference=reference))
+            requests.append(dict(role=role,provider=key,model=model,base=base,prompt=prompt,
+                                 reference=reference,instructions_hash=instruction_hash))
         return requests
 
     def launch(self,requests,notify='',*,owner=None):
@@ -200,7 +204,7 @@ class ReviewAgents(QObject):
                 raise
         t.store().record(key,'routine armed',dict(mode=mode,design=report['design'],requests=requests))
         saved = dict(key=key,mode=mode,notify=notify,config=config,cell=report['cell'],design=report['design'],
-                     profiles=[{k:i[k] for k in ('role','provider','model','base')} for i in requests])
+                     profiles=[{k:i[k] for k in ('role','provider','model','base','instructions_hash')} for i in requests])
         t.studio.settings.setValue('assistant/routines/'+t.store().project,json.dumps(saved))
         t.changed.emit()
 
@@ -253,6 +257,8 @@ class ReviewAgents(QObject):
             report = cell_review(self.tools.studio.project,r['cell'],self.tools.studio.run_manager.rows)
             cfg = r['config']
             requests = self.requests(cfg['roles'],report,cfg['question'],cfg['reference'],cfg['peer'])
+            if [i['instructions_hash'] for i in requests] != [i.get('instructions_hash','') for i in r['requests']]:
+                raise ValueError('Project AGENTS.md changed. Review the new request and rearm the routine.')
             if [(i['provider'],i['base'],i['model']) for i in requests]!=[(i['provider'],i['base'],i['model']) for i in r['requests']]:
                 raise ValueError('A reviewer connection changed. Review the new destination and rearm the routine.')
             self.launch(requests,r['notify'],owner=r['owner'])

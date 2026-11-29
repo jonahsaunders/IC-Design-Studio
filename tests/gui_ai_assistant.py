@@ -89,6 +89,86 @@ class AssistantDesktop(unittest.TestCase):
         self.assertEqual(body['messages'][0]['content'],preview)
         self.assertNotIn('session-secret',preview)
 
+    def test_project_instructions_and_local_mcp(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from urllib.request import Request, urlopen
+        from icstudio.model import save_project, uid
+        from icstudio.test_plans import sources
+
+        studio, panel, bridge = self.studio, self.panel, self.studio._ai_mcp
+        project = clone(studio.project)
+        cell = project['cells'][0]
+        cell['specifications'] = [dict(name='Output', expression='final(V("vout"))', min=0, max=2, unit='V')]
+        project['simulation_setups'] = [dict(name='Transient', cell=cell['id'], engine='builtin',
+                                             settings=clone(project['analysis']))]
+        plan = dict(id=uid(), name='Regression', entries=sources(project), corners=['nominal'],
+                    temperatures=[27], voltages=[])
+        project['test_plans'] = [plan]
+        project_path = self.settings_file.parent / 'fixture.icproj'
+        save_project(project, project_path)
+        studio.set_project(project, project_path)
+        instructions = project_path.with_name('AGENTS.md')
+        rules = '# Design rules\nPreserve the 1.8 V input range.'
+        instructions.write_text(rules, encoding='utf-8')
+        panel.update_preview()
+        self.assertIn(rules, panel.preview.toPlainText())
+        profile = panel.project_tools.agents.requests(
+            {'Simulation reviewer': 'custom'},
+            {'name': 'test', 'revision': 1, 'design': 'test', 'findings': []},
+            'Review the output.')
+        self.assertIn(rules, profile[0]['prompt'])
+
+        part = next(d for d in studio.cell['devices'] if d['name'] == 'R1')
+        studio.select([part['id']])
+        bridge.start(0)
+        self.addCleanup(bridge.stop)
+        url, token = bridge.server.url, bridge.token
+
+        def send(tool_name, arguments):
+            payload = {'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call',
+                       'params': {'name': tool_name, 'arguments': arguments}}
+            req = Request(url, json.dumps(payload).encode(),
+                          {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token})
+            with urlopen(req, timeout=5) as response:
+                return json.load(response)['result']
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            def call(tool_name, **arguments):
+                future = pool.submit(send, tool_name, arguments)
+                self.wait(future.done)
+                result = future.result()
+                return result if result.get('isError') else json.loads(result['content'][0]['text'])
+
+            active = call('get_active_cell')
+            self.assertEqual(active['instructions']['markdown'], rules)
+            self.assertEqual(active['cell']['id'], studio.cid)
+            record = call('trace_net', design=active['design'], cell_id=studio.cid, net='vout')
+            self.assertTrue(any(item['object'] == part['id'] for item in record['connected']))
+            result = call('propose_schematic_edit', scope=active['scope'], summary='Resize R1.',
+                          changes=[dict(op='set', part='R1', field='value', value='22k')])
+            self.assertEqual(result['status'], 'pending_review')
+
+            def resistor():
+                return next(d for d in studio.cell['devices'] if d['id'] == part['id'])
+
+            self.assertEqual(resistor()['value'], part['value'])
+            self.assertIsNotNone(panel.change_window)
+            panel.change_window.commit()
+            self.assertEqual(resistor()['value'], '22k')
+            stale = call('trace_net', design=active['design'], cell_id=studio.cid, net='vout')
+            self.assertTrue(stale['isError'])
+            new_active = call('get_active_cell')
+            queued = call('queue_test_plan', design=new_active['design'], plan_id=plan['id'])
+            run_id = queued['runs'][0]['id']
+            self.wait(lambda: not studio.run_manager.busy)
+            readings = call('get_run_measurements', run_id=run_id)
+            self.assertEqual(readings['state'], 'Complete')
+            self.assertTrue(any(m['actual']['name'] == 'Output' for m in readings['measurements']))
+            studio.undo()
+            self.assertEqual(resistor()['value'], part['value'])
+        studio.set_project(example())
+        self.assertIsNone(bridge.server)
+
     def test_setup_and_request_disclosure(self):
         panel = self.panel
         panel.configure('custom',panel.profile('custom')[0],'','')

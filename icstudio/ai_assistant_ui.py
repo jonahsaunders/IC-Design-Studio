@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QDockWidget
                                QTextBrowser, QVBoxLayout, QWidget)
 
 from . import ai_context, ai_providers as providers, ai_testbench
+from .ai_instructions import edit_instructions
 from .ai_investigation import solver
 from .model import clone, design_digest
 from .ai_review_ui import ReviewTools
@@ -141,6 +142,8 @@ class Assistant(ReviewTools, QDockWidget):
         menu.addAction('Project Investigations…',lambda:self.call_local(self.project_tools.show))
         menu.addSeparator()
         menu.addAction('Connection Settings…', lambda: Connection(self).exec())
+        menu.addAction('Project Agent Instructions…', lambda: self.call_local(lambda: edit_instructions(studio)))
+        menu.addAction('Local Agent Connection…', studio._ai_mcp.show_connection)
         self.connection.setMenu(menu)
         row.addWidget(self.connection)
         form = QFormLayout()
@@ -772,7 +775,12 @@ def install(studio):
         panel = show(design=False)
         panel.open_lesson(lesson, step)
         return panel
+    from .ai_mcp_ui import StudioBridge
+    studio._ai_mcp = StudioBridge(studio, show)
     studio.ask_lesson = ask_lesson
-    studio.action(studio.task_menus['Tools'], 'AI Assistant…', open_assistant)
+    tools = studio.task_menus['Tools']
+    studio.action(tools, 'AI Assistant…', open_assistant)
+    studio.action(tools, 'Project Agent Instructions…', lambda: studio.guard(lambda: edit_instructions(studio)))
+    studio.action(tools, 'Local Agent Connection…', studio._ai_mcp.show_connection)
     from . import ai_entry_points
     ai_entry_points.install(studio,show)

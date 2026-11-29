@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog, QInputDialog, QToolButton, QVBoxLayout
 from . import ai_context, ai_evidence, ai_investigation as investigation, ai_schematic_edits, ai_testbench
+from .ai_instructions import read_instructions, with_instructions
 from .model import clone
 
 
@@ -312,6 +313,8 @@ class ReviewTools:
         if not typing or self.context_prompt is None:
             self.context_prompt = None
             self.context_prompt = self.base_prompt()
+            if self.action.currentData() != 'lesson':
+                self.context_prompt = with_instructions(self.context_prompt, read_instructions(self.studio.path))
         prompt = self.context_prompt
         if self.project_evidence:
             from .ai_project_tools import prompt_evidence
