@@ -54,6 +54,7 @@ The [gallery catalog](FEATURE_TOUR.md#example-library) contains 13 guided entrie
 
 ## Analog design and simulation
 
+- [Creating simulation testbenches · illustrated walkthrough](simulation-testbenches/README.md)
 - [Integrated analog workspace](ANALOG_WORKSPACE.md)
 - [Optimization, gm/Id and device characterization](ANALOG_OPTIMIZER.md)
 - [Extraction, constraints and durable verification campaigns](ANALOG_CLOSURE.md)
