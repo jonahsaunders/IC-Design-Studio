@@ -1,5 +1,42 @@
 # Chunks 1–12: progress and forecast
 
+**November 29, 2026 — 3D layout viewer second pass (LAY-23).** On experimental
+base `7dbe902`, the viewer groups camera presets, exposes keyboard navigation,
+and gives the layer stack a hideable inspector. Camera framing persists during
+display edits and refreshes of the same region. Fit uses visible geometry.
+The viewport reports stale crops and preserves the camera on renderer fallback.
+
+All eight geometry tests passed. The focused desktop check passed on Windows
+with native OpenGL and Qt's offscreen software preview. It covers PNG export,
+keyboard navigation, a synthetic pinch gesture, layer controls, and a bounded
+million-instance crop. This viewer pass is estimated 95% complete with medium
+uncertainty pending physical trackpad and VoiceOver checks on macOS. Process
+acceptance estimates carry forward.
+
+Integration check for `ace9f91`: the Windows and Ubuntu GUI jobs passed. Both
+contract jobs reported that `icstudio/layout_3d.py` changed since GF180 density
+acceptance. The retained acceptance applies to its recorded source revision.
+[Source feedback run](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/46305324615)
+
+**November 29, 2026 — Project instructions and local agent connection (AID-11, AID-12, AID-13).**
+On experimental base `7dbe902`, saved projects can provide an editable
+`AGENTS.md` to Studio's assistant, reviewers, and authenticated loopback MCP
+clients. External agents can inspect the active cell, trace nets, open the
+native schematic edit review, queue saved interactive test plans, and read
+the resulting measurements. The connection is tied to the open project.
+A changed instruction file requires scheduled reviews to be rearmed.
+
+The Windows source check compiled the edited Python modules and tests. Three
+focused tests passed for Markdown validation, MCP protocol messages, and
+connection authorization. The initial Ubuntu assistant suite also passed the
+live connection, preview, apply and undo, and a built-in simulation. Windows
+found a CRLF discrepancy between rendered and sent instructions. The reader
+now normalizes Markdown line endings, with local verification and hosted
+retests for the editor and bridge. This increment is estimated 90% complete
+with medium uncertainty pending the hosted retests and a Codex or Claude
+Code session. It does not close a numbered
+tapeout qualification gate. [Assistant guide](AI_ASSISTANT.md#connect-codex-or-claude-code)
+
 **November 29, 2026 — Student Hub converter paths (EDU-01, EDU-02, EDU-05, EDU-06, EDU-10).** On experimental base `7dbe902`, five shared schematics add 15 milestones for PWM and resistor-string DACs, dual-slope and flash ADCs, and a 3+3 segmented current-steering DAC. The guides connect each prediction to a waveform, an editable control, a worked repair, and a measured handoff. The Windows source check used the installed ngspice shared library through a local batch adapter. All 15 starter faults were rejected, all 15 repaired stages passed the saved-run grader, and an earlier design could not reuse a repaired run. Existing learning-path and reasoning checks passed. Desktop walkthrough and packaged-executable coverage are pending.
 
 **November 29, 2026 — Experimental branch integration.** The Student Hub, project investigations and simulation setup changes share one test-plan implementation. The merged tracker preserves all three workstreams. An Icarus regression reproduced and fixed an arcade grading mismatch between the template name and the game key printed by the reference bench. All eight games now pass their cumulative repair tests on Windows while unfinished checkpoints still fail. The toggle-count bench uses explicit eight-bit XOR signals for its population count. The fixed-point PI bench compares against its real-valued reference and captures the digital DUT signals for the waveform viewer. The native system-path regression passed with the repaired designs and rejected its starter faults. This is application evidence. The process acceptance estimates below carry forward.
