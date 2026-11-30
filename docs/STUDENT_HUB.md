@@ -1,6 +1,6 @@
 # Student Hub
 
-Open the **Student Hub** tab beside **Design** in IC Design Studio. The Hub has **313 distinct lessons across eleven worlds**, including eight CMOS inverter stages that repeat for each supported PDK revision. Choose **Map** to explore the worlds or **List** to browse them. Both views share your progress, search, and lesson prerequisites. Filter by difficulty, progress, or the tools available on this computer.
+Open the **Student Hub** tab beside **Design** in IC Design Studio. The Hub has **328 distinct lessons across eleven worlds**, including eight CMOS inverter stages that repeat for each supported PDK revision. Choose **Map** to explore the worlds or **List** to browse them. Both views share your progress, search, and lesson prerequisites. Filter by difficulty, progress, or the tools available on this computer.
 
 ![Student Hub in Map view with eleven worlds, including Standard Cells and Testbenches](images/student-hub/world-map.jpg)
 
@@ -94,6 +94,10 @@ these exercises through streaming, register interfaces and implementation.
 
 **Measure SAR ADC dynamic performance** follows the static ramp and timing
 labs with a two-rate comparison of sampled voltages, SNDR and ENOB. [Guide](STUDENT_DESIGN_SEQUENCES.md#measure-sar-adc-dynamic-performance)
+
+The [converter build paths](STUDENT_CONVERTERS.md) add three milestones each
+for a PWM DAC, resistor-string DAC, dual-slope ADC, flash ADC and segmented
+current-steering DAC. Each path continues in one editable schematic.
 
 ### Layout
 

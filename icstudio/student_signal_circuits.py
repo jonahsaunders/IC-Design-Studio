@@ -2,11 +2,13 @@
 
 import re
 
-from . import student_circuit_challenges as challenges, student_device_labs as device_labs
+from . import student_circuit_challenges as challenges, student_converter_circuits as converters
+from . import student_device_labs as device_labs
 from .model import device, example, uid, validate
 from .sar_example import primitive
 
-NATIVE = {'load', 'adc-ramp', 'chopper', 'relaxation', 'pll', 'pga', *challenges.ANALYSIS, *device_labs.ANALYSIS}
+NATIVE = {'load', 'adc-ramp', 'chopper', 'relaxation', 'pll', 'pga',
+          *challenges.ANALYSIS, *converters.ANALYSIS, *device_labs.ANALYSIS}
 
 
 def named(cell, name):
@@ -236,11 +238,16 @@ BUILDERS.update(challenges.BUILDERS)
 ANALYSIS.update(challenges.ANALYSIS)
 BUILDERS.update(device_labs.BUILDERS)
 ANALYSIS.update(device_labs.ANALYSIS)
+BUILDERS.update(converters.BUILDERS)
+ANALYSIS.update(converters.ANALYSIS)
 
 
 def project(key):
     p = example('empty')
     p['name'] = 'Student lab · ' + key.replace('-', ' ').title()
+    if key in converters.BUILDERS:
+        from .student_converter_course import PATHS
+        p['name'] = 'Student lab · ' + PATHS[key][0]
     p['student_signal'] = dict(version=1, lab=key)
     p['analysis'].update(ANALYSIS[key])
     if key in NATIVE:

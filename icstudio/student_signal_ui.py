@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QDialogButtonBo
 
 from . import student_signal_circuits as circuits
 from . import student_signal_labs as labs, student_circuit_challenges as challenges
+from . import student_converter_checks as converters
 from .student_device_labs import CONTROLS as DEVICE_CONTROLS
 from .analog_widgets import fill, table
 from .model import design_digest, scalar
@@ -30,6 +31,8 @@ TUNING = {
 }
 TUNING.update({(lab,'repair'): fields for lab,fields in challenges.CONTROLS.items()})
 TUNING.update({(lab,'repair'): fields for lab,fields in DEVICE_CONTROLS.items()})
+TUNING.update({key: (name, (device, field, label))
+               for key, (name, device, field, label, _, _) in converters.CONTROLS.items()})
 ACTIONS = {key: value[0] for key, value in TUNING.items()}
 ACTIONS['temperature', 'validate'] = 'Edit calibration registers'
 
@@ -90,9 +93,12 @@ def open_form(guide, lab, step):
                         cell.pop(component,None)
                     arrange(project)
                     continue
-                numeric = scalar(value)
-                if numeric < 0 or (numeric == 0 and name != 'VDEMOD'):
-                    raise ValueError(f'Enter a valid positive value for {label}. Clock delay can be zero.')
+                if (lab, step) in converters.CONTROLS:
+                    converters.validate_field(lab, step, value)
+                else:
+                    numeric = scalar(value)
+                    if numeric < 0 or (numeric == 0 and name != 'VDEMOD'):
+                        raise ValueError(f'Enter a valid positive value for {label}. Clock delay can be zero.')
                 part, key = _field(project, cid, name, field)
                 part[key] = value
 

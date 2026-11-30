@@ -1,12 +1,15 @@
 # Student Hub projects
 
 Open **View → Student Hub** for eleven worlds. The
-[illustrated course guide](../../docs/STUDENT_HUB.md) lists 136 distinct
+[illustrated course guide](../../docs/STUDENT_HUB.md) lists 328 distinct
 lessons, including the advanced sensor-acquisition project and the eight-stage
 [PDK inverter course](../../docs/STUDENT_INVERTER.md) available for each
 supported revision.
 `inverter-course.json` contains its teaching material and checkpoints;
 `icstudio.student_inverter` binds separate course instances to exact PDK content.
+
+The five [converter build paths](../../docs/STUDENT_CONVERTERS.md) each use
+one editable ngspice schematic across three measured milestones.
 
 `curriculum.json` contains the ordered lessons, prerequisite graph, instructions
 and checkpoint requirements. `study-guide.json` adds concepts, worked examples,

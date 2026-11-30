@@ -9,6 +9,7 @@ from pathlib import Path
 import statistics
 
 from . import student_signal_circuits as circuits, student_circuit_challenges as challenges
+from . import student_converter_checks as converters
 from . import student_device_labs as device_labs
 from .model import atomic_write, clone, design_digest, device, file_digest
 
@@ -20,9 +21,11 @@ SUPPLY_TRIALS = ('1.6', '1.8', '2.0')
 
 def course():
     from .getting_started import resource_root
+    from .student_converter_course import course as converter_course
+
     root = resource_root() / 'examples/student-hub'
     return [unit for filename in ('signal-course.json','device-course.json')
-            for unit in json.loads((root/filename).read_text(encoding='utf-8'))]
+            for unit in json.loads((root/filename).read_text(encoding='utf-8'))] + converter_course()
 
 
 def lessons(source):
@@ -39,6 +42,8 @@ def lessons(source):
                       doc='STUDENT_SIGNAL_LABS.md')
         if unit.get('goal'):
             lesson['goal'] = unit['goal']
+        if unit.get('converter_route'):
+            lesson.update(converter_route=unit['converter_route'], doc='STUDENT_CONVERTERS.md')
         result.append(lesson)
     return result
 
@@ -126,6 +131,8 @@ def _temp_key(supply, temp):
 def cases(p, lab, step):
     focus(p, lab, step)
     analysis = circuits.ANALYSIS[lab]
+    if lab in converters.CASES:
+        return converters.CASES[lab](p, step, analysis, _case)
     if lab in challenges.ANALYSIS:
         return challenges.cases(p,lab,analysis,_case)
     if lab in device_labs.ANALYSIS:
@@ -405,6 +412,8 @@ READOUTS = {'linearity': _linearity, 'rejection': _rejection, 'load': _load, 'ad
 
 
 def readout(p,lab,waves,step):
+    if lab in converters.READOUTS:
+        return converters.READOUTS[lab](waves, step)
     if lab in device_labs.ANALYSIS:
         return device_labs.measurements(p, lab, waves)
     if lab in challenges.ANALYSIS:
@@ -496,6 +505,7 @@ def _circuit_signature(p, lab):
 
 TUNABLE.update(challenges.TUNABLE)
 TUNABLE.update(device_labs.TUNABLE)
+TUNABLE.update(converters.TUNABLE)
 
 
 @lru_cache(maxsize=len(TUNABLE))
@@ -510,6 +520,8 @@ def _contract(p, lab):
         raise ValueError('Restore the supplied topology, models and stimulus. Change the components named in the task.')
     if lab == 'temperature':
         calibration(p)
+    if lab in converters.CASES:
+        converters.validate_values(next(c for c in p['cells'] if c['id'] == p['top']), lab)
 
 
 def _meets_pga(rows):
@@ -524,6 +536,9 @@ def _meets_pga(rows):
 
 
 def assess(lab, step, measured):
+    if lab in converters.ASSESS:
+        converters.ASSESS[lab](step, measured)
+        return
     if lab in device_labs.ANALYSIS:
         if step != 'baseline':
             device_labs.assess(lab, measured)
@@ -634,5 +649,8 @@ def check(p, lesson, step, rows):
     waves = read_cases(p, lab, step, result, evidence['run'])
     metrics = readout(p,lab,waves,step)
     assess(lab, step, metrics)
-    return dict(**evidence, signal_measurements=metrics,
-                signal_cases=result['student_signal']['cases'])
+    result = dict(**evidence, signal_measurements=metrics,
+                  signal_cases=result['student_signal']['cases'])
+    if lab in converters.READOUTS:
+        result['sequence_summary'] = converters.summary(lab, step, metrics)
+    return result
