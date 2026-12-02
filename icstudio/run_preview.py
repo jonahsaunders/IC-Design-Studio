@@ -4,6 +4,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog,QLabel,QVBoxLayout,QAbstractItemView,QPlainTextEdit
 from .analog_widgets import table,fill,actions
 from .design_ops import parameters
+from .plan_sweeps import bindings
 from .model import clone,design_digest
 from .test_plans import operating_points,iter_prepare,MAX_INTERACTIVE_CASES,validate_plans
 
@@ -38,7 +39,7 @@ class RunPreview(QDialog):
         for trial in range(1,trials+1):
             for entry,corner,temp,voltage,value in operating_points(plan):
                 variables=dict(base)
-                if value is not None:variables[plan['sweep']['variable']]=value
+                variables.update(bindings(plan,value))
                 resolved=parameters(variables)
                 rows.append([len(rows)+1,entry['name'],corner,model_sections(self.project,corner),temp,voltage,
                              ', '.join(f'{k}={v:g}' for k,v in resolved.items()),trial if trials>1 else None])

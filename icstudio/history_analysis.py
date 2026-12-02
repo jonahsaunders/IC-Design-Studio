@@ -2,6 +2,7 @@
 from dataclasses import dataclass,field
 from statistics import fmean
 from .calculator_family import coordinates
+from . import plan_sweeps
 from .model import design_digest,digest,scalar
 from .test_plans import operating_points,requirements
 
@@ -58,7 +59,7 @@ def histories(rows,project_id,fixture):
             if entry['cell']!=fixture or not bench:continue
             cond={'corner':corner,'temperature':scalar(temp) if temp is not None else None,
                   'voltage':scalar(supply) if supply is not None else None}
-            if load is not None:cond.update(sweep=plan['sweep']['variable'],sweep_value=scalar(load))
+            cond.update(plan_sweeps.labels(plan,load))
             job=originals.get(test) or {**sample.job,'settings':entry['settings'],'engine':entry['engine']}
             for trial in range(1,stats.get('count',1)+1):
                 if stats:cond.update(trial=trial,seed=stats['seed'])

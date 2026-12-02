@@ -1,5 +1,28 @@
 # Chunks 1–12: progress and forecast
 
+**December 2, 2026 — Analog iteration and schematic PDK porting.** From
+experimental base `939b0f9`, Simulation Setup and the test matrix support
+isolated tuning, baseline overlays and undoable application of a trial.
+Cartesian and paired sweeps retain per-axis values. A selected schematic
+terminal can serve as a two-port loop probe. The GF180MCU-C matched-pair
+fixture records and replays process and mismatch trials. The PDK switcher
+previews device and corner mappings and can open the resulting project copy.
+Coverage includes EXP-03, EXP-05, EXP-09, SIM-09, WAV-06 and PDK-03.
+
+Windows verification passed 106 regression tests and two Qt desktop checks.
+With ngspice, the SKY130A two-stage amplifier measured 4.643 MHz unity
+crossing and 58.73° phase margin. The 60° requirement correctly failed.
+The GF180 fixture completed 204 trials plus three worst-seed replays. Its
+128 mismatch-only trials measured 2.583 mV offset sigma against a 2.446 mV
+first-order estimate. A SKY130A inverter and its GF180MCU-C port passed
+their DC output-level checks. [Recorded statistical results](validation/analog-iteration-2026-12-02.json)
+
+Engineering estimate for this workflow increment is **90% complete, medium
+uncertainty**. Remaining qualification includes native macOS keyboard and
+VoiceOver checks and representative ports across the other process pairs.
+The evidence covers schematic simulation on these fixtures. Overall release
+and tapeout estimates retain their previously recorded scope.
+
 **November 29, 2026 — 3D layout viewer second pass (LAY-23).** On experimental
 base `7dbe902`, the viewer groups camera presets, exposes keyboard navigation,
 and gives the layer stack a hideable inspector. Camera framing persists during

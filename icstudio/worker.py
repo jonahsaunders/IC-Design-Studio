@@ -21,6 +21,12 @@ def main(input_path,output_path):
         elif kind=='rf_network':
             from .rf_network import run
             result=run(job,Path(output_path).parent,progress)
+        elif kind=='matched_pair':
+            from .matched_pair import run
+            result=run(job,Path(output_path).parent,progress)
+        elif kind=='loop_probe':
+            from .loop_probe import run
+            result=run(job,Path(output_path).parent,progress)
         elif kind=='periodic_steady_state':
             from .periodic_steady_state import run
             result=run(job,Path(output_path).parent,progress)
@@ -100,7 +106,9 @@ def main(input_path,output_path):
             from .analog_diagnostics import bias_report
             result['diagnostics']=bias_report(result)
         from .specifications import attach
-        if kind not in ('rf_network', 'periodic_steady_state', 'external_simulator'):
+        if kind in ('matched_pair','loop_probe'):
+            if job.get('case'):result['case']=job['case']
+        elif kind not in ('rf_network', 'periodic_steady_state', 'external_simulator'):
             attach(job,result)
         atomic_write(output_path,json.dumps(result,allow_nan=False)); print(json.dumps({'complete':True}),flush=True);return 0
     except Exception as e:

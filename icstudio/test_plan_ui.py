@@ -1,11 +1,12 @@
 """A specification-by-condition workspace backed by the existing job scheduler."""
 import csv
 import io
+import json
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QComboBox,
     QPushButton, QTableWidget, QTableWidgetItem, QHeaderView, QCheckBox, QLineEdit,
-    QFormLayout, QDialogButtonBox, QFileDialog, QAbstractItemView, QPlainTextEdit, QProgressBar)
+    QFormLayout, QDialogButtonBox, QFileDialog, QAbstractItemView, QPlainTextEdit, QProgressBar, QWidget)
 from .model import clone, uid, scalar, atomic_write
 from .test_plans import sources, validate_plans, prepare, matrix, compare, case_count, MAX_INTERACTIVE_CASES, condition_name
 from .analog_widgets import actions, label as field_label
@@ -29,9 +30,26 @@ class PlanEditor(QDialog):
         form.addRow('Design variable overrides',self.variables)
         self.sweep=QComboBox();self.sweep.addItem('No design-variable sweep','')
         for var in sorted(window.studio.project.get('parameters',{})):self.sweep.addItem(var,var)
-        axis=self.plan.get('sweep',{});self.sweep.setCurrentIndex(max(0,self.sweep.findData(axis.get('variable',''))))
+        from .plan_sweeps import axes
+        saved_axes=axes(self.plan)
+        axis=saved_axes[0] if saved_axes else {}
+        self.sweep.setCurrentIndex(max(0,self.sweep.findData(axis.get('variable',''))))
         self.sweep_values=QLineEdit(', '.join(map(str,axis.get('values',[]))))
         form.addRow('Sweep design variable',self.sweep);form.addRow('Sweep values',self.sweep_values)
+        self.axis_form=QFormLayout();root.addLayout(self.axis_form)
+        self.extra_axes=[]
+        self.axis_mode=QComboBox()
+        self.axis_mode.addItem('All combinations','independent')
+        self.axis_mode.addItem('Pair values by position','paired')
+        self.axis_mode.setCurrentIndex(max(0,self.axis_mode.findData(self.plan.get('sweep',{}).get('mode'))))
+        self.axis_mode.setAccessibleName('Sweep combinations')
+        self.axis_controls=QHBoxLayout()
+        add_axis=QPushButton('Add sweep variable');add_axis.setAutoDefault(False)
+        add_axis.clicked.connect(lambda:self.add_axis())
+        self.axis_controls.addWidget(add_axis);self.axis_controls.addWidget(self.axis_mode)
+        root.addLayout(self.axis_controls)
+        for extra in saved_axes[1:]:self.add_axis(extra)
+        self.axis_mode.setVisible(bool(self.extra_axes))
         self.compare_layout=QCheckBox('Compare schematic and post-layout, including DRC and LVS')
         self.compare_layout.setChecked(self.plan.get('compare_layout',False));root.addWidget(self.compare_layout)
         self.statistics_config=clone(self.plan.get('statistics'))
@@ -56,6 +74,24 @@ class PlanEditor(QDialog):
         buttons=QDialogButtonBox(QDialogButtonBox.Save|QDialogButtonBox.Cancel)
         buttons.accepted.connect(self.save);buttons.rejected.connect(self.reject);root.addWidget(buttons)
 
+    def add_axis(self, saved=None):
+        saved=saved or {}
+        row=QHBoxLayout();variable=QComboBox()
+        used={self.sweep.currentData(),*(box.currentText() for box,_ in self.extra_axes)}
+        names=sorted(self.window.studio.project.get('parameters',{}))
+        variable.addItems(names);variable.setAccessibleName('Additional sweep variable')
+        variable.setCurrentText(saved.get('variable',next((name for name in names if name not in used),'')))
+        values=QLineEdit(', '.join(map(str,saved.get('values',[]))))
+        values.setPlaceholderText('Values, separated by commas');values.setAccessibleName('Values for additional sweep variable')
+        remove=QPushButton('Remove');remove.setAutoDefault(False);remove.setAccessibleName('Remove sweep variable')
+        for widget in (variable,values,remove):row.addWidget(widget)
+        self.axis_form.addRow(row);self.extra_axes.append((variable,values))
+        def discard():
+            self.extra_axes.remove((variable,values));self.axis_form.removeRow(row)
+            self.axis_mode.setVisible(bool(self.extra_axes))
+        remove.clicked.connect(discard);self.axis_mode.show()
+        if not saved:variable.setFocus()
+
     def save(self):
         try:
             studio=self.window.studio
@@ -67,7 +103,12 @@ class PlanEditor(QDialog):
                       temperatures=[scalar(v) for v in values(self.temperatures)],voltages=[scalar(v) for v in values(self.voltages)],entries=[],compare_layout=self.compare_layout.isChecked())
             from .analog_workspace import assignments
             plan['variables']=assignments(self.variables.toPlainText())
-            if self.sweep.currentData():
+            if self.extra_axes:
+                if not self.sweep.currentData():raise ValueError('Choose the first sweep variable.')
+                axes=[{'variable':self.sweep.currentData(),'values':values(self.sweep_values)}]
+                axes.extend({'variable':box.currentText(),'values':values(field)} for box,field in self.extra_axes)
+                plan['sweep']={'axes':axes,'mode':self.axis_mode.currentData()}
+            elif self.sweep.currentData():
                 plan['sweep']={'variable':self.sweep.currentData(),'values':values(self.sweep_values)}
             if self.statistics_config:plan['statistics']=clone(self.statistics_config)
             for i,entry in enumerate(self.entries):
@@ -112,6 +153,8 @@ class TestPlanWindow(QDialog):
             install_matrix(self)
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents);root.addWidget(self.table,1)
         self.result_buttons=actions(root,[('Open selected run',self.open_run),('Retry failed / cancelled',self.retry),('Cancel remaining',self.cancel),('Export CSV…',self.export),('Close',self.close)],self.call)
+        self.case_panel=QWidget();self.case_layout=QVBoxLayout(self.case_panel);self.case_panel.hide()
+        root.addWidget(self.case_panel,2);self.detail_key=None
         self.table.itemSelectionChanged.connect(self.selection_changed)
         self.table.itemActivated.connect(lambda *_:self.call(self.open_run))
         self.timer=QTimer(self);self.timer.setSingleShot(True);self.timer.setInterval(180);self.timer.timeout.connect(self.refresh)
@@ -192,7 +235,9 @@ class TestPlanWindow(QDialog):
         self.render()
 
     def render(self):
-        previous=(self.table.currentRow(),self.table.currentColumn())
+        current=self.table.currentItem()
+        previous=(current.data(Qt.UserRole),(current.data(Qt.UserRole+1) or {}).get('definition')) if current else None
+        restore=None
         self.data=matrix(self.studio.run_manager.rows,self.runs.currentData())
         if self.baseline.currentData():self.data=compare(self.data,matrix(self.studio.run_manager.rows,self.baseline.currentData()))
         rows=self.data['rows'];all_conditions=self.data['conditions']
@@ -201,6 +246,7 @@ class TestPlanWindow(QDialog):
         self.previous_conditions.setEnabled(self.condition_page>0);self.next_conditions.setEnabled(first+40<len(all_conditions))
         self.condition_label.setText(f'Conditions {first+1 if conditions else 0}–{first+len(conditions)} of {len(all_conditions)}')
         if self.failed.isChecked():rows=[r for r in rows if any(v['status'] in ('FAIL','ERROR','CANCELLED') or v.get('regressed') for v in r['values'].values())]
+        self.table.blockSignals(True)
         self.table.setColumnCount(2+len(conditions));self.table.setHorizontalHeaderLabels(['Test','Requirement']+[condition_name(c) for c in conditions]);self.table.setRowCount(len(rows))
         for i,row in enumerate(rows):
             self.table.setItem(i,0,QTableWidgetItem(row['test']));self.table.setItem(i,1,QTableWidgetItem(row['name']))
@@ -213,7 +259,9 @@ class TestPlanWindow(QDialog):
                 if cell.get('status') in ('FAIL','ERROR'):item.setForeground(QColor('#ff929f' if self.studio.dark else '#bc2940'))
                 elif cell.get('status')=='PASS':item.setForeground(QColor('#76c9b1' if self.studio.dark else '#17755e'))
                 self.table.setItem(i,j,item)
-        if 0<=previous[0]<self.table.rowCount() and 0<=previous[1]<self.table.columnCount():self.table.setCurrentCell(*previous)
+                if cell.get('run_id') and previous==(cell['run_id'],row['definition'].get('definition')):restore=(i,j)
+        self.table.setCurrentCell(*(restore or (-1,-1)))
+        self.table.blockSignals(False)
         selected=[r for r in self.studio.run_manager.rows if r['job'].get('case',{}).get('group')==self.runs.currentData() and self.runs.currentData()]
         done=sum(r['state'] in ('Complete','Failed','Cancelled','Interrupted') for r in selected)
         self.progress.setRange(0,max(1,len(selected)));self.progress.setValue(done);self.progress.setFormat('%v / %m simulations finished' if selected else 'No runs yet')
@@ -226,21 +274,39 @@ class TestPlanWindow(QDialog):
 
     def selection_changed(self):
         item=self.table.currentItem();self.result_buttons[0].setEnabled(bool(item and item.data(Qt.UserRole)))
+        if item and item.data(Qt.UserRole):self.call(lambda:self.open_run(automatic=True))
+        else:self.case_panel.hide()
 
     def cancel(self):
         self.studio.run_manager.cancel([r for r in self.studio.run_manager.rows if self.runs.currentData() and r['job'].get('case',{}).get('group')==self.runs.currentData()])
 
-    def open_run(self):
+    def open_run(self,automatic=False):
         item=self.table.currentItem();key=item.data(Qt.UserRole) if item else None
         row=next((r for r in self.studio.run_manager.rows if r['id']==key),None)
         if row is None:raise ValueError('Select a condition result in the matrix.')
-        self.studio.open_simulation_explorer();self.studio.simulation_runs.selectRow(self.studio.run_manager.rows.index(row));self.studio.show_run_details();self.studio.open_selected_run()
-        if row.get('result',{}).get('silicon_report'):
-            self.studio._silicon_result=row['result'];self.studio.open_silicon()
+        if row['job']['engine']=='digital' and not automatic:
+            self.studio.open_simulation_explorer();self.studio.simulation_runs.selectRow(self.studio.run_manager.rows.index(row))
+            self.studio.show_run_details();self.studio.open_selected_run();return
+        definition=item.data(Qt.UserRole+1) or {}
+        identity=(key,definition.get('definition'),row['state'])
+        if self.detail_key==identity:self.case_panel.show();return
+        while self.case_layout.count():
+            widget=self.case_layout.takeAt(0).widget();widget.hide();widget.deleteLater()
+        self.detail_key=identity;self.case_panel.show()
+        from .test_plans import condition_key
+        case=row['job']['case']
+        caption=QLabel(case['test_name']+' · '+condition_name(condition_key(case['labels']))+' · '+definition.get('name',''))
+        caption.setWordWrap(True);self.case_layout.addWidget(caption)
+        if not row.get('result') or row['job']['engine']=='digital':
+            self.case_layout.addWidget(QLabel(row['state']));return
         from .analog_run_ui import RunInspector
-        self.run_inspector=RunInspector(self.studio,row);self.run_inspector.show()
-        definition=item.data(Qt.UserRole+1)
+        from .case_tuning_ui import CaseTuner
+        self.run_inspector=RunInspector(self.studio,row)
+        self.run_inspector.setParent(self.case_panel,Qt.Widget)
+        self.run_inspector.setMinimumSize(320,260)
         if definition:self.run_inspector.call(lambda:self.run_inspector.focus_requirement(definition))
+        self.tuner=CaseTuner(self,row,definition,self.run_inspector);self.case_layout.addWidget(self.tuner)
+        self.case_layout.addWidget(self.run_inspector,1)
 
     def retry(self):
         latest={}
@@ -255,9 +321,12 @@ class TestPlanWindow(QDialog):
     def export(self):
         path,_=QFileDialog.getSaveFileName(self,'Export test plan matrix','test-plan.csv','CSV (*.csv)')
         if not path:return
-        stream=io.StringIO();writer=csv.writer(stream);writer.writerow(['test','requirement','corner','temperature_C','voltage_V','trial','seed','status','value','unit','margin','baseline','delta','run_id','sweep_variable','sweep_value'])
+        stream=io.StringIO();writer=csv.writer(stream);writer.writerow(['test','requirement','corner','temperature_C','voltage_V','trial','seed','status','value','unit','margin','baseline','delta','run_id','sweep_variable','sweep_value','sweep_coordinates'])
         for row in self.data['rows']:
-            for condition,cell in row['values'].items():writer.writerow([row['test'],row['name'],*(condition[:5] if len(condition)>3 else condition+('','')),cell['status'],cell['value'],row['unit'],cell['margin'],cell.get('baseline',''),cell.get('delta',''),cell['run_id'],*(condition[5:] or ('',''))])
+            for condition,cell in row['values'].items():
+                axes=dict(zip(condition[5::2],condition[6::2]))
+                legacy=condition[5:] if len(axes)==1 else ('','')
+                writer.writerow([row['test'],row['name'],*(condition[:5] if len(condition)>3 else condition+('','')),cell['status'],cell['value'],row['unit'],cell['margin'],cell.get('baseline',''),cell.get('delta',''),cell['run_id'],*legacy,json.dumps(axes,sort_keys=True)])
         atomic_write(path,stream.getvalue())
 
 

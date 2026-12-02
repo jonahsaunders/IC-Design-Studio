@@ -14,6 +14,11 @@ def validate_plan(project):
         if s.get('engine') not in ('builtin','ngspice'):raise ValueError('Unknown analysis setup engine.')
         if not isinstance(s.get('enabled',True),bool):raise ValueError('Analysis setup enabled state must be a checkbox value.')
         a=s.get('settings')
+        if isinstance(a,dict) and a.get('type')=='loop_probe':
+            from .loop_probe import validate_settings
+            if s['engine']!='ngspice':raise ValueError('Loop probes use ngspice.')
+            validate_settings(project,s['cell'],a)
+            continue
         if isinstance(a,dict) and a.get('type') in ('xschem','program'):
             if s['engine']!='ngspice':raise ValueError('Xschem programs run with ngspice.')
             continue

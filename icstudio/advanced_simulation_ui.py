@@ -218,8 +218,75 @@ def inspect_pss(studio):
     return dialog
 
 
+def loop_dialog(studio):
+    from . import loop_probe
+    from PySide6.QtWidgets import QLineEdit
+    project_id,cell=studio.project['id'],studio.cid
+    dialog=QDialog(studio);dialog.setWindowTitle('Place Loop Probe')
+    layout=QVBoxLayout(dialog);form=QFormLayout();layout.addLayout(form)
+    terminal=QComboBox();terminal.setAccessibleName('Feedback branch terminal')
+    for part,pin,label in loop_probe.terminals(studio.project,cell):terminal.addItem(label,(part,pin))
+    selected=set(studio.selection)
+    for index in range(terminal.count()):
+        if terminal.itemData(index)[0] in selected:
+            terminal.setCurrentIndex(index);break
+    form.addRow('Feedback terminal',terminal)
+    inputs={}
+    for key,title,value in [('start','Start frequency (Hz)','1'),('stop','Stop frequency (Hz)','100Meg'),('points','Points per decade','40'),('minimum_margin','Minimum phase margin (°)','45')]:
+        field=QLineEdit(value);field.setAccessibleName(title);form.addRow(title,field);inputs[key]=field
+    note=QLabel('Select the terminal where feedback returns to the amplifier. The probe is inserted in the simulated copy.');note.setWordWrap(True);layout.addWidget(note)
+    buttons=QDialogButtonBox(QDialogButtonBox.Cancel)
+    submit=buttons.addButton('Run Loop Probe',QDialogButtonBox.AcceptRole);submit.setDefault(True)
+    save=buttons.addButton('Save to Test Setups',QDialogButtonBox.ActionRole);save.setAutoDefault(False)
+    layout.addWidget(buttons);buttons.rejected.connect(dialog.reject)
+    def launch(save_only=False):
+        try:
+            if studio.project['id']!=project_id or studio.cid!=cell or not terminal.currentData():raise ValueError('Select a terminal on the active fixture.')
+            part,pin=terminal.currentData()
+            s={k:w.text() for k,w in inputs.items()}
+            s.update(device=part,pin=pin,temperature=studio.project['analysis'].get('temperature',27),corner=studio.project['analysis'].get('corner','nominal'))
+            if save_only:
+                loop_probe.validate_settings(studio.project,cell,s)
+                setup=dict(name=('Loop probe · '+terminal.currentText())[:100],cell=cell,engine='ngspice',settings={**s,'type':'loop_probe'})
+                studio.commit(lambda p:p.setdefault('simulation_setups',[]).append(setup),'Save loop probe')
+                dialog.accept();return
+            queue(studio,loop_probe.prepare(studio.project,cell,s,studio.settings.value('engine/ngspice','')),'Loop probe · '+terminal.currentText())
+            dialog.accept()
+        except (ValueError,OSError,KeyError) as exc:note.setText(str(exc))
+    save.clicked.connect(lambda:launch(True));buttons.accepted.connect(launch);dialog.show();studio._loop_probe_dialog=dialog
+
+
+def inspect_loop(studio):
+    from .plot import WavePlot
+    r=studio.result or {}
+    if r.get('settings',{}).get('type')!='loop_probe':raise ValueError('Open a completed loop-probe result first.')
+    dialog=QDialog(studio);dialog.setWindowTitle('Loop Gain and Margins');dialog.resize(760,560)
+    content=QVBoxLayout(dialog);mode=QComboBox();mode.addItems(['Loop gain (dB)','Phase (degrees)']);mode.setAccessibleName('Loop response quantity');content.addWidget(mode)
+    plot=WavePlot();plot.dark=studio.dark;content.addWidget(plot,1)
+    crossings=r['diagnostics']['unity_crossings'];gain=r['diagnostics']['negative_real_crossings']
+    summary=QLabel();summary.setWordWrap(True);summary.setTextInteractionFlags(Qt.TextSelectableByMouse|Qt.TextSelectableByKeyboard)
+    summary.setText('\n'.join([f"Unity crossing {c['frequency_Hz']:.6g} Hz · phase margin {c['phase_margin_deg']:.4g}°" for c in crossings]
+        +[f"Phase crossing {c['frequency_Hz']:.6g} Hz · gain margin {c['gain_margin_dB']:.4g} dB" for c in gain])
+        or 'No measured crossings in this frequency interval.')
+    content.addWidget(summary)
+    def display():
+        phase=mode.currentIndex()==1;name=mode.currentText()
+        angles=r['phase']['Loop gain'];unwrapped=[(angles[0]+180)%360-180]
+        for a,b in zip(angles,angles[1:]):unwrapped.append(unwrapped[-1]+(b-a+180)%360-180)
+        plot.set_result({**r,'plot_unit':'°' if phase else 'dB','traces':{name:unwrapped if phase else r['traces']['Loop gain']}})
+        for c in crossings:plot.add_marker('X',c['frequency_Hz'],c['phase_margin_deg']-180 if phase else 0,name)
+    mode.currentIndexChanged.connect(display);display()
+    buttons=QDialogButtonBox(QDialogButtonBox.Close);buttons.rejected.connect(dialog.close);content.addWidget(buttons)
+    dialog.setAttribute(Qt.WA_DeleteOnClose);dialog.show();studio._loop_probe_results=dialog
+
+
 def install(studio):
     menu = studio.task_menus['Simulate'].addMenu('Advanced simulation')
+    studio.action(menu,'Place loop probe…',lambda:loop_dialog(studio))
+    studio.action(menu,'Inspect loop gain and margins…',lambda:inspect_loop(studio))
+    from . import matched_pair_ui
+    studio.action(menu,'GF180 matched-pair statistics…',lambda:matched_pair_ui.setup(studio))
+    studio.action(menu,'Inspect matched-pair trials…',lambda:matched_pair_ui.inspect(studio))
     for title, handler in [('RF network analysis…', rf_dialog), ('Inspect RF parameters…', inspect_rf),
                            ('Export RF Touchstone…', export_touchstone),
                            ('Periodic steady state (experimental)…', pss_dialog),

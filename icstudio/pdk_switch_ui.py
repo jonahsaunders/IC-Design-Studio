@@ -1,4 +1,5 @@
 """Search installed revisions and review a technology change before applying it."""
+import json
 from pathlib import Path
 
 from PySide6.QtCore import Qt
@@ -8,7 +9,8 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDia
 
 from .lifecycle import duplicate_project
 from .model import clone, digest, example
-from .pdk_switch import mapping_groups, needs_copy, same_family, switch_preview, technology_label
+from .pdk_switch import (mapping_groups, needs_copy, same_family, source_corners,
+                         suggested_model, switch_preview, target_corners, technology_label)
 from .project_hub_ui import HubWorker, label
 
 
@@ -55,6 +57,9 @@ class PDKSwitchDialog(QDialog):
         self.defaults.toggled.connect(self.mapping_changed)
         root.addWidget(self.defaults)
         self.defaults.hide()
+        self.open_copy = QCheckBox('Open the ported design after saving')
+        root.addWidget(self.open_copy)
+        self.open_copy.hide()
         self.preview = QPlainTextEdit()
         self.preview.setReadOnly(True)
         self.preview.setAccessibleName('PDK change preview')
@@ -139,6 +144,7 @@ class PDKSwitchDialog(QDialog):
 
     def selection_changed(self, *_):
         self.target = None
+        self.open_copy.hide()
         self.models = {}
         self.mapping.hide()
         self.defaults.hide()
@@ -153,6 +159,7 @@ class PDKSwitchDialog(QDialog):
         self.plan = None
         self.preview.clear()
         self.apply_button.setEnabled(False)
+        self.apply_button.setDefault(False)
 
     def update_review(self):
         self.review.setEnabled(self.worker is None and self.selected() is not None)
@@ -223,6 +230,9 @@ class PDKSwitchDialog(QDialog):
         in_family = same_family(project['pdk'], technology)
         has_mos = False
         self.models = {}
+        self.preference_key='pdk/porting/'+digest([project['pdk'].get('package_lock',technology_label(project['pdk'])),
+                                                  technology.get('package_lock',technology_label(technology))])
+        remembered = self.saved_mappings()
         for group, info, choices in mapping_groups(project, technology):
             title = f"{info['label']} ({info['count']})"
             combo = QComboBox()
@@ -233,16 +243,39 @@ class PDKSwitchDialog(QDialog):
             for model, display, spice in choices:
                 combo.addItem(f'{display} · {spice}', model)
                 combo.setItemData(combo.count() - 1, model, Qt.ToolTipRole)
-            if in_family and combo.findData(group[0]) > 0:
-                combo.setCurrentIndex(combo.findData(group[0]))
+            suggestion = suggested_model(project, technology, group, choices)
+            prior=remembered.get(digest(group))
+            if isinstance(prior,str) and combo.findData(prior)>0:
+                suggestion=prior
+            if suggestion:
+                combo.setCurrentIndex(combo.findData(suggestion))
+                if not in_family:
+                    combo.setItemText(combo.currentIndex(), combo.currentText() + (' (previously used)' if suggestion==prior else ' (suggested)'))
             combo.currentIndexChanged.connect(self.mapping_changed)
-            form.addRow(label(title), combo)
+            field_label=label(title);field_label.setBuddy(combo)
+            form.addRow(field_label, combo)
             self.models[group] = combo
             has_mos = has_mos or group[1] in ('NMOS', 'PMOS')
+        self.corner_fields={}
+        available=target_corners(technology)
+        for name in source_corners(project):
+            combo=QComboBox();combo.addItems(available);combo.setCurrentText(name if name in available else 'nominal')
+            self.corner_fields[name]=combo
+            if name=='nominal' and available==['nominal']:combo.setParent(host);combo.hide();continue
+            title='Target corner for '+name
+            field_label=label(title);field_label.setBuddy(combo);combo.setAccessibleName(title)
+            combo.currentIndexChanged.connect(self.mapping_changed);form.addRow(field_label,combo)
         self.mapping.setWidget(host)
-        self.mapping.setVisible(bool(self.models))
+        self.mapping.setVisible(form.rowCount()>0)
         self.defaults.setVisible(has_mos and not in_family)
         self.build_preview(project)
+
+    def saved_mappings(self):
+        try:
+            mappings = json.loads(self.studio.settings.value(self.preference_key, '{}'))
+        except (TypeError, ValueError):
+            return {}
+        return mappings if isinstance(mappings, dict) else {}
 
     def mapping_changed(self, *_):
         self.invalidate()
@@ -258,9 +291,13 @@ class PDKSwitchDialog(QDialog):
             self.status.setText('Choose a target for every source model. Models need the same device kind and named terminals.')
             return
         candidate, changes, effects = switch_preview(project, technology,
-            {group: combo.currentData() for group, combo in self.models.items()}, self.defaults.isChecked())
+            {group: combo.currentData() for group, combo in self.models.items()}, self.defaults.isChecked(),
+            {name:combo.currentText() for name,combo in self.corner_fields.items()})
         copy = self.copy_required(project, technology)
-        action = 'Save as a separate project. Open the new file from Projects.' if copy else 'Switch this project. Undo restores the previous revision.'
+        self.open_copy.setVisible(copy)
+        action = 'Save a separate ported project.' if copy else 'Switch this project. Undo restores the previous revision.'
+        if not same_family(project['pdk'],technology):
+            effects.append('Check the target device voltage ratings, bias points and dimensions. Rerun the saved testbenches with the target models.')
         lines = [technology_label(project['pdk']) + ' → ' + technology_label(technology),
                  '', action, *effects, '', f'{len(changes)} device changes']
         for change in changes:
@@ -269,6 +306,7 @@ class PDKSwitchDialog(QDialog):
         self.preview.setPlainText('\n'.join(lines))
         self.apply_button.setText('Save Project Copy…' if copy else 'Switch PDK')
         self.apply_button.setEnabled(True)
+        self.apply_button.setDefault(True)
         self.plan = (source_hash, candidate, copy)
         self.status.setText('Review the effects above, then apply when ready.')
 
@@ -279,7 +317,8 @@ class PDKSwitchDialog(QDialog):
             source_hash, candidate, copy = self.plan
             s = self.studio
             path = None
-            name = s.project['name'][:100] + ' PDK copy'
+            target_name = candidate['pdk'].get('package_lock',{}).get('id','Generic')
+            name = (s.project['name'][:80] + ' - ' + target_name)[:100]
             if copy:
                 path, _ = QFileDialog.getSaveFileName(self, 'Save Project Copy', name + '.icproj',
                                                        'Studio projects (*.icproj)')
@@ -293,6 +332,8 @@ class PDKSwitchDialog(QDialog):
                 result = duplicate_project(candidate, path, name, source=project)
                 s.project_index.remember(result, path)
                 s.statusBar().showMessage('Saved ' + result['name'] + ' · open it from Projects', 8000)
+                if self.open_copy.isChecked() and s._replace_document():
+                    s.set_project(result, path)
             else:
                 def install(p):
                     p.clear()
@@ -301,6 +342,10 @@ class PDKSwitchDialog(QDialog):
                 s.sync_technology()
                 s.load_analysis()
                 s.statusBar().showMessage('Active PDK · ' + technology_label(candidate['pdk']), 8000)
+            if self.models:
+                mappings = self.saved_mappings()
+                mappings.update({digest(group): box.currentData() for group, box in self.models.items()})
+                s.settings.setValue(self.preference_key, json.dumps(mappings))
             self.accept()
         except (ValueError, OSError, KeyError, ArithmeticError, SyntaxError) as exc:
             self.status.setText(str(exc))

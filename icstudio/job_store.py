@@ -29,6 +29,15 @@ def read_result(path,project_id,require_complete=True):
         if (result.get('settings')!=job['settings'] or
                 output_manifest((original_path.parent/'external').resolve(),job['settings']['outputs'])!=result.get('external_outputs')):
             raise ValueError('External simulator artifacts or run settings changed since capture.')
+    elif job.get('settings',{}).get('type')=='matched_pair':
+        from .matched_pair import verify
+        verify(result,job,original_path.parent)
+    elif job.get('settings',{}).get('type')=='loop_probe':
+        from .model import file_digest
+        names={f'loop-{mode}{suffix}' for mode in ('base','series','shunt') for suffix in ('-input.cir','.raw')}
+        artifacts=result.get('probe_artifacts',{})
+        if result.get('settings')!=job['settings'] or set(artifacts)!=names or any(file_digest(original_path.parent/n)!=artifacts[n] for n in names):
+            raise ValueError('Loop probe inputs or captures have changed.')
     elif job.get('settings',{}).get('type') in ('rf_network','periodic_steady_state'):
         from .model import file_digest
         key,stem=('rf_network','rf') if job['settings']['type']=='rf_network' else ('pss','pss')

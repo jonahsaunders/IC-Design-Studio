@@ -41,6 +41,61 @@ Under **Measurements**, choose **Add inverter delays…** to define separate low
 
 ## Setup and PVT results
 
+**Simulation setup → Results** keeps the selected fixture, run and measurement
+in the same window as the analysis settings. In **Results matrix**, select a
+measurement cell to see its saved schematic and waveform below the matrix.
+Use the arrow keys to move between cells. For a delay, the vertical markers
+identify the two interpolated crossings.
+
+Choose a parameter, enter a trial value and press Return or **Run This Case**.
+The trial uses the captured condition, including its PVT and statistical
+realization. The result shows the measured delta and overlays common traces.
+**Apply Tested Value** commits the parameter to the matching working revision
+as one undoable edit. A new trial can be run against an older baseline.
+
+In **Edit test plan**, choose the first sweep variable and enter its values.
+**Add sweep variable** adds another axis. **All combinations** runs the
+Cartesian product. **Pair values by position** couples the first values, then
+the second values, and so on. For example, two loads paired with two compensation
+capacitors give two conditions. An independent sweep gives four. **Run preview**
+shows the expanded values before any jobs start. The result matrix, history,
+statistical summaries and CSV export retain the individual coordinates.
+
+### Measure a single feedback loop
+
+Open the closed-loop fixture and choose **Analysis → Advanced simulation →
+Place loop probe…**. Select the terminal where the feedback branch returns.
+For the linked SKY130 two-stage op-amp, use the operating-point fixture and
+the **XDUT / INN** terminal. Enter the frequency range and minimum phase margin.
+**Run Loop Probe** runs it once. **Save to Test Setups** makes it available
+when building a PVT plan. **Inspect loop gain and margins…** shows gain or
+phase, crossing markers and the measured margins.
+
+Studio splits the selected terminal in a simulation copy. Its two series
+voltage sources are shorts at DC and its shunt current source is open at DC.
+Three AC solves provide a baseline and two independent perturbations. The
+return ratio is computed from the two-port admittance matrix. A singular
+probe is reported as an error. A missing unity crossing leaves the minimum
+phase margin unresolved. Select a single feedback loop with a well-defined
+breakpoint. Differential and interacting multiloop stability need separate
+analysis.
+
+### Measure GF180 matched-pair offset
+
+With a GF180MCU-C project active, open **Analysis → Advanced simulation →
+GF180 matched-pair statistics…**. This runs a fixed pair of 3.3 V NMOS
+devices at 27 °C. Choose process only, mismatch only, or combined variation.
+The circuit measures the differential input voltage that balances the two
+drain currents. Each row retains its simulator seed, deck and DC capture.
+Open **Inspect matched-pair trials…** to see the largest absolute offset first,
+inspect its current crossing, or replay its seed with the captured model and
+simulator build. The model-based first-order spread and observed sample
+standard deviation are shown in millivolts.
+
+Run `python scripts/qualify_matched_pair.py --ngspice PATH --output report.json`
+to check the symmetric process-only control, compare spread with the GF180
+area-scaling estimate and replay each mode's largest observed offset.
+
 1. In **Setup**, enter project variables as `name = value`, then save expressions
    and limits for a cell or saved testbench. For example, `load = 10k` can drive a
    resistor value `{load}`. Measurement expressions use the existing waveform

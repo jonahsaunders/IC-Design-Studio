@@ -2,6 +2,7 @@
 import itertools
 import math
 from .model import clone, uid, scalar, digest, design_digest
+from . import plan_sweeps
 
 MAX_PLAN_CASES = 10000
 MAX_INTERACTIVE_CASES = 200
@@ -10,7 +11,7 @@ MAX_INTERACTIVE_CASES = 200
 def case_count(plan):
     """Count the actual expansion; digital tests have no analog conditions."""
     analog = len(plan.get('corners', []))*len(plan.get('temperatures', []))*max(1,len(plan.get('voltages', [])))
-    analog *= len((plan.get('sweep') or {}).get('values', [])) or 1
+    analog *= plan_sweeps.count(plan)
     trials=(plan.get('statistics') or {}).get('count',1)
     return sum(1 if entry.get('engine') == 'digital' else analog*trials for entry in plan.get('entries', []))
 
@@ -21,7 +22,7 @@ def sources(project):
         entries.append(dict(id='bench:'+t['id'],name=t['name'],cell=t['bench_cell'],engine='ngspice',
                             settings={'type':'testbench','testbench':t['id']}))
     for i,s in enumerate(project.get('simulation_setups',[])):
-        if s['settings']['type'] in ('op','tran','dc','ac','noise'):
+        if s['settings']['type'] in ('op','tran','dc','ac','noise','loop_probe'):
             entries.append(dict(id='setup:'+str(i),name=s['name'],cell=s['cell'],engine=s['engine'],settings=clone(s['settings'])))
     from .digital_design import config
     for c in project['cells']:
@@ -50,13 +51,7 @@ def validate_plans(project):
         if type(plan.get('compare_layout',False)) is not bool:raise ValueError('Choose whether to compare schematic and post-layout results.')
         sweep = plan.get('sweep')
         if sweep is not None:
-            if not isinstance(sweep,dict) or sweep.get('variable') not in project.get('parameters',{}):
-                raise ValueError('Choose a project design variable to sweep.')
-            values = sweep.get('values')
-            if not isinstance(values,list) or not values or len(values)>MAX_PLAN_CASES:
-                raise ValueError('Enter a bounded list of sweep values.')
-            if len(set(map(scalar,values))) != len(values):
-                raise ValueError('Sweep values must be distinct.')
+            plan_sweeps.validate(project, sweep, MAX_PLAN_CASES)
         entries=plan.get('entries',[])
         if not isinstance(entries,list) or not 1<=len(entries)<=30:raise ValueError('Choose 1–30 tests in a plan.')
         entry_ids=set()
@@ -75,7 +70,11 @@ def validate_plans(project):
                 validate_tests([settings.get('digital_case',{})])
                 if plan.get('compare_layout'):raise ValueError('Use a separate analog layout-comparison plan; RTL tests do not represent analog extracted simulation.')
                 continue
-            if settings.get('type') not in ('op','tran','dc','ac','noise','testbench'):raise ValueError('Unsupported analysis in test plan.')
+            if settings.get('type') not in ('op','tran','dc','ac','noise','testbench','loop_probe'):raise ValueError('Unsupported analysis in test plan.')
+            if settings.get('type')=='loop_probe':
+                from .loop_probe import validate_settings
+                if entry['engine']!='ngspice':raise ValueError('Loop probes use ngspice.')
+                validate_settings(project,entry['cell'],settings)
             if plan.get('compare_layout') and settings.get('type')!='testbench':raise ValueError('Layout comparison requires saved testbenches for every selected test.')
             if settings['type']=='testbench':
                 bench=next((t for t in project.get('testbenches',[]) if t['id']==settings.get('testbench')),None)
@@ -100,13 +99,12 @@ def prepare(project,plan,prepare_job):
 
 
 def operating_points(plan):
-    sweep = plan.get('sweep') or {}
     for entry in plan['entries']:
         if entry['engine'] == 'digital':
             yield entry, 'RTL', None, None, None
         else:
             for corner,temp,voltage,value in itertools.product(plan['corners'],plan['temperatures'],
-                    plan.get('voltages') or [None], sweep.get('values') or [None]):
+                    plan.get('voltages') or [None], plan_sweeps.points(plan)):
                 yield entry, corner, temp, voltage, value
 
 
@@ -157,7 +155,7 @@ def _iter_conditions(project,plan,prepare_job,group=None,invalid_base=None,selec
                 'labels':{'corner':'RTL','temperature':None,'voltage':None}}
             job['case']['fingerprint']=digest({k:v for k,v in job.items() if k!='case'});yield job;continue
         p=clone(project);p.setdefault('parameters',{}).update(clone(plan.get('variables',{})));settings=clone(entry['settings']);temp=scalar(temp)
-        if sweep_value is not None:p['parameters'][plan['sweep']['variable']]=sweep_value
+        p['parameters'].update(plan_sweeps.bindings(plan, sweep_value))
         from .native_spice import native
         if native(p):
             from .native_analysis import corner_sections
@@ -190,13 +188,17 @@ def _iter_conditions(project,plan,prepare_job,group=None,invalid_base=None,selec
                      'entry_id':entry['id'],'test_name':entry['name'],'kind':'test_plan','base_design_hash':base,'plan_hash':digest(plan),
                      'variables':clone(plan.get('variables',{})),
                      'labels':{'corner':corner,'temperature':temp,'voltage':scalar(voltage) if voltage is not None else None}}
-        if sweep_value is not None:
-            job['case']['labels'].update(sweep=plan['sweep']['variable'],sweep_value=scalar(sweep_value))
+        job['case']['labels'].update(plan_sweeps.labels(plan, sweep_value))
         job['case']['fingerprint']=digest({k:v for k,v in job.items() if k!='case'})
         yield job
 
 
 def requirements(job):
+    if job['settings']['type']=='loop_probe':
+        s=job['settings']
+        definition={key:s.get(key) for key in ('device','pin','start','stop','points')}
+        definition['minimum_margin']=scalar(s.get('minimum_margin',45))
+        return [dict(name='Minimum phase margin',kind='loop_probe',unit='deg',measurement=True,definition=digest(definition))]
     if job['settings']['type']=='digital':
         return [dict(name='Testbench execution',definition=digest(job['settings'].get('digital_case',{})),unit='',digital=True)]
     from .specifications import for_job
@@ -270,6 +272,9 @@ def matrix(rows,group):
 
 def condition_key(labels):
     base=tuple(labels.get(k) for k in ('corner','temperature','voltage'))
+    if labels.get('sweep_coordinates'):
+        pairs = sorted(labels['sweep_coordinates'].items())
+        return base + (labels.get('trial'), labels.get('seed')) + tuple(itertools.chain.from_iterable(pairs))
     if 'sweep' in labels:
         return base+(labels.get('trial'),labels.get('seed'),labels['sweep'],labels['sweep_value'])
     return base+(labels['trial'],labels.get('seed')) if 'trial' in labels else base
@@ -278,7 +283,8 @@ def condition_key(labels):
 def condition_name(condition):
     c,t,v=condition[:3]
     text='RTL simulation' if t is None else f'{c} / {t:g} °C'+(f' / {v:g} V' if v is not None else '')
-    if len(condition)>5:text+=f' / {condition[5]}={condition[6]:g}'
+    for name,value in zip(condition[5::2],condition[6::2]):
+        text+=f' / {name}={value:g}'
     if len(condition)>3 and condition[3] is not None:text+=f' / trial {condition[3]} / seed {condition[4]}'
     return text
 
