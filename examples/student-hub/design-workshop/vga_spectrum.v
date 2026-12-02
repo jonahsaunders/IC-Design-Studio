@@ -51,7 +51,7 @@ module spectrum_bin #(parameter [3:0] BIN = 1) (
 endmodule
 
 module spectrum_analyzer(input wire clk, rst_n, sample_en,
-    input wire signed [7:0] sample, output wire [79:0] bins, output reg frame_valid);
+    input wire signed [7:0] sample, output wire [79:0] bin_levels, output reg frame_valid);
   reg [3:0] index;
   always @(posedge clk) begin
     if (!rst_n) begin
@@ -66,7 +66,7 @@ module spectrum_analyzer(input wire clk, rst_n, sample_en,
   genvar b;
   generate for (b = 0; b < 4; b = b + 1) begin: bins_by_frequency
     localparam [3:0] FREQUENCY_BIN = b + 1;
-    spectrum_bin #(FREQUENCY_BIN) measure(clk, rst_n, sample_en, index, sample, bins[20*b+:20]);
+    spectrum_bin #(FREQUENCY_BIN) measure(clk, rst_n, sample_en, index, sample, bin_levels[20*b+:20]);
   end endgenerate
 endmodule
 
@@ -84,14 +84,14 @@ module vga_spectrum(input wire clk, rst_n, ena, input wire [7:0] ui_in, uio_in,
   wire signed [8:0] voice_b = keys[0] ? $signed({sine_b[7], sine_b}) >>> 1 : 9'sd0;
   wire [7:0] pcm;
   wire signed [7:0] sample = {~pcm[7], pcm[6:0]};
-  wire [79:0] bins;
+  wire [79:0] bin_levels;
   wire sample_en = &divider && ena;
   tune_phase lead(clk, rst_n, sample_en, 1'b0, keys[1] ? 16'd8192 : 16'd4096, phase_a, square_a);
   tune_phase harmony(clk, rst_n, sample_en, 1'b0, 16'd12288, phase_b, square_b);
   spectrum_sine tone_a(phase_a[15:12], sine_a);
   spectrum_sine tone_b(phase_b[15:12], sine_b);
   tune_mixer mix(voice_a, voice_b, pcm);
-  spectrum_analyzer analyze(clk, rst_n, sample_en, sample, bins, frame_valid);
+  spectrum_analyzer analyze(clk, rst_n, sample_en, sample, bin_levels, frame_valid);
   workshop_raster raster(clk, rst_n, ena, ui_in, rgb, dac[8], ena && keys[6], 7'd0, 7'd0,
                          x, y, blank_start, frame_end, keys, uo_out, uio_out, uio_oe);
 
@@ -114,7 +114,7 @@ module vga_spectrum(input wire clk, rst_n, ena, input wire [7:0] ui_in, uio_in,
     if (x >= 64 && x < 576 && y >= 64 && y <= 384 && y[5:0] == 0)
       rgb = 6'b01_01_10;
     for (bin_index = 0; bin_index < 4; bin_index = bin_index + 1) begin
-      strength = bins[20*bin_index+:20];
+      strength = bin_levels[20*bin_index+:20];
       left = 10'd80 + 10'd128 * bin_index[9:0];
       height = strength[19:9];
       if (x >= left && x < left + 10'd96 && y >= 64 && y < 384 &&

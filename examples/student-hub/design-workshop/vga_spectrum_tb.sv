@@ -3,13 +3,13 @@
 module instrument_tb;
   reg clk = 0, rst_n = 0, sample_en = 0;
   reg signed [7:0] sample = 0;
-  wire [79:0] bins;
+  wire [79:0] bin_levels;
   wire frame_valid;
-  spectrum_analyzer dut(clk, rst_n, sample_en, sample, bins, frame_valid);
+  spectrum_analyzer dut(clk, rst_n, sample_en, sample, bin_levels, frame_valid);
   always #5 clk = ~clk;
 
   function automatic integer level(input integer index);
-    level = bins[20*index+:20];
+    level = bin_levels[20*index+:20];
   endfunction
 
   task automatic reset;
@@ -42,7 +42,9 @@ module instrument_tb;
   reg cadence;
   reg passed;
   initial begin
-    $dumpfile("wave.vcd"); $dumpvars(2, instrument_tb);
+    $dumpfile("wave.vcd");
+    $dumpvars(0, clk, rst_n, sample_en, sample, bin_levels, frame_valid);
+    $dumpvars(0, dut);
     reset();
     record(12, 0, 0, 0, 0, cadence);
     if (cadence && level(0) > 10000 && level(0) < 14000 &&
@@ -58,9 +60,9 @@ module instrument_tb;
     passed = cadence && level(1) > 61000 && level(1) < 67000 &&
         level(3) > 65000 && level(3) < 72000 && level(0) < 2000 && level(2) < 2000;
     record(0, 0, 0, 0, 0, cadence);
-    passed = passed && cadence && bins === 80'd0;
+    passed = passed && cadence && bin_levels === 80'd0;
     reset();
-    if (passed && bins === 80'd0 && frame_valid === 0)
+    if (passed && bin_levels === 80'd0 && frame_valid === 0)
       $display("STUDENT_CHECKS PASS instrument_spectrum two-tone");
     $finish;
   end

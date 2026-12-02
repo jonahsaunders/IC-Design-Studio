@@ -66,7 +66,9 @@ module instrument_tb;
   reg correct;
   real lower_band, upper_band, power;
   initial begin
-    $dumpfile("wave.vcd"); $dumpvars(2, instrument_tb);
+    $dumpfile("wave.vcd");
+    $dumpvars(0, clk, rst_n, tick, signal, bit_out, sample, valid, input_bit, box_sample, box_valid);
+    $dumpvars(0, dut);
     reset();
     ones = 0;
     repeat (64) begin drive(64, 0); ones = ones + bit_out; end
