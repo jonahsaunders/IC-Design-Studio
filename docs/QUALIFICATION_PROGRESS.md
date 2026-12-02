@@ -1,13 +1,28 @@
 # Chunks 1–12: progress and forecast
 
+**December 2, 2026 — Student and instructor review of the instrument labs
+(EDU-01, EDU-02, EDU-05, EDU-06, EDU-10).** On draft base `5b0e57b`,
+Challenge mode states measurable targets and Guided mode starts from a
+prediction and a baseline. The RTL benches report named measurements and
+check restart, exact qualification latency and stalled decimation. The
+physical checks require residual extracted coupling and matched EM fixture
+settings. The instructor guide pairs each measured artifact with a reasoning
+question. The three local model and guide checks passed. Interactive desktop
+and live openEMS acceptance are still pending. Qualification remains an
+estimated 85% with medium uncertainty.
+
 **December 2, 2026 — Student Hub instrument design labs (EDU-01, EDU-02,
 EDU-05, EDU-06, EDU-10).** On experimental base `939b0f9`, five lessons
 connect VGA tone analysis, input hysteresis and debounce, a one-bit converter,
 layout-coupled ADC errors, and an EM-derived spiral filter. Two local numerical
-tests cover aperture-dependent codes and the filter response. Native RTL,
-desktop interaction, and live openEMS evidence remain separate acceptance
-checks. This lesson pass is estimated 85% complete with medium uncertainty.
-Process acceptance estimates carry forward.
+tests cover aperture-dependent codes and the filter response. On PR head
+`5b0e57b`, all six instrument checks passed on Ubuntu with native Icarus. Five
+passed on Windows, where Icarus was unavailable. The larger contract suite
+still reports the pre-existing GF180 density source mismatch for
+`layout_3d.py`. Interactive lessons and a live openEMS solve are still pending.
+This lesson pass is estimated 85% complete with medium uncertainty. Process
+acceptance estimates carry forward.
+[Hosted source feedback](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/46897953808)
 
 **November 29, 2026 — 3D layout viewer second pass (LAY-23).** On experimental
 base `7dbe902`, the viewer groups camera presets, exposes keyboard navigation,

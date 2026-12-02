@@ -72,21 +72,33 @@ module instrument_tb;
     reset();
     ones = 0;
     repeat (64) begin drive(64, 0); ones = ones + bit_out; end
+    $display("Feedback at +64 codes | ones = %0d of 64", ones);
     correct = ones >= 47 && ones <= 49;
     reset();
     ones = 0;
     repeat (64) begin drive(-64, 0); ones = ones + bit_out; end
+    $display("Feedback at -64 codes | ones = %0d of 64", ones);
     if (correct && ones >= 15 && ones <= 17)
       $display("STUDENT_CHECKS PASS instrument_delta-sigma feedback");
+    else $display("Feedback check: compare positive and negative input densities with the DAC average.");
 
     reset();
     correct = 1;
     for (i = 0; i < 32; i = i + 1) begin
       drive(0, i == 31);
       if (box_valid !== (i == 31)) correct = 0;
+      if (i == 14) begin
+        @(negedge clk); tick = 0;
+        repeat (3) begin
+          @(posedge clk); #1;
+          if (box_valid !== 0) correct = 0;
+        end
+      end
     end
+    $display("Boxcar with a single final one | output = %0d codes", $signed(box_sample));
     correct = correct && box_sample === -9'sd120;
     repeat (32) drive(0, 1);
+    $display("Boxcar with all ones | output = %0d codes", $signed(box_sample));
     correct = correct && box_valid === 1 && box_sample === 9'sd128;
     @(negedge clk); tick = 0;
     @(posedge clk); #1;
@@ -102,6 +114,7 @@ module instrument_tb;
     $display("Held-out -87: recovered %0d", measured);
     if (correct && valid === 1 && distance(measured, -87) <= 8)
       $display("STUDENT_CHECKS PASS instrument_delta-sigma decimation");
+    else $display("Decimation check: inspect the last bit, the sample strobe and signed output range.");
 
     reset();
     for (i = 0; i < 64; i = i + 1) begin
@@ -118,9 +131,11 @@ module instrument_tb;
       if (i <= 8) lower_band = lower_band + power;
       if (i >= 24 && i < 32) upper_band = upper_band + power;
     end
-    $display("Quantization error power bins 1-8 = %0.3f; bins 24-31 = %0.3f", lower_band, upper_band);
+    $display("Quantization error power (codes squared) | bins 1-8 = %0.3f | bins 24-31 = %0.3f",
+             lower_band, upper_band);
     if (upper_band > 500.0 && upper_band > 4.0 * lower_band)
       $display("STUDENT_CHECKS PASS instrument_delta-sigma spectrum");
+    else $display("Noise-shaping check: compare upper and lower error band power after repairing the feedback sign.");
     $finish;
   end
   initial begin #20000; $fatal(1,"Delta-sigma bench clock budget exceeded"); end

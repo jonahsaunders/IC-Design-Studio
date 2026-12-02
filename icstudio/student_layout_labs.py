@@ -601,14 +601,14 @@ def _rc_waveforms(p, lesson, step, rows):
         if wave != result[f'{case}_waveform'] or wave.get('design_hash') != design_digest(p):
             raise ValueError('The saved waveform differs from this design comparison.')
         waves.append(wave)
-    return evidence, waves
+    return evidence, waves, result
 
 
 def _rc_result(p, lesson, step, rows):
     from .student_hub import at
     lab = lesson['layout_lab']
     cid = focus(p, lab, step)
-    evidence, (before, after) = _rc_waveforms(p, lesson, step, rows)
+    evidence, (before, after), _ = _rc_waveforms(p, lesson, step, rows)
     if lab == 'supply':
         drop = (at(before, 'supply') - at(after, 'supply')) * 1000
         if (step == 'baseline' and drop < 300) or (step == 'repair' and not 0 < drop <= 150):
@@ -651,8 +651,17 @@ def check(p, lesson, step, rows):
     if lab == 'clock-in-adc':
         from .student_instrument_physical import phase_sweep
         _checked_geometry(p, cid, 'noise')
-        evidence, (before, after) = _rc_waveforms(p, lesson, step, rows)
-        return dict(**evidence, layout_study=phase_sweep(before, after, step))
+        evidence, (before, after), result = _rc_waveforms(p, lesson, step, rows)
+        extraction = Path(evidence['run']) / 'extraction.json'
+        if (not extraction.is_file() or
+                file_digest(extraction) != result['provenance'].get('extraction_sha256') or
+                json.loads(extraction.read_text(encoding='utf-8')) != result['extraction']):
+            raise ValueError('The saved coupling network is missing or changed. Run the phase sweep again.')
+        cell = _find(p, cid)
+        routes = {cell['name'] + suffix for suffix in ('_sense_route', '_clock_route')}
+        coupling_ff = math.fsum(c['value'] for c in result['extraction']['capacitors']
+                                if c['kind'] == 'coupling' and set(c['shapes']) == routes) * 1e15
+        return dict(**evidence, layout_study=phase_sweep(before, after, step, coupling_ff=coupling_ff))
     c = _find(p, cid)
     captured = {}
     if lab in PROCESS:

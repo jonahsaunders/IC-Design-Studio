@@ -10,29 +10,35 @@ INPUT_V = .630
 LSB_V = .1
 TUNE_HZ = 2e9
 PORT_OHM = 2.0
+EM_COMPARISON_SETTINGS = ('mesh_um', 'margin_um', 'reference_clearance_um', 'end_db', 'mesh_tolerance')
 
 
-def phase_sweep(before, after, step):
+def phase_sweep(before, after, step, *, coupling_ff):
     from .student_hub import at
 
     def sample(wave):
         held = [INPUT_V + at(wave, 'sense', t * 1e-9) for t in APERTURES_NS]
         if any(not math.isfinite(v) for v in held):
             raise ValueError('Capture the sense waveform across all five ADC apertures.')
-        return held, [min(15, max(0, math.floor(v / LSB_V))) for v in held]
+        return held, [min(15, max(0, math.floor(v / LSB_V + 1e-12))) for v in held]
 
     _, schematic = sample(before)
     held, codes = sample(after)
     expected = math.floor(INPUT_V / LSB_V)
     if any(code != expected for code in schematic):
         raise ValueError('Restore the undisturbed schematic sense input.')
+    if not math.isfinite(coupling_ff) or coupling_ff <= 0:
+        raise ValueError('The extractor reported no clock-to-sense coupling. Keep the route edge gap within 5 µm and run again.')
     if step == 'close' and (codes[0] != expected or codes[-1] != expected or
                             all(code == expected for code in codes[1:-1])):
         raise ValueError(f'Codes {codes}. Keep the close clock route so a sample near the edge changes code.')
     if step == 'space' and any(code != expected for code in codes):
         raise ValueError(f'Codes {codes}. Increase clock separation and repeat the same sweep.')
+    upper_margin_mv = ((expected + 1) * LSB_V - max(held)) * 1000
     return {'Apertures (ns)': list(APERTURES_NS), 'Held voltages (V)': [round(v, 4) for v in held],
-            'Schematic codes': schematic, 'Extracted codes': codes}
+            'Schematic codes': schematic, 'Extracted codes': codes,
+            'Clock-to-sense coupling (fF)': round(coupling_ff, 3),
+            'Minimum upper-boundary margin (mV)': round(upper_margin_mv, 2)}
 
 
 def spiral_project():
@@ -136,6 +142,9 @@ def _coil(p, step):
     solver = rec['evidence'].get('solver_run', {})
     if solver.get('backend') != 'openEMS' or not solver.get('convergence', {}).get('mesh_checked'):
         raise ValueError('Run openEMS with Verified result to compare the two meshes.')
+    settings = solver.get('settings')
+    if not isinstance(settings, dict) or not all(key in settings for key in EM_COMPARISON_SETTINGS):
+        raise ValueError('Rerun openEMS to capture the mesh and boundary settings for this coil.')
     xs, z = _impedance(rec)
     if len(xs) < 51 or xs[0] > 1e9 or xs[-1] < 3e9:
         raise ValueError('Use at least 51 points over a shared sweep covering 1–3 GHz.')
@@ -165,25 +174,34 @@ def _capacitance(p):
     return cap
 
 
+def _coil_readings(label, record, point):
+    return {f'{label} R at 2 GHz (Ω)': round(point.real, 3),
+            f'{label} X at 2 GHz (Ω)': round(point.imag, 3),
+            f'{label} L at 2 GHz (nH)': round(point.imag / (2 * math.pi * TUNE_HZ) * 1e9, 3),
+            f'{label} Q at 2 GHz': round(point.imag / point.real, 3),
+            f'{label} EM run': record['evidence']['solver_run']['run_hash']}
+
+
 def spiral_check(p, step):
     reference, ref_spec, ref_point = _coil(p, 'reference')
     if step == 'reference':
-        return {'Reference L (nH)': round(ref_point.imag / (2 * math.pi * TUNE_HZ) * 1e9, 3),
-                'Reference Q': round(ref_point.imag / ref_point.real, 3),
-                'Reference EM run': reference['evidence']['solver_run']['run_hash']}
+        return _coil_readings('Reference', reference, ref_point)
     candidate, candidate_spec, candidate_point = _coil(p, 'candidate')
     if any(reference['evidence'].get(k, 'context') != candidate['evidence'].get(k, 'context')
            for k in ('frequency_hz', 'scope')):
         raise ValueError('Use the same frequency points and isolated/context scope for both coils.')
+    ref_run, candidate_run = (r['evidence']['solver_run'] for r in (reference, candidate))
+    if any(ref_run['settings'][key] != candidate_run['settings'][key] for key in EM_COMPARISON_SETTINGS):
+        raise ValueError('Match the reference coil’s mesh, boundary and convergence settings before comparing.')
+    if ref_run['driver_sha256'] != candidate_run['driver_sha256']:
+        raise ValueError('Characterize both coils with the same openEMS driver revision.')
     dimensions = ('shape', 'turns', 'width', 'spacing', 'inner', 'inner_y')
     if all(ref_spec.get(k) == candidate_spec.get(k) for k in dimensions):
         raise ValueError('Change the candidate winding dimensions and run its new EM simulation.')
     if abs(candidate_point.imag / ref_point.imag - 1) > .25:
         raise ValueError('Keep the candidate 2 GHz inductance within 25% of the reference.')
     if step == 'candidate':
-        return {'Candidate L (nH)': round(candidate_point.imag / (2 * math.pi * TUNE_HZ) * 1e9, 3),
-                'Candidate Q': round(candidate_point.imag / candidate_point.real, 3),
-                'Candidate EM run': candidate['evidence']['solver_run']['run_hash']}
+        return _coil_readings('Candidate', candidate, candidate_point)
     cap = _capacitance(p)
     results = {'CTUNE (pF)': round(cap * 1e12, 3)}
     for label, record in (('Reference', reference), ('Candidate', candidate)):

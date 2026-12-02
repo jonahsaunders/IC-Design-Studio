@@ -13,17 +13,37 @@ from icstudio import student_instrument_physical as physical
 
 
 class InstrumentModelTests(unittest.TestCase):
+    def test_challenge_states_target_and_guided_mode_gives_a_workflow(self):
+        from icstudio.student_learning import task_html
+
+        for lesson in labs.lessons():
+            practice = labs.practice(lesson)
+            for step in lesson['steps'][:-1]:
+                with self.subTest(lesson=lesson['id'], step=step['id']):
+                    challenge = task_html(step, practice, guided=False)
+                    guided = task_html(step, practice, guided=True)
+                    self.assertIn(step['instructions'], challenge)
+                    self.assertNotIn('<ol>', challenge)
+                    self.assertIn('<ol>', guided)
+                    self.assertIn('Choose Check this step', guided)
+
     def test_clock_phase_sampling_discriminates_close_and_repaired_layout(self):
         times = [t * 1e-9 for t in physical.APERTURES_NS]
         zero = dict(x=times, traces={'sense': [0.0] * len(times)})
         close = dict(x=times, traces={'sense': [0, .20, .12, .08, .002]})
         repaired = dict(x=times, traces={'sense': [0, .026, .015, .006, .001]})
-        self.assertEqual(physical.phase_sweep(zero, close, 'close')['Extracted codes'], [6, 8, 7, 7, 6])
-        self.assertEqual(physical.phase_sweep(zero, repaired, 'space')['Extracted codes'], [6] * 5)
+        before = physical.phase_sweep(zero, close, 'close', coupling_ff=5)
+        after = physical.phase_sweep(zero, repaired, 'space', coupling_ff=1.1)
+        self.assertEqual(before['Extracted codes'], [6, 8, 7, 7, 6])
+        self.assertEqual(after['Extracted codes'], [6] * 5)
+        self.assertLess(before['Minimum upper-boundary margin (mV)'], 0)
+        self.assertGreater(after['Minimum upper-boundary margin (mV)'], 0)
         with self.assertRaisesRegex(ValueError, 'separation'):
-            physical.phase_sweep(zero, close, 'space')
+            physical.phase_sweep(zero, close, 'space', coupling_ff=5)
         with self.assertRaisesRegex(ValueError, 'close clock'):
-            physical.phase_sweep(zero, zero, 'close')
+            physical.phase_sweep(zero, zero, 'close', coupling_ff=5)
+        with self.assertRaisesRegex(ValueError, 'extractor reported no'):
+            physical.phase_sweep(zero, zero, 'space', coupling_ff=0)
 
     def test_filter_loss_and_bandwidth_from_complex_impedance(self):
         grid = [1e9 + i * 1e7 for i in range(201)]
@@ -93,6 +113,25 @@ class InstrumentIntegrationTests(unittest.TestCase):
                                 with self.assertRaisesRegex(ValueError, 'reference testbench'):
                                     evaluate(step, lesson, project, [row])
 
+            # Plausible near-misses must fail their own checks.
+            for key, checkpoint, original, fault in (
+                ('spectrum', 'two-tone', 'strength <= 0;', 'strength <= strength;'),
+                ('button', 'hysteresis', 'RISE = 160', 'RISE = 161'),
+                ('button', 'one-move', 'LAST_SAMPLE = 3;', 'LAST_SAMPLE = 2;'),
+                ('delta-sigma', 'decimation', 'valid <= 0;\n      if (tick) begin',
+                 'valid <= 0;\n      if (1\'b1) begin'),
+            ):
+                with self.subTest(lesson=key, near_miss=checkpoint):
+                    lesson = by_id[key]
+                    step = next(s for s in lesson['steps'] if s['id'] == checkpoint)
+                    project = labs.project(key, repaired=True)
+                    rtl = project['cells'][0]['digital']['files'][0]
+                    self.assertEqual(rtl['text'].count(original), 1)
+                    rtl['text'] = rtl['text'].replace(original, fault, 1)
+                    row = execute(project, Path(folder) / f'{key}-{checkpoint}-near-miss', tools)
+                    with self.assertRaisesRegex(ValueError, 'reference testbench'):
+                        evaluate(step, lesson, project, [row])
+
     def test_native_clock_route_changes_sampled_codes_and_invalidates_old_run(self):
         from icstudio.model import atomic_write
         from icstudio.student_hub import evaluate
@@ -105,13 +144,13 @@ class InstrumentIntegrationTests(unittest.TestCase):
         project = create(lesson['starter'])
         captured = []
         with tempfile.TemporaryDirectory() as folder:
-            for step in (close, space):
+            for spacing, step in ((1400, close), (5000, space), (7000, space)):
                 if step == space:
                     cid = focus(project, lesson['layout_lab'], step['id'])
-                    set_clock_spacing(project, cid, 7000)
+                    set_clock_spacing(project, cid, spacing)
                     with self.assertRaisesRegex(ValueError, 'latest edits'):
                         evaluate(step, lesson, project, captured)
-                directory = Path(folder) / step['id']
+                directory = Path(folder) / f'{step["id"]}-{spacing}'
                 job = prepare(project, lesson, step['id'], {})
                 inp, out = directory / 'input.json', directory / 'result.json'
                 atomic_write(inp, json.dumps(job))
@@ -120,8 +159,13 @@ class InstrumentIntegrationTests(unittest.TestCase):
                     self.assertEqual(main(inp, out), 0, log.getvalue())
                 row = dict(job=job, state='Complete', path=directory, result=json.loads(out.read_text(encoding='utf-8')))
                 captured.append(row)
-                codes = evaluate(step, lesson, project, captured)['layout_study']['Extracted codes']
-                self.assertEqual(codes == [6] * 5, step == space)
+                if spacing == 7000:
+                    with self.assertRaisesRegex(ValueError, 'extractor reported no'):
+                        evaluate(step, lesson, project, captured)
+                else:
+                    values = evaluate(step, lesson, project, captured)['layout_study']
+                    self.assertEqual(values['Extracted codes'] == [6] * 5, step == space)
+                    self.assertGreater(values['Clock-to-sense coupling (fF)'], 0)
 
     def test_spiral_filter_uses_current_verified_sweeps_and_tuning_capacitor(self):
         from icstudio import inductor_em, openems_backend, openems_waves
@@ -141,6 +185,7 @@ class InstrumentIntegrationTests(unittest.TestCase):
             manifest = inductor_em.manifest(project, cid, did)
             self.assertEqual(len(openems_backend.model(manifest, {})['ports']), 2)
             run = dict(backend='openEMS', wave_basis=openems_waves.BASIS, run_hash=f'{resistance:064x}', driver_sha256='b'*64,
+                       settings=openems_backend.settings({'margin_um': 120.} if cid == candidate else {}),
                        convergence=dict(mesh_checked=True, passivity=dict(
                            check=openems_waves.PASSIVITY_CHECK, reference_ohm=50., sample_count=len(grid),
                            maximum_scattering_gain=.9, frequency_hz=grid[0],
@@ -150,6 +195,17 @@ class InstrumentIntegrationTests(unittest.TestCase):
                 port_definition=manifest['port_definition'], source='Synthetic impedance for a unit test',
                 frequency_hz=grid, z_real_ohm=[resistance] * len(grid),
                 z_imag_ohm=[2 * math.pi * f * inductance for f in grid], solver_run=run))
+
+        with self.assertRaisesRegex(ValueError, 'boundary'):
+            physical.spiral_check(project, 'candidate')
+        from icstudio.model import clone
+        candidate_cell = next(c for c in project['cells'] if c['id'] == candidate)
+        spiral = candidate_cell['parametric_devices'][0]
+        candidate_data = clone(spiral['em_characterization']['evidence'])
+        candidate_data['solver_run']['settings']['margin_um'] = 100.
+        inductor_em.install_results(project, candidate, spiral['device_id'], candidate_data)
+        self.assertAlmostEqual(physical.spiral_check(project, 'candidate')['Candidate X at 2 GHz (Ω)'],
+                               2 * math.pi * 2e9 * 2.1e-9, places=2)
 
         with self.assertRaisesRegex(ValueError, 'crossings'):
             physical.spiral_check(project, 'compare')

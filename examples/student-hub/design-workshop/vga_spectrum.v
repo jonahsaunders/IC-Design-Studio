@@ -72,7 +72,8 @@ endmodule
 
 module vga_spectrum(input wire clk, rst_n, ena, input wire [7:0] ui_in, uio_in,
     output wire [7:0] uo_out, uio_out, uio_oe);
-  reg [8:0] divider, dac;
+  reg [11:0] divider;
+  reg [8:0] dac;
   reg [5:0] rgb;
   wire [9:0] x, y;
   wire [7:0] keys;

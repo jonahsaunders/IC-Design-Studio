@@ -19,7 +19,7 @@ module instrument_tb;
     end
   endtask
 
-  task automatic record(input integer a, b, c, d, phase, output reg exactly_one_frame);
+  task automatic record(input string case_name, input integer a, b, c, d, phase, output reg exactly_one_frame);
     integer n;
     real angle;
     begin
@@ -35,7 +35,8 @@ module instrument_tb;
         if (frame_valid !== (n == 15)) exactly_one_frame = 0;
       end
       @(negedge clk); sample_en = 0;
-      $display("Bins 1-4: %0d %0d %0d %0d", level(0), level(1), level(2), level(3));
+      $display("%s | bins 1-4: %0d %0d %0d %0d | sample cadence OK: %0b",
+               case_name, level(0), level(1), level(2), level(3), exactly_one_frame);
     end
   endtask
 
@@ -46,24 +47,30 @@ module instrument_tb;
     $dumpvars(0, clk, rst_n, sample_en, sample, bin_levels, frame_valid);
     $dumpvars(0, dut);
     reset();
-    record(12, 0, 0, 0, 0, cadence);
+    record("Quiet bin 1", 12, 0, 0, 0, 0, cadence);
     if (cadence && level(0) > 10000 && level(0) < 14000 &&
         level(1) < 1500 && level(2) < 1500 && level(3) < 1500)
       $display("STUDENT_CHECKS PASS instrument_spectrum single");
+    else $display("Quiet-tone check: expect one dominant first bin and a frame at sample 16.");
 
-    record(0, 0, 100, 0, 2, cadence);
+    record("Loud bin 3", 0, 0, 100, 0, 2, cadence);
     if (cadence && level(2) > 138000 && level(2) < 148000 &&
         level(0) < 2500 && level(1) < 2500 && level(3) < 2500)
       $display("STUDENT_CHECKS PASS instrument_spectrum overflow");
+    else $display("Loud-tone check: inspect accumulator width if bin 3 is unexpectedly small.");
 
-    record(0, 45, 0, 68, 3, cadence);
+    record("Two tones", 0, 45, 0, 68, 3, cadence);
     passed = cadence && level(1) > 61000 && level(1) < 67000 &&
         level(3) > 65000 && level(3) < 72000 && level(0) < 2000 && level(2) < 2000;
-    record(0, 0, 0, 0, 0, cadence);
+    record("Silence after tones", 0, 0, 0, 0, 0, cadence);
     passed = passed && cadence && bin_levels === 80'd0;
+    record("Tone before reset", 12, 0, 0, 0, 0, cadence);
+    passed = passed && cadence && bin_levels !== 80'd0;
     reset();
+    $display("After reset | bins 1-4: %0d %0d %0d %0d", level(0), level(1), level(2), level(3));
     if (passed && bin_levels === 80'd0 && frame_valid === 0)
       $display("STUDENT_CHECKS PASS instrument_spectrum two-tone");
+    else $display("Two-tone check: verify both peaks and clear the previous levels with silence and reset.");
     $finish;
   end
   initial begin #20000; $fatal(1,"Spectrum bench clock budget exceeded"); end
