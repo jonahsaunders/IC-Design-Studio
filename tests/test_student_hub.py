@@ -231,7 +231,8 @@ class StudentDigitalTests(unittest.TestCase):
     def test_all_six_reference_benches_and_tamper_detection(self):
         with tempfile.TemporaryDirectory() as td:
             for lesson in curriculum()['lessons']:
-                if lesson['path']!='digital' or lesson.get('vga_lesson') or lesson.get('sequence_material'):continue
+                if lesson['path']!='digital' or any(lesson.get(key) for key in
+                        ('vga_lesson', 'sequence_material', 'instrument_lab')):continue
                 p=repaired(lesson,create(lesson['starter']));row=execute(p,Path(td)/lesson['id'],engines())
                 evaluate(lesson['steps'][2],lesson,p,[row])
                 files=p['cells'][0]['digital']['files'];files[1]['text']=files[1]['text'].replace('initial begin','// changed reference\ninitial begin',1)
@@ -249,7 +250,7 @@ class StudentCapstoneTests(unittest.TestCase):
     def test_all_mixed_lessons_accept_the_documented_repairs(self):
         with tempfile.TemporaryDirectory() as td:
             for l in curriculum()['lessons']:
-                if l['path']!='mixed' or l.get('signal_lab'):continue
+                if l['path']!='mixed' or l.get('signal_lab') or l.get('instrument_lab'):continue
                 p=repaired(l,create(l['starter']));row=execute(p,Path(td)/l['id'],engines())
                 evaluate(l['steps'][1],l,p);evaluate(l['steps'][2],l,p,[row])
 

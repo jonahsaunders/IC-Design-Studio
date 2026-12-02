@@ -1,0 +1,68 @@
+`timescale 1ns/1ps
+// SPDX-License-Identifier: GPL-3.0-or-later
+module instrument_tb;
+  reg clk = 0, rst_n = 0, sample_en = 0;
+  reg signed [7:0] sample = 0;
+  wire [79:0] bins;
+  wire frame_valid;
+  spectrum_analyzer dut(clk, rst_n, sample_en, sample, bins, frame_valid);
+  always #5 clk = ~clk;
+
+  function automatic integer level(input integer index);
+    level = bins[20*index+:20];
+  endfunction
+
+  task automatic reset;
+    begin
+      @(negedge clk); rst_n = 0; sample_en = 0;
+      @(negedge clk); rst_n = 1;
+    end
+  endtask
+
+  task automatic record(input integer a, b, c, d, phase, output reg exactly_one_frame);
+    integer n;
+    real angle;
+    begin
+      exactly_one_frame = 1;
+      for (n = 0; n < 16; n = n + 1) begin
+        @(negedge clk); sample_en = 0;
+        @(posedge clk); #1;
+        if (frame_valid !== 0) exactly_one_frame = 0;
+        @(negedge clk); sample_en = 1;
+        angle = 6.283185307179586 * (n + phase) / 16.0;
+        sample = $rtoi(a*$sin(angle) + b*$sin(2*angle) + c*$sin(3*angle) + d*$sin(4*angle));
+        @(posedge clk); #1;
+        if (frame_valid !== (n == 15)) exactly_one_frame = 0;
+      end
+      @(negedge clk); sample_en = 0;
+      $display("Bins 1-4: %0d %0d %0d %0d", level(0), level(1), level(2), level(3));
+    end
+  endtask
+
+  reg cadence;
+  reg passed;
+  initial begin
+    $dumpfile("wave.vcd"); $dumpvars(2, instrument_tb);
+    reset();
+    record(12, 0, 0, 0, 0, cadence);
+    if (cadence && level(0) > 10000 && level(0) < 14000 &&
+        level(1) < 1500 && level(2) < 1500 && level(3) < 1500)
+      $display("STUDENT_CHECKS PASS instrument_spectrum single");
+
+    record(0, 0, 100, 0, 2, cadence);
+    if (cadence && level(2) > 138000 && level(2) < 148000 &&
+        level(0) < 2500 && level(1) < 2500 && level(3) < 2500)
+      $display("STUDENT_CHECKS PASS instrument_spectrum overflow");
+
+    record(0, 45, 0, 68, 3, cadence);
+    passed = cadence && level(1) > 61000 && level(1) < 67000 &&
+        level(3) > 65000 && level(3) < 72000 && level(0) < 2000 && level(2) < 2000;
+    record(0, 0, 0, 0, 0, cadence);
+    passed = passed && cadence && bins === 80'd0;
+    reset();
+    if (passed && bins === 80'd0 && frame_valid === 0)
+      $display("STUDENT_CHECKS PASS instrument_spectrum two-tone");
+    $finish;
+  end
+  initial begin #20000; $fatal(1,"Spectrum bench clock budget exceeded"); end
+endmodule

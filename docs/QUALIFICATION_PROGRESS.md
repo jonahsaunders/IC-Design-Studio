@@ -1,5 +1,14 @@
 # Chunks 1–12: progress and forecast
 
+**December 2, 2026 — Student Hub instrument design labs (EDU-01, EDU-02,
+EDU-05, EDU-06, EDU-10).** On experimental base `939b0f9`, five lessons
+connect VGA tone analysis, input hysteresis and debounce, a one-bit converter,
+layout-coupled ADC errors, and an EM-derived spiral filter. Two local numerical
+tests cover aperture-dependent codes and the filter response. Native RTL,
+desktop interaction, and live openEMS evidence remain separate acceptance
+checks. This lesson pass is estimated 85% complete with medium uncertainty.
+Process acceptance estimates carry forward.
+
 **November 29, 2026 — 3D layout viewer second pass (LAY-23).** On experimental
 base `7dbe902`, the viewer groups camera presets, exposes keyboard navigation,
 and gives the layer stack a hideable inspector. Camera framing persists during
