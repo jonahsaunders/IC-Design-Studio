@@ -326,6 +326,9 @@ def _hierarchy(p, c):
 
 def project(key):
     from . import student_layout_signoff as signoff
+    if key == 'spiral-filter':
+        from .student_instrument_physical import spiral_project
+        return spiral_project()
     if key in signoff.FIXTURES:
         return signoff.project(key)
     p = example('empty')
@@ -358,6 +361,11 @@ def project(key):
 
 def focus(p, lab, step):
     from . import student_layout_signoff as signoff
+    if lab == 'spiral-filter':
+        from .student_instrument_physical import spiral_focus
+        return spiral_focus(p, step)
+    if lab == 'clock-in-adc':
+        return focus(p, 'noise', step)
     if lab in signoff.LABS:
         return signoff.focus(p, lab, step)
     record = p.get('student_layout_study', {})
@@ -376,6 +384,8 @@ def focus(p, lab, step):
 
 def run_name(lab, step):
     from . import student_layout_signoff as signoff
+    if lab == 'clock-in-adc' and step in ('close', 'space'):
+        return 'Run ADC phase sweep'
     if lab in signoff.LABS:
         return signoff.run_name(lab, step)
     if lab in PROCESS and step in ('single', 'folded', 'tie'):
@@ -406,7 +416,7 @@ def prepare(p, lesson, step, tools):
         job = dict(project=clone(p), cell=cid, engine='physical', settings=settings)
         prepare_physical(job)
     else:
-        _checked_geometry(p, cid, lab)
+        _checked_geometry(p, cid, 'noise' if lab == 'clock-in-adc' else lab)
         analysis = (dict(type='op', corner='nominal') if lab == 'supply' else
                     dict(type='tran', stop='3n', step='5p', corner='nominal'))
         job = dict(project=clone(p), cell=cid, engine='builtin',
@@ -570,8 +580,8 @@ def _eco(p, cid, step):
     return {'Verified parent instances': 2, 'Shared connection': 'clk'}
 
 
-def _rc_result(p, lesson, step, rows):
-    from .student_hub import at, current_result
+def _rc_waveforms(p, lesson, step, rows):
+    from .student_hub import current_result
     lab = lesson['layout_lab']
     cid = focus(p, lab, step)
     candidates = [r for r in rows if r['job'].get('student_lesson') == lesson['id']
@@ -591,7 +601,14 @@ def _rc_result(p, lesson, step, rows):
         if wave != result[f'{case}_waveform'] or wave.get('design_hash') != design_digest(p):
             raise ValueError('The saved waveform differs from this design comparison.')
         waves.append(wave)
-    before, after = waves
+    return evidence, waves, result
+
+
+def _rc_result(p, lesson, step, rows):
+    from .student_hub import at
+    lab = lesson['layout_lab']
+    cid = focus(p, lab, step)
+    evidence, (before, after), _ = _rc_waveforms(p, lesson, step, rows)
     if lab == 'supply':
         drop = (at(before, 'supply') - at(after, 'supply')) * 1000
         if (step == 'baseline' and drop < 300) or (step == 'repair' and not 0 < drop <= 150):
@@ -627,7 +644,24 @@ def check(p, lesson, step, rows):
     lab = lesson['layout_lab']
     if lab in signoff.LABS:
         return signoff.check(p, lesson, step, rows)
+    if lab == 'spiral-filter':
+        from .student_instrument_physical import spiral_check
+        return dict(layout_study=spiral_check(p, step))
     cid = focus(p, lab, step)
+    if lab == 'clock-in-adc':
+        from .student_instrument_physical import phase_sweep
+        _checked_geometry(p, cid, 'noise')
+        evidence, (before, after), result = _rc_waveforms(p, lesson, step, rows)
+        extraction = Path(evidence['run']) / 'extraction.json'
+        if (not extraction.is_file() or
+                file_digest(extraction) != result['provenance'].get('extraction_sha256') or
+                json.loads(extraction.read_text(encoding='utf-8')) != result['extraction']):
+            raise ValueError('The saved coupling network is missing or changed. Run the phase sweep again.')
+        cell = _find(p, cid)
+        routes = {cell['name'] + suffix for suffix in ('_sense_route', '_clock_route')}
+        coupling_ff = math.fsum(c['value'] for c in result['extraction']['capacitors']
+                                if c['kind'] == 'coupling' and set(c['shapes']) == routes) * 1e15
+        return dict(**evidence, layout_study=phase_sweep(before, after, step, coupling_ff=coupling_ff))
     c = _find(p, cid)
     captured = {}
     if lab in PROCESS:

@@ -30,6 +30,7 @@ def review_course():
     from .getting_started import resource_root
     from . import student_arcade, student_beacon, student_extension, student_sequences, student_system_paths, student_testbench, student_workshops
     from .student_converter_course import review as converter_review
+    from .student_instrument_labs import teaching as instrument_teaching
 
     authored = json.loads((resource_root()/'examples/student-hub/lesson-review.json').read_text(encoding='utf8'))
     embedded = {lesson['id']: student_beacon.teaching(lesson['vga_lesson']) for lesson in student_beacon.lessons()}
@@ -37,6 +38,7 @@ def review_course():
     authored_lessons = (student_sequences.lessons() + student_extension.lessons()
                         + student_system_paths.lessons() + student_arcade.lessons() + student_workshops.lessons())
     embedded.update({lesson['id']: sequence_teaching(lesson) for lesson in authored_lessons})
+    embedded.update(instrument_teaching())
     for key, note in embedded.items():
         authored.setdefault(key, {'exercise': note['try_next'], 'evidence': note['artifact']})
     authored.update(converter_review())
@@ -146,6 +148,9 @@ def mode_source():
 
 
 def lesson_practice(lesson, author_id=None):
+    from . import student_instrument_labs
+    if lesson.get('instrument_lab'):
+        return student_instrument_labs.practice(lesson)
     if lesson.get('converter_route'):
         from .student_converter_course import practice
         return practice(lesson)
@@ -266,6 +271,7 @@ def study_guide(data):
     from .student_layout_labs import course
     from .student_signal_labs import course as signal_course
     from . import student_beacon, student_standard_cells, student_testbench
+    from .student_instrument_labs import teaching as instrument_teaching
     content = json.loads((resource_root()/'examples/student-hub/study-guide.json').read_text(encoding='utf-8'))
     ids = {lesson['id'] for lesson in data['lessons']}
     content['lessons'].update({'l-' + unit['id']: unit['teaching'] for unit in course() if 'l-' + unit['id'] in ids})
@@ -278,6 +284,7 @@ def study_guide(data):
                                for lesson in data['lessons'] if lesson.get('standard_cell')})
     content['lessons'].update({lesson['id']: sequence_teaching(lesson)
                                for lesson in data['lessons'] if lesson.get('sequence_material')})
+    content['lessons'].update({key: note for key, note in instrument_teaching().items() if key in ids})
     if set(content['lessons']) != ids:
         raise ValueError('Every lesson needs teaching material in the study guide.')
     for note in content['lessons'].values():

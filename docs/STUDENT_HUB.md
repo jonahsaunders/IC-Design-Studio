@@ -1,6 +1,6 @@
 # Student Hub
 
-Open the **Student Hub** tab beside **Design** in IC Design Studio. The Hub has **328 distinct lessons across eleven worlds**, including eight CMOS inverter stages that repeat for each supported PDK revision. Choose **Map** to explore the worlds or **List** to browse them. Both views share your progress, search, and lesson prerequisites. Filter by difficulty, progress, or the tools available on this computer.
+Open the **Student Hub** tab beside **Design** in IC Design Studio. The Hub has **333 distinct lessons across eleven worlds**, including eight CMOS inverter stages that repeat for each supported PDK revision. Choose **Map** to explore the worlds or **List** to browse them. Both views share your progress, search, and lesson prerequisites. Filter by difficulty, progress, or the tools available on this computer.
 
 ![Student Hub in Map view with eleven worlds, including Standard Cells and Testbenches](images/student-hub/world-map.jpg)
 
@@ -172,7 +172,9 @@ Each entry describes the task and the evidence to keep. Expand a group and selec
 
 ### Digital
 
-107 lessons.
+109 lessons.
+
+The [Instrument design labs](STUDENT_INSTRUMENT_LABS.md) include [Build a VGA spectrum analyzer](STUDENT_INSTRUMENT_LABS.md#build-a-vga-spectrum-analyzer) and [One press, one move](STUDENT_INSTRUMENT_LABS.md#one-press-one-move).
 
 <details>
 <summary>RTL to layout evidence · 1 lesson</summary>
@@ -515,7 +517,9 @@ Each entry describes the task and the evidence to keep. Expand a group and selec
 
 ### Mixed Signal
 
-34 lessons.
+35 lessons.
+
+[Build a one-bit ADC](STUDENT_INSTRUMENT_LABS.md#build-a-one-bit-adc) connects a first-order loop to a fixed-point decimator and a quantization-error FFT.
 
 <details>
 <summary>Core lessons · 5 lessons</summary>
@@ -649,7 +653,9 @@ Each entry describes the task and the evidence to keep. Expand a group and selec
 
 ### Layout
 
-33 lessons.
+35 lessons.
+
+The [Instrument design labs](STUDENT_INSTRUMENT_LABS.md) add [Who put the clock in my ADC?](STUDENT_INSTRUMENT_LABS.md#who-put-the-clock-in-my-adc) and [Build a filter around a spiral you drew](STUDENT_INSTRUMENT_LABS.md#build-a-filter-around-a-spiral-you-drew).
 
 <details>
 <summary>Core lessons · 25 lessons</summary>

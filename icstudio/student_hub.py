@@ -44,8 +44,9 @@ def difficulty_map():
     from .student_arcade import difficulty as arcade_difficulty
     from .student_workshops import difficulty as workshop_difficulty
     from .student_converter_course import difficulty as converter_difficulty
+    from .student_instrument_labs import difficulty as instrument_difficulty
     return {**labels, **difficulty(), **system_difficulty(), **arcade_difficulty(),
-            **workshop_difficulty(), **converter_difficulty()}
+            **workshop_difficulty(), **converter_difficulty(), **instrument_difficulty()}
 
 
 def difficulty_for(key):
@@ -77,6 +78,8 @@ def curriculum():
     data['lessons'].extend(arcade_lessons())
     from .student_workshops import lessons as workshop_lessons
     data['lessons'].extend(workshop_lessons())
+    from .student_instrument_labs import lessons as instrument_lessons
+    data['lessons'].extend(instrument_lessons())
     from .student_loop_study import add_checkpoints
     add_checkpoints(data['lessons'])
     for lesson in data['lessons']:
@@ -166,6 +169,8 @@ def checker_stamp():
                    file_digest(Path(__file__).with_name('student_workshop_benches.py')),
                    file_digest(Path(__file__).with_name('student_workshop_models.py')),
                    file_digest(Path(__file__).with_name('student_workshop_package.py')),
+                   file_digest(Path(__file__).with_name('student_instrument_labs.py')),
+                   file_digest(Path(__file__).with_name('student_instrument_physical.py')),
                    file_digest(Path(__file__).with_name('student_digital_sequence.py')),
                    file_digest(Path(__file__).with_name('student_sequence_checks.py')),
                    file_digest(Path(__file__).with_name('student_loop_study.py'))])
@@ -322,13 +327,15 @@ def tools_for_lesson(lesson):
             or (lesson.get('standard_cell') and lesson['standard_cell']!='abutment')
             or lesson.get('analog_project') or stage in ('dc','transient','handoff') or mixed or experiment in ('adc', 'pvt')):
         requirements.append('ngspice')
-    if lesson['path']=='digital' or mixed:
+    if lesson['path']=='digital' or mixed or any(rule.get('type') == 'digital' for rule in kinds):
         requirements.append('Icarus Verilog')
     if lesson.get('vga_lesson') or lesson.get('arcade_game') or lesson.get('vga_workshop'):
         requirements.append('VGA Playground assets for live preview')
     if stage in ('drc','lvs','handoff') or lesson.get('layout_lab') in PROCESS or any(
             s['id']=='post-layout' for s in lesson['steps']):
         requirements.append('Matching process verification decks and physical tools')
+    if lesson.get('layout_lab') == 'spiral-filter':
+        requirements.append('openEMS with the included teaching stack')
     return tuple(requirements)
 
 
