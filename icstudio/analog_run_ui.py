@@ -86,6 +86,15 @@ class RunInspector(QDialog):
             if index is not None:self.select_device(index);self.devices.selectRow(index);self.tabs.setCurrentIndex(0);self.note.setText(definition['name']+' · '+self.note.text());return
         if definition.get('stage') in ('schematic','post-layout'):
             self.physical_wave(definition['stage'])
+        from .case_tuning import loop_wave
+        loop=loop_wave(self.row['job'],self.wave,definition)
+        if loop:
+            self.tabs.setCurrentIndex(0);self.plot.set_result(loop,['Loop gain'])
+            self.plot.markers=[]
+            for crossing in loop['diagnostics']['unity_crossings']:
+                self.plot.add_marker('X',crossing['frequency_Hz'],0,'Loop gain')
+            self.note.setText('Loop gain with the measured unity crossings marked.')
+            return
         probes=[]
         if definition.get('expression'):
             tree=ast.parse(definition['expression'],mode='eval')

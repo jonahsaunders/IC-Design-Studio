@@ -1,5 +1,5 @@
 """Inspect immutable simulations of a fixture and compare matching signals."""
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt,QTimer
 from PySide6.QtWidgets import (QDialog,QVBoxLayout,QComboBox,QLabel,QFormLayout,QLineEdit,
     QDialogButtonBox,QTableWidgetItem)
 from .analog_widgets import table,actions
@@ -15,14 +15,29 @@ class FixtureResults(QDialog):
         self.baseline=QComboBox();root.addWidget(QLabel('Reference run for overlay'));root.addWidget(self.baseline)
         self.note=QLabel();self.note.setWordWrap(True);root.addWidget(self.note)
         actions(root,[('Inspect waveform',self.inspect),('Sweep measurements…',lambda:self.review(False)),('Compare revisions…',lambda:self.review(True)),('Waveform calculator…',self.calculator),('Overlay with reference',self.overlay),('Refresh',self.refresh)],self.call)
+        self.detail=QVBoxLayout();root.addLayout(self.detail);self.detail_key=None
+        self.timer=QTimer(self);self.timer.setSingleShot(True);self.timer.setInterval(180)
+        self.timer.timeout.connect(self.refresh)
+        self.studio.run_manager.changed.connect(self.schedule)
+        self.table.currentItemChanged.connect(lambda *_:self.call(self.inspect) if self.table.currentItem() else self.reset_detail())
         self.table.itemActivated.connect(lambda *_:self.call(self.inspect));self.refresh()
 
     def call(self,fn):
-        try:fn()
+        try:return fn()
         except Exception as exc:self.note.setText(str(exc))
+
+    def schedule(self):
+        if self.isVisible() and not self.timer.isActive():self.timer.start()
+
+    def reset_detail(self):
+        while self.detail.count():
+            widget=self.detail.takeAt(0).widget();widget.hide();widget.deleteLater()
+        self.detail_key=None
 
     def refresh(self):
         from .test_plans import condition_key,condition_name
+        item=self.table.currentItem();selected=item.data(Qt.UserRole) if item else None
+        self.table.blockSignals(True)
         self.table.setSortingEnabled(False);self.table.setRowCount(0)
         previous=self.baseline.currentData();self.baseline.clear()
         for row in self.studio.run_manager.rows:
@@ -42,8 +57,13 @@ class FixtureResults(QDialog):
                     item.setToolTip(m.get('error','') or m.get('unit',''));self.table.setItem(i,j,item)
         self.table.setSortingEnabled(True)
         if previous:self.baseline.setCurrentIndex(max(0,self.baseline.findData(previous)))
-        if self.table.rowCount():self.table.selectRow(0)
+        if self.table.rowCount():
+            i=next((i for i in range(self.table.rowCount()) if self.table.item(i,0).data(Qt.UserRole)==selected),0)
+            self.table.setCurrentCell(i,0)
+        self.table.blockSignals(False)
         self.note.setText('' if self.table.rowCount() else 'No saved runs for this fixture yet.')
+        if self.table.currentItem() and self.isVisible():self.call(self.inspect)
+        elif not self.table.rowCount():self.reset_detail()
 
     def selected(self):
         item=self.table.currentItem()
@@ -54,11 +74,22 @@ class FixtureResults(QDialog):
     def inspect(self):
         from .analog_run_ui import RunInspector
         row,name=self.selected()
-        self.viewer=RunInspector(self.studio,row);self.viewer.show()
-        bench=next((b for b in row['job']['project'].get('testbenches',[]) if b['id']==row['job']['settings'].get('testbench')),None)
-        if bench:
-            spec=next((m for m in bench.get('measurements',[])+bench.get('outputs',[]) if m['name']==name),None)
-            if spec:self.viewer.call(lambda:self.viewer.focus_requirement(spec))
+        if not row.get('result'):
+            self.reset_detail();self.note.setText(row['state']);return
+        identity=(row['id'],name)
+        if self.detail_key==identity:
+            self.viewer.show()
+            return self.viewer
+        self.reset_detail()
+        from .test_plans import requirements
+        from .case_tuning_ui import CaseTuner
+        self.viewer=RunInspector(self.studio,row)
+        self.viewer.setParent(self,Qt.Widget);self.viewer.setMinimumSize(320,260)
+        spec=next((m for m in requirements(row['job']) if m['name']==name),None)
+        if spec:self.viewer.call(lambda:self.viewer.focus_requirement(spec))
+        self.tuner=CaseTuner(self,row,spec or {'name':'Waveform'},self.viewer)
+        self.detail.addWidget(self.tuner);self.detail.addWidget(self.viewer)
+        self.detail_key=identity
         return self.viewer
 
     def review(self,comparison=False):

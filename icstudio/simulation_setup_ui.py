@@ -27,7 +27,12 @@ class SimulationSetup(QDialog):
         actions(layout,[('Copy from schematic',self.copy_variables),('Add variable',lambda:self.variable_row('','')),
                         ('Bind fixture load to variable…',self.bind_load),('Save variables',self.save_variables)],self.call)
         self.note=QLabel();self.note.setWordWrap(True);root.addWidget(self.note)
-        actions(root,[('Netlist and Run',self.run),('Create PVT / sweep plan…',self.plan),('Results…',self.results),('Close',self.close)],self.call,'Netlist and Run')
+        from .setup_results_ui import FixtureResults
+        from .analog_widgets import scroll
+        self.history=FixtureResults(self,None);self.history.setWindowFlags(Qt.Widget)
+        self.result_page=scroll(self.history);self.tabs.addTab(self.result_page,'Results')
+        self.tabs.currentChanged.connect(lambda *_:self.history.refresh() if self.tabs.currentWidget() is self.result_page else None)
+        actions(root,[('Netlist and Run',self.run),('Create PVT / sweep plan…',self.plan),('Close',self.close)],self.call,'Netlist and Run')
         self.run_key=QShortcut(QKeySequence('F5'),self);self.run_key.setContext(Qt.WidgetWithChildrenShortcut);self.run_key.activated.connect(lambda:self.call(self.run))
         self.fixtures.currentIndexChanged.connect(self.refresh_analyses)
         self.analyses.itemChanged.connect(self.enabled_changed)
@@ -55,6 +60,8 @@ class SimulationSetup(QDialog):
         self.refresh_analyses()
 
     def refresh_analyses(self,*_):
+        if self.history.fixture!=self.fixtures.currentData():
+            self.history.fixture=self.fixtures.currentData();self.history.reset_detail();self.history.refresh()
         self.rows=[b for b in self.studio.project.get('testbenches',[]) if b['bench_cell']==self.fixtures.currentData()]
         self.analyses.blockSignals(True);self.analyses.setRowCount(len(self.rows))
         for i,b in enumerate(self.rows):
@@ -204,5 +211,4 @@ class SimulationSetup(QDialog):
         dlg.raise_()
 
     def results(self):
-        from .setup_results_ui import FixtureResults
-        self.history=FixtureResults(self,self.fixture()['id']);self.history.show()
+        self.tabs.setCurrentWidget(self.result_page);self.history.refresh()

@@ -7,8 +7,8 @@ from .wave_functions import axis, interpolate
 
 def coordinates(labels):
     axes = {k:labels[k] for k in ('corner','temperature','voltage','trial','seed') if labels.get(k) is not None}
-    if labels.get('sweep'):
-        axes['variable '+labels['sweep']] = labels['sweep_value']
+    from .plan_sweeps import coordinates as sweep_coordinates
+    axes.update(('variable '+name, value) for name,value in sweep_coordinates(labels).items())
     return axes
 
 

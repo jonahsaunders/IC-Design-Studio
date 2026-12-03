@@ -78,7 +78,8 @@ class StatisticsReport(QDialog):
         report=self.campaign.statistics()
         if report is None:self.note.setText('This deterministic PVT campaign has no statistical trials.');return
         self.note.setText(report['scope']+f" Seed {report['seed']}. Unresolved simulations and measurement errors remain explicit; yield and confidence are withheld until every trial resolves.")
-        rows=[('All tests and PVT conditions',report['joint'])]+[(f"{r['corner']} / {r['temperature']:g} °C"+(f" / {r['voltage']:g} V" if r['voltage'] is not None else ''),r) for r in report['pvt']]
+        from .test_plans import condition_key,condition_name
+        rows=[('All tests and PVT conditions',report['joint'])]+[(condition_name(condition_key(r)),r) for r in report['pvt']]
         self.table.setRowCount(len(rows))
         for i,(name,row) in enumerate(rows):
             interval=row['confidence_95'];fraction=row['pass_fraction']
