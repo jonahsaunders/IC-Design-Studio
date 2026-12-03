@@ -30,12 +30,12 @@ jobs:
             requirements-qualification.txt
       - name: Check application, runner and test syntax before installing dependencies
         run: python -c "from scripts.ci_feedback import check_syntax; print(check_syntax(), 'Python sources compiled')"
-      - name: Install desktop libraries
+      - name: Install desktop libraries and RTL simulator
         if: runner.os == 'Linux'
         run: |
           install_desktop_libraries() {
             sudo apt-get -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 update --error-on=any &&
-              sudo apt-get -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 install -y --no-install-recommends libegl1 libopengl0
+              sudo apt-get -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 install -y --no-install-recommends libegl1 libopengl0 iverilog
           }
           if ! install_desktop_libraries; then
             # Keep Ubuntu's configured suites and signing key and switch only the mirror.

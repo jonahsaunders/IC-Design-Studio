@@ -1828,6 +1828,8 @@ class LessonGuide(QDockWidget):
         self.flush();self.require_idle();s=self.studio
         lab=self.lesson['layout_lab'];step=self.active_step['id']
         cid=focus(s.project,lab,step)
+        if (lab,step)==('spiral-filter','candidate'):
+            return open_form(self,'spiral',step,cid)
         if (lab,step) in ACTIONS:
             open_form(self,lab,step,cid)
         elif (lab,step)==('access','access'):
@@ -1842,7 +1844,7 @@ class LessonGuide(QDockWidget):
             choice,ok=QInputDialog.getItem(self,'Edit input ports','Physical position of inp',
                                            ['Upper · Y = +4 µm','Lower · Y = −4 µm'],1,False)
             if ok:s.commit(lambda p:set_input_ports(p,cid,choice.startswith('Upper')),'Reassign input ports')
-        elif lab=='noise' and step=='space':
+        elif lab in ('noise','clock-in-adc') and step=='space':
             distance,ok=QInputDialog.getDouble(self,'Set clock spacing','Centerline separation (µm)',1.4,1.4,8,3)
             if ok:s.commit(lambda p:set_clock_spacing(p,cid,round(distance*200)*5),'Move clock route')
         elif lab=='eco' and step=='update':
@@ -2191,7 +2193,9 @@ class LessonGuide(QDockWidget):
             step=self.active_step['id'];title=run_name(lab,step)
             self.controls['Run lesson'].setVisible(bool(title));self.controls['Run lesson'].setText(title)
             action={('fold','folded'):'Generate device layout',('lvs','swap'):'Edit input ports…',
-                    ('eco','update'):'Review layout update…',('noise','space'):'Set clock spacing…'}.get((lab,step))
+                    ('eco','update'):'Review layout update…',('noise','space'):'Set clock spacing…',
+                    ('clock-in-adc','space'):'Set clock spacing…',
+                    ('spiral-filter','candidate'):'Tune candidate coil…'}.get((lab,step))
             if (lab,step) in ACTIONS:action=ACTIONS[lab,step]+'…'
             if bound and (lab,step)==('access','access') and missing_prerequisites(self.hub.portfolio.state,self.lesson,self.hub.data):
                 action='Use compact practice layout'

@@ -1,5 +1,40 @@
 # Chunks 1–12: progress and forecast
 
+**December 3, 2026 — Experimental branch integration.** The Student Hub labs
+(`3703f4f`) and analog iteration and PDK porting (`40ca9d6`) share the
+experimental target. Both PR heads passed the Windows and Ubuntu GUI jobs
+and the macOS measurement review. Both hosted contract runs failed the GF180
+density source binding. They reported `layout_3d.py` on the Student Hub head
+and `analysis_plan.py` on the analog head. The existing density evidence
+remains tied to its recorded revision. Rerun the locked GF180 density
+qualification against the integrated source to establish fresh evidence.
+The estimates below carry forward.
+[Student Hub CI](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/46899709708) · [Analog CI](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/46900980895)
+
+**December 2, 2026 — Student and instructor review of the instrument labs
+(EDU-01, EDU-02, EDU-05, EDU-06, EDU-10).** On draft base `5b0e57b`,
+Challenge mode states measurable targets and Guided mode starts from a
+prediction and a baseline. The RTL benches report named measurements and
+check restart, exact qualification latency and stalled decimation. The
+physical checks require residual extracted coupling and matched EM fixture
+settings. The instructor guide pairs each measured artifact with a reasoning
+question. The three local model and guide checks passed. Interactive desktop
+and live openEMS acceptance are still pending. Qualification remains an
+estimated 85% with medium uncertainty.
+
+**December 2, 2026 — Student Hub instrument design labs (EDU-01, EDU-02,
+EDU-05, EDU-06, EDU-10).** On experimental base `939b0f9`, five lessons
+connect VGA tone analysis, input hysteresis and debounce, a one-bit converter,
+layout-coupled ADC errors, and an EM-derived spiral filter. Two local numerical
+tests cover aperture-dependent codes and the filter response. On PR head
+`5b0e57b`, all six instrument checks passed on Ubuntu with native Icarus. Five
+passed on Windows, where Icarus was unavailable. The larger contract suite
+still reports the pre-existing GF180 density source mismatch for
+`layout_3d.py`. Interactive lessons and a live openEMS solve are still pending.
+This lesson pass is estimated 85% complete with medium uncertainty. Process
+acceptance estimates carry forward.
+[Hosted source feedback](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/46897953808)
+
 **December 2, 2026 — Analog iteration and schematic PDK porting.** From
 experimental base `939b0f9`, Simulation Setup and the test matrix support
 isolated tuning, baseline overlays and undoable application of a trial.

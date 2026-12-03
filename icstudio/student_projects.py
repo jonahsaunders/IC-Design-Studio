@@ -94,6 +94,9 @@ DIGITAL["spi_register"] = SPI_REGISTER
 
 def digital_project(kind):
     from . import student_beacon
+    if kind.startswith('instrument_'):
+        from .student_instrument_labs import project
+        return project(kind.removeprefix('instrument_'), repaired=True)
     if kind == student_beacon.STARTER:
         return student_beacon.project()
     from .student_digital_sequence import LABS, project as sequence_project
@@ -217,7 +220,8 @@ def lesson_workspace(project, lesson, step):
         return focus(project, lesson['signal_lab'], step), 'schematic'
     if lesson.get('layout_lab'):
         from .student_layout_labs import focus
-        return focus(project, lesson['layout_lab'], step), 'layout'
+        view = 'schematic' if (lesson['layout_lab'], step) == ('spiral-filter', 'compare') else 'layout'
+        return focus(project, lesson['layout_lab'], step), view
     if starter == 'layout-decisions':
         from .student_layout_decisions import focus
         return focus(project, step), 'layout'
@@ -235,6 +239,9 @@ def lesson_workspace(project, lesson, step):
 
 
 def _create(starter):
+    if starter.startswith('instrument-'):
+        from .student_instrument_labs import STARTER, project
+        return project(starter.removeprefix(STARTER))
     if starter.startswith('workshop-rtl-'):
         from .student_workshops import project
         return project(starter.removeprefix('workshop-rtl-'))
