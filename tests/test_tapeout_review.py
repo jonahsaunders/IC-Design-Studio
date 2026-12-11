@@ -48,6 +48,8 @@ class ReportTests(unittest.TestCase):
         for rc in ('min', 'nom', 'max'):
             self.put(review.SUB+top+'.'+rc+'.spef', f'*DESIGN "{top}"\n')
         metrics = [f'{name},0' for name in review.COUNTS]
+        for name in review.ELECTRICAL:
+            metrics.extend(f'{name}__corner:{c},0' for c in review.CORNERS)
         for name in review.SLACK:
             metrics.append(f'{name},0.03')
             metrics.extend(f'{name}__corner:{c},0.03' for c in review.CORNERS)
@@ -79,6 +81,15 @@ class ReportTests(unittest.TestCase):
         errors = self.run_review()['blockers'][0]
         self.assertIn('max_slew', errors)
         self.assertIn('max_ss', errors)
+
+    def test_missing_electrical_corner_and_individual_supply_violation(self):
+        data = self.metrics.read_text().replace('design__power_grid_violation__count__net:VPWR,0',
+                                                'design__power_grid_violation__count__net:VPWR,1')
+        self.metrics.write_text(data.replace('design__max_fanout_violation__count__corner:min_ff_n40C_1v95,0', ''))
+        self.bind()
+        errors = self.run_review()['blockers'][0]
+        self.assertIn('VPWR', errors)
+        self.assertIn('min_ff', errors)
 
     def test_reports_must_be_unchanged_from_the_same_run(self):
         self.gate.write_text('<testsuite/>')

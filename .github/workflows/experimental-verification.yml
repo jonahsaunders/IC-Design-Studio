@@ -6,6 +6,9 @@ on:
     paths:
       - '.github/workflows/experimental-verification.yml'
       - 'icstudio/*review*.py'
+      - 'icstudio/ai_entry_points.py'
+      - 'icstudio/design_workflow.py'
+      - 'icstudio/engineering_workspace.py'
       - 'icstudio/workspace_profiles.py'
       - 'icstudio/run_archive.py'
       - 'icstudio/tapeout*.py'
@@ -35,7 +38,12 @@ jobs:
           python-version: '3.12'
       - if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
+          # Only the Ubuntu repositories supply these dependencies.
+          if test -s /etc/apt/sources.list.d/ubuntu.sources; then
+            sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update
+          else
+            sudo apt-get update
+          fi
           sudo apt-get install -y libegl1 libopengl0 iverilog ngspice
       - run: python -m pip install -r requirements.txt -r requirements-qualification.txt
       - run: python -m unittest tests.test_run_integrity tests.test_analog_iteration tests.test_test_plans tests.test_tapeout tests.test_tapeout_review tests.test_gf180_fill_closure tests.test_pdk_qualification_matrix tests.test_two_stage_opamp tests.test_amplifier_review tests.test_ci_feedback tests.test_gf180_density_acceptance
@@ -45,7 +53,7 @@ jobs:
         run: |
           python tests/gui_analog_iteration.py
           python tests/gui_analog_workspace.py --out build/experimental-workspace
-          python tests/gui_run_lifecycle015.py --output build/experimental-history
+      - run: python tests/gui_run_lifecycle015.py --output build/experimental-history
   contracts:
     if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[uart-only]')
     runs-on: ubuntu-24.04
@@ -56,7 +64,12 @@ jobs:
         with:
           python-version: '3.12'
       - run: |
-          sudo apt-get update
+          # Only the Ubuntu repositories supply these dependencies.
+          if test -s /etc/apt/sources.list.d/ubuntu.sources; then
+            sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update
+          else
+            sudo apt-get update
+          fi
           sudo apt-get install -y libegl1 libopengl0 iverilog
           python -m pip install -r requirements.txt -r requirements-qualification.txt
       - run: python scripts/ci_feedback.py --group contracts
@@ -77,7 +90,12 @@ jobs:
           python-version: '3.12'
       - name: Install physical engines and Python dependencies
         run: |
-          sudo apt-get update
+          # Only the Ubuntu repositories supply these dependencies.
+          if test -s /etc/apt/sources.list.d/ubuntu.sources; then
+            sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update
+          else
+            sudo apt-get update
+          fi
           sudo apt-get install -y build-essential pkg-config m4 tcl-dev tk-dev libx11-dev libxrender-dev libxpm-dev libcairo2-dev libglu1-mesa-dev ngspice klayout xschem libegl1 libopengl0
           python -m pip install -r requirements.txt
       - run: python scripts/build_physical_engines.py --output build/physical-engines

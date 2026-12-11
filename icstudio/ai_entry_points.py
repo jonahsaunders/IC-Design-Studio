@@ -28,7 +28,9 @@ def context_menu(widget, resolve, ask, follow=None):
 def row_for_result(studio, result):
     if result:
         for row in reversed(studio.run_manager.rows):
-            if row.get('result') is result:
+            # Unopened runs cannot be the displayed waveform. Accessing
+            # SavedRun.get would load them all on every result_changed.
+            if 'result' in row and row['result'] is result:
                 return row
         keys = ('project_id','cell_id','design_hash','created','deck_hash')
         if result.get('created') and result.get('design_hash'):

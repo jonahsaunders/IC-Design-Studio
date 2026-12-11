@@ -72,9 +72,13 @@ def junit(path, required):
 
 CORNERS = {f'{rc}_{pvt}' for rc in ('min', 'nom', 'max')
            for pvt in ('ss_100C_1v60', 'tt_025C_1v80', 'ff_n40C_1v95')}
-COUNTS = {'magic__drc_error__count', 'design__lvs_error__count', 'route__drc_errors',
-          'design__max_slew_violation__count', 'design__max_cap_violation__count',
-          'timing__setup_vio__count', 'timing__hold_vio__count'}
+ELECTRICAL = {'design__max_' + name + '_violation__count' for name in ('slew', 'cap', 'fanout')}
+COUNTS = ELECTRICAL | {
+    'magic__drc_error__count', 'design__lvs_error__count', 'route__drc_errors',
+    'timing__setup_vio__count', 'timing__hold_vio__count',
+    'antenna__violating__nets', 'antenna__violating__pins', 'design__power_grid_violation__count',
+    'design__power_grid_violation__count__net:VPWR', 'design__power_grid_violation__count__net:VGND',
+}
 SLACK = {'timing__' + mode + '__ws' for mode in ('setup', 'hold')}
 
 
@@ -86,8 +90,7 @@ def timings(path):
                 continue
             key = line[0]
             kind = key.split('__corner:')[0]
-            if kind not in COUNTS | SLACK | {'antenna__violating__nets', 'design__power_grid_violation__count',
-                                             'timing__setup__wns', 'timing__hold__wns'}:
+            if kind not in COUNTS | SLACK | {'timing__setup__wns', 'timing__hold__wns'}:
                 continue
             require(len(line) == 2 and key not in rows, 'Invalid metric ' + key)
             value = float(line[1])
@@ -98,7 +101,8 @@ def timings(path):
             elif value != 0:
                 problems.append(f'{key} is {value:g}')
             rows[key] = value
-    missing = (COUNTS | SLACK | {base + '__corner:' + c for c in CORNERS for base in SLACK}) - rows.keys()
+    required = {base + '__corner:' + c for c in CORNERS for base in SLACK | ELECTRICAL}
+    missing = (COUNTS | SLACK | required) - rows.keys()
     if missing:
         problems.append('Missing final metrics ' + ', '.join(sorted(missing)))
     require(not problems, '. '.join(problems))
