@@ -357,8 +357,11 @@ class EngineeringDock(QDockWidget):
         if (self.trial is not trial or self.selected_plan()!=trial['plan'] or
                 trial['locked']!=set(s.layout.locked_layers) or trial['length']!=self.length.text().strip()):
             raise ValueError('Preview changed while preparing. No jobs started.')
-        s.commit(lambda p:design.install(p,trial['source'],trial['candidate'],trial['signature']),
-                 'Update matched M1/M2 and attached layout')
+        # The isolated candidate already includes the checked connectivity.
+        # Generic schematic commits regenerate wire labels on unrelated cells.
+        if not s.capture_commit(lambda p:design.install(p,trial['source'],trial['candidate'],trial['signature']),
+                                'Update matched M1/M2 and attached layout'):
+            raise ValueError('Resolve pending editor changes. No jobs started.')
         if design_digest(s.project)!=design_digest(future):
             raise ValueError('The editor differs from the prepared revision. No jobs started.')
         self.trial=None
@@ -483,7 +486,9 @@ class EngineeringDock(QDockWidget):
         signature=design_digest(candidate)
         if QMessageBox.question(self,'Review placement',' → '.join(order)+'\nApply placement and inspect the connections?',
                 QMessageBox.Yes|QMessageBox.No,QMessageBox.No)==QMessageBox.Yes:
-            s.commit(lambda p:design.install(p,original,candidate,signature),'Arrange '+pattern.lower()+' units')
+            if not s.capture_commit(lambda p:design.install(p,original,candidate,signature),
+                                    'Arrange '+pattern.lower()+' units'):
+                raise ValueError('Resolve pending editor changes before arranging units.')
             s.check_linked_layout()
             s.layout.fit()
 

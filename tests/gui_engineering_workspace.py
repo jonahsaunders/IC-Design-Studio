@@ -76,6 +76,21 @@ with tempfile.TemporaryDirectory() as tmp:
         assert s.selection
         dock.net()
         assert s.net
+        # Compare with the editor's loaded cells, which include migrated
+        # schematic wiring. The generator's pre-load project has no such data.
+        loaded_cells=model.digest(s.project['cells'])
+        if len(sys.argv)!=2:
+            from icstudio import engineering_design as design
+            initial=model.design_digest(s.project)
+            candidate=design.pair_trial(s.project,cid,'1.1u')
+            signature=model.design_digest(candidate)
+            future=model.clone(candidate)
+            future['revision']=s.history.serial+1
+            assert s.capture_commit(lambda p:design.install(p,initial,candidate,signature),'Trial geometry')
+            assert model.design_digest(s.project)==model.design_digest(future), [
+                name for name in future if s.project.get(name)!=future[name]]
+            s.undo()
+            assert model.digest(s.project['cells'])==loaded_cells
         if len(sys.argv)==2:
             dock.tabs.setCurrentIndex(1)
             captured=model.design_digest(s.project)
@@ -120,7 +135,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 assert applied!=captured
                 assert all(j['settings']['type']=='silicon' and j['case']['base_design_hash']==applied for j in queued)
                 s.undo()
-                assert s.project['cells']==project['cells']
+                assert model.digest(s.project['cells'])==loaded_cells
             print('PASS · Blocked last point preserved original, 108 physical jobs prepared with queue intercepted, single undo')
         s.result=dict(x=[1e6,2e6],rf_network=dict(matrices={'S':{
             key:[[v,0.0]]*2 for key,v in [('S11',0),('S12',.05),('S21',2.),('S22',0)]}}))
