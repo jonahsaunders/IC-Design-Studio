@@ -34,12 +34,14 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libegl1 libopengl0 iverilog ngspice
       - run: python -m pip install -r requirements.txt -r requirements-qualification.txt
-      - run: python -m unittest tests.test_run_integrity tests.test_analog_iteration tests.test_test_plans tests.test_tapeout tests.test_gf180_fill_closure tests.test_pdk_qualification_matrix tests.test_two_stage_opamp
+      - run: python -m unittest tests.test_run_integrity tests.test_analog_iteration tests.test_test_plans tests.test_tapeout tests.test_tapeout_review tests.test_gf180_fill_closure tests.test_pdk_qualification_matrix tests.test_two_stage_opamp tests.test_ci_feedback tests.test_gf180_density_acceptance
       - if: runner.os == 'Linux'
         env:
           ICSTUDIO_TEST_NGSPICE: /usr/bin/ngspice
         run: python tests/gui_analog_iteration.py
   amplifier:
+    # The full before/after ECO run takes much longer than desktop checks.
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[verify-rc]')
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:

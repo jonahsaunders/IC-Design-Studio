@@ -7,7 +7,7 @@ from . import digital_design, tapeout
 from .model import clone
 
 
-def export_source_dialog(studio):
+def source_snapshot(studio):
     project = studio.project
     window = getattr(studio, '_digital_window', None)
     cell_id = studio.cid
@@ -21,6 +21,59 @@ def export_source_dialog(studio):
         project = clone(project)
         digital_design.set_config(project, cell_id, config)
     tapeout.uart_inputs(project, cell_id)
+    return project, cell_id, uses_draft
+
+
+def review_results_dialog(studio):
+    import json
+    from PySide6.QtWidgets import QPlainTextEdit
+    from .model import atomic_write
+    from .tapeout_review import review
+    from pathlib import Path
+
+    package, _ = QFileDialog.getOpenFileName(studio, 'Choose the original UART source ZIP', '', 'ZIP (*.zip)')
+    if not package:
+        return
+    folder = QFileDialog.getExistingDirectory(studio, 'Select the extracted studio-uart-review folder')
+    if not folder:
+        return
+    project, cell_id, draft = source_snapshot(studio)
+    report = review(project, package, folder, cell_id)
+    data = json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False)
+    dialog = QDialog(studio)
+    dialog.setWindowTitle('Tiny Tapeout results')
+    dialog.resize(720, 530)
+    layout = QVBoxLayout(dialog)
+    summary = QLabel()
+    summary.setTextFormat(Qt.TextFormat.PlainText)
+    summary.setWordWrap(True)
+    status = 'Blocked' if report['blockers'] else 'Local checks passed'
+    summary.setText(status + (' · Includes unapplied RTL edits' if draft else '') +
+                    ' · Verify provenance in Actions. Shuttle acceptance is pending.')
+    layout.addWidget(summary)
+    detail = QPlainTextEdit()
+    detail.setReadOnly(True)
+    detail.setPlainText(('\n'.join(report['blockers']) + '\n\n' if report['blockers'] else '') + data)
+    layout.addWidget(detail)
+    buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Close)
+    buttons.rejected.connect(dialog.reject)
+    def save():
+        path, _ = QFileDialog.getSaveFileName(dialog, 'Save review', 'uart-review.json', 'JSON (*.json)')
+        if path:
+            dest = Path(path).resolve()
+            if (dest.is_relative_to(Path(folder).resolve()) or dest == Path(package).resolve()
+                    or (studio.path and dest == Path(studio.path).resolve())):
+                raise ValueError('Choose a new file outside the evidence folder.')
+            atomic_write(dest, data)
+            dialog.accept()
+    buttons.accepted.connect(lambda: studio.guard(save))
+    layout.addWidget(buttons)
+    dialog.exec()
+
+
+def export_source_dialog(studio):
+    project, cell_id, uses_draft = source_snapshot(studio)
+    window = getattr(studio, '_digital_window', None)
     dialog = TapeoutSourceDialog(project, cell_id, uses_draft, studio)
     if dialog.exec() == QDialog.DialogCode.Accepted:
         message = f'Saved {dialog.destination.name}. Official hardening and stream precheck are pending.'

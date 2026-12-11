@@ -573,7 +573,7 @@ class DigitalMixin:
 
 
 def install(studio):
-    from .tapeout_ui import export_source_dialog
+    from .tapeout_ui import export_source_dialog, review_results_dialog
 
     menu = QMenu('D&igital',studio)
     studio.menuBar().insertMenu(studio.task_menus['Tools'].menuAction(),menu)
@@ -587,3 +587,4 @@ def install(studio):
         studio.action(menu,label,lambda t=target:studio.digital_window().flow.start(t))
     menu.addSeparator()
     studio.action(menu, 'Export Tiny Tapeout Source…', lambda: export_source_dialog(studio))
+    studio.action(menu, 'Review Tiny Tapeout results…', lambda: review_results_dialog(studio))
