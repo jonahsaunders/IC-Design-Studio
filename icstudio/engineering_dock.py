@@ -307,10 +307,14 @@ class EngineeringDock(QDockWidget):
             raise ValueError('The length or layer locks changed. Preview again.')
         if self.selected_plan()!=trial['plan']:
             raise ValueError('Select the original plan or rerun this experiment.')
-        from .test_plans import case_count,prepare
+        from .test_plans import case_count,iter_prepare,MAX_INTERACTIVE_CASES
+        from PySide6.QtWidgets import QProgressDialog
         cfg=clone(trial['plan'])
         cell=design.dut(trial['candidate'],trial['cid'])
         cfg['compare_layout']=bool(cell.get('opamp_layout'))
+        total=case_count(cfg)
+        if total>MAX_INTERACTIVE_CASES:
+            raise ValueError('Use a plan within the interactive limit of 200 cases.')
         cases=design.compare_pair(trial['rows'])
         failed=sum(v['status']=='FAIL' for _,v in cases)
         label='schematic and extracted' if cfg['compare_layout'] else 'schematic'
@@ -325,13 +329,34 @@ class EngineeringDock(QDockWidget):
         # later bench or corner must leave the editor and run queue untouched.
         future=clone(trial['candidate'])
         future['revision']=s.history.serial+1
-        jobs=prepare(future,cfg,s.prepare_simulation)
-        if not jobs or len(jobs)!=case_count(cfg):
+        jobs=[]
+        progress=QProgressDialog('Checking the saved testbenches…','Cancel',0,total,self)
+        progress.setWindowModality(Qt.ApplicationModal)
+        progress.setMinimumDuration(300)
+        progress.setAutoClose(False)
+        progress.setAutoReset(False)
+        self.busy=True
+        try:
+            progress.setValue(0)
+            for job in iter_prepare(future,cfg,s.prepare_simulation):
+                message=job.get('preparation_error') or job['settings'].get('physical_blocked_reason')
+                if message:
+                    raise ValueError(message)
+                jobs.append(job)
+                progress.setLabelText(f"Preparing {len(jobs)}/{total} · {job['case']['test_name']}")
+                progress.setValue(len(jobs))
+                if progress.wasCanceled():
+                    self.note.setText('Cancelled before applying. No jobs started.')
+                    return
+        finally:
+            self.busy=False
+            progress.close()
+            progress.deleteLater()
+        if not jobs or len(jobs)!=total:
             raise ValueError('Incomplete verification plan. Check the selected testbenches.')
-        for job in jobs:
-            message=job.get('preparation_error') or job['settings'].get('physical_blocked_reason')
-            if message:
-                raise ValueError(message)
+        if (self.trial is not trial or self.selected_plan()!=trial['plan'] or
+                trial['locked']!=set(s.layout.locked_layers) or trial['length']!=self.length.text().strip()):
+            raise ValueError('Preview changed while preparing. No jobs started.')
         s.commit(lambda p:design.install(p,trial['source'],trial['candidate'],trial['signature']),
                  'Update matched M1/M2 and attached layout')
         if design_digest(s.project)!=design_digest(future):

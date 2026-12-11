@@ -41,6 +41,8 @@ def power(text):
         if len(fields) >= 5 and fields[0] == 'Total':
             values = [float(v) for v in fields[1:5]]
             if all(math.isfinite(v) and v >= 0 for v in values):
+                if not math.isclose(sum(values[:3]), values[3], rel_tol=1e-5, abs_tol=1e-15):
+                    raise ValueError('OpenSTA power components disagree with total')
                 return dict(zip(('internal_w','switching_w','leakage_w','total_w'), values))
     raise ValueError('Missing finite OpenSTA power totals')
 

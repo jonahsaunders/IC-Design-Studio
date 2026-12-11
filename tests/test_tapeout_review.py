@@ -83,6 +83,13 @@ class ReportTests(unittest.TestCase):
         self.bind()
         self.assertEqual(self.run_review()['status'], 'blocked')
 
+    def test_reject_inconsistent_power_after_rebinding(self):
+        self.put('timing_paths/max_ss_100C_1v60/power.rpt','Total 1e-5 2e-5 0 8e-5 100%')
+        self.bind()
+        blocked = self.run_review()
+        self.assertEqual(blocked['status'],'blocked')
+        self.assertIn('power components',blocked['blockers'][0])
+
     def test_handoff_rechecks_source_and_preserves_earlier_bundle(self):
         from icstudio import handoff_bundle
         out = self.root.parent/'handoff.zip'

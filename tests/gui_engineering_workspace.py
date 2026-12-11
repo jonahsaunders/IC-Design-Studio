@@ -92,14 +92,18 @@ with tempfile.TemporaryDirectory() as tmp:
             from PySide6.QtWidgets import QMessageBox
             # Simulate a missing dependency on the last point, then capture
             # every expanded job without starting the physical workers.
+            prepare_case=s.prepare_simulation
             prepared=[]
             def capture(settings,engine,p,cell):
-                job=s.prepare_simulation(settings,engine,p,cell)
+                job=prepare_case(settings,engine,p,cell)
                 job['settings'].pop('physical_blocked_reason',None)
                 prepared.append(job)
                 if len(prepared)==108:
                     job['settings']['physical_blocked_reason']='missing final corner'
                 return job
+            dock.inspect_metric()
+            assert dock.inspector.isVisible()
+            dock.inspector.close()
             with patch.object(QMessageBox,'question',return_value=QMessageBox.Yes), \
                     patch.object(s,'prepare_simulation',side_effect=capture), \
                     patch.object(s.run_manager,'enqueue_many',side_effect=lambda jobs,*_:[{'job':jobs[0]}]) as submit, \
