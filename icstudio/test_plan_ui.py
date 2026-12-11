@@ -147,6 +147,13 @@ class TestPlanWindow(QDialog):
         review=QHBoxLayout();root.addLayout(review);review.addWidget(self.failed)
         self.diff=QPushButton('Compare inputs…')
         self.diff.clicked.connect(lambda:self.call(self.compare_inputs))
+        self.heat = QCheckBox('Margin heatmap')
+        self.heat.setToolTip('Compare headroom within each requirement. Grey means unresolved.')
+        self.heat.toggled.connect(lambda *_:self.render())
+        review.addWidget(self.heat)
+        self.worst = QPushButton('Worst point')
+        self.worst.clicked.connect(lambda:self.call(self.worst_point))
+        review.addWidget(self.worst)
         review.addStretch();review.addWidget(self.diff)
         paging=QHBoxLayout();root.addLayout(paging)
         self.previous_conditions=QPushButton('Previous conditions');self.previous_conditions.clicked.connect(lambda:self.move_conditions(-1));paging.addWidget(self.previous_conditions)
@@ -275,6 +282,22 @@ class TestPlanWindow(QDialog):
             index=combo.findData(selected);combo.setCurrentIndex(index if index>=0 else (0 if is_baseline else combo.count()-1));combo.blockSignals(False)
         self.render()
 
+    def worst_point(self):
+        from .engineering_metrics import worst
+        index = self.table.currentRow()
+        rows = self.display_rows
+        if not rows:
+            return
+        index = max(index,0)
+        target = worst(rows[index]['values'])
+        if target is None:
+            raise ValueError('No measured or failed point for this requirement.')
+        offset = self.data['conditions'].index(target)
+        self.condition_page = offset // 40
+        self.render()
+        self.table.setCurrentCell(index,2+offset%40)
+        self.table.scrollToItem(self.table.currentItem())
+
     def render(self):
         current=self.table.currentItem()
         previous=(current.data(Qt.UserRole),(current.data(Qt.UserRole+1) or {}).get('definition')) if current else None
@@ -288,10 +311,12 @@ class TestPlanWindow(QDialog):
         self.condition_label.setText(f'Conditions {first+1 if conditions else 0}–{first+len(conditions)} of {len(all_conditions)}')
         self.diff.setEnabled(bool(self.baseline.currentData()))
         if self.failed.isChecked():rows=[r for r in rows if any(v['status'] in ('FAIL','ERROR','CANCELLED','NOT RUN','INTERRUPTED') or v.get('regressed') for v in r['values'].values())]
+        self.display_rows = rows
         self.table.blockSignals(True)
         self.table.setColumnCount(2+len(conditions));self.table.setHorizontalHeaderLabels(['Test','Requirement']+[condition_name(c) for c in conditions]);self.table.setRowCount(len(rows))
         for i,row in enumerate(rows):
             self.table.setItem(i,0,QTableWidgetItem(row['test']));self.table.setItem(i,1,QTableWidgetItem(row['name']))
+            maximum=max([abs(v['margin']) for v in row['values'].values() if v.get('margin') is not None] or [0])
             for j,condition in enumerate(conditions,2):
                 cell=row['values'].get(condition,{});value=cell.get('value');text=cell.get('status','NOT RUN')
                 if value is not None:text+=f' · {value:.6g} {row["unit"]}'
@@ -303,6 +328,11 @@ class TestPlanWindow(QDialog):
                 item.setData(Qt.UserRole+2,cell.get('baseline_run_id'))
                 if cell.get('status') in ('FAIL','ERROR'):item.setForeground(QColor('#ff929f' if self.studio.dark else '#bc2940'))
                 elif cell.get('status')=='PASS':item.setForeground(QColor('#76c9b1' if self.studio.dark else '#17755e'))
+                if self.heat.isChecked():
+                    color = QColor({'FAIL':'#d4384f','ERROR':'#bb3860','PASS':'#008977'}.get(cell.get('status'),'#7a8594'))
+                    weight = abs(cell.get('margin') or 0)/maximum if maximum else 0
+                    color.setAlpha(32+int(weight*80))
+                    item.setBackground(color)
                 self.table.setItem(i,j,item)
                 if cell.get('run_id') and previous==(cell['run_id'],row['definition'].get('definition')):restore=(i,j)
         self.table.setCurrentCell(*(restore or (-1,-1)))

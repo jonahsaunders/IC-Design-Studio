@@ -1,5 +1,7 @@
 """Inline trial controls for the selected test-plan requirement."""
 from PySide6.QtWidgets import QWidget,QComboBox,QFormLayout,QHBoxLayout,QLabel,QLineEdit,QPushButton,QVBoxLayout
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtWidgets import QSlider, QCheckBox
 from . import case_tuning
 from .model import design_digest
 
@@ -17,6 +19,22 @@ class CaseTuner(QWidget):
         self.run=QPushButton('Run This Case');self.apply=QPushButton('Apply Tested Value')
         for button in (self.run,self.apply):button.setAutoDefault(False);row.addWidget(button)
         form.addRow('Tune parameter',row);self.status=QLabel();self.status.setWordWrap(True);layout.addWidget(self.status)
+        scale = QHBoxLayout()
+        self.slider = QSlider(Qt.Horizontal)
+        self.slider.setRange(-50,50)
+        self.slider.setAccessibleName('Trial adjustment in percent of the captured value')
+        self.percent = QLabel('0%')
+        self.auto_run = QCheckBox('Simulate after adjustment')
+        self.debounce = QTimer(self)
+        self.debounce.setSingleShot(True)
+        self.debounce.setInterval(450)
+        self.debounce.timeout.connect(self.run_pending)
+        self.slider.valueChanged.connect(self.adjust)
+        self.auto_run.toggled.connect(lambda on: None if on else self.debounce.stop())
+        scale.addWidget(self.slider,1)
+        scale.addWidget(self.percent)
+        scale.addWidget(self.auto_run)
+        layout.addLayout(scale)
         tools = QHBoxLayout()
         layout.addLayout(tools)
         self.screen_button = QPushButton('Sensitivity…')
@@ -41,6 +59,7 @@ class CaseTuner(QWidget):
                 break
 
     def load_trial(self,row):
+        self.debounce.stop()
         edit=row['job']['tuning']
         for index in range(self.target.count()):
             if tuple(self.target.itemData(index))==(edit['cell'],edit['target']):
@@ -56,19 +75,46 @@ class CaseTuner(QWidget):
         self.ranking=TrialRanking(self)
         self.ranking.show()
 
+    def adjust(self, percent):
+        if not self.target.currentData():
+            return
+        self.clear_trial()
+        value = self.anchor * (1 + percent/100)
+        self.value.setText(format(value, '.12g'))
+        self.percent.setText(f'{percent:+d}%')
+        if self.auto_run.isChecked():
+            self.debounce.start()
+
+    def run_pending(self):
+        if not self.isVisible() or not self.auto_run.isChecked():
+            return
+        if getattr(self,'pending_row',{}).get('state') in ('Queued','Running','Stopping'):
+            self.debounce.start()
+            return
+        self.workspace.call(self.preview)
+
     def clear_trial(self,*_):
+        self.debounce.stop()
         self.trial=None;self.rendered=None;self.apply.setEnabled(False);self.verify.setEnabled(False);self.status.clear()
 
     def load_value(self,*_):
         self.clear_trial();key=self.target.currentData()
         self.run.setEnabled(bool(key))
         self.screen_button.setEnabled(bool(key))
-        if key:self.value.setText(format(case_tuning.get_target(self.baseline['job']['project'],*key),'.12g'))
+        self.slider.blockSignals(True)
+        self.slider.setValue(0)
+        self.slider.blockSignals(False)
+        self.percent.setText('0%')
+        self.anchor = case_tuning.get_target(self.baseline['job']['project'],*key) if key else 0
+        self.slider.setEnabled(bool(self.anchor))
+        if key:self.value.setText(format(self.anchor,'.12g'))
 
     def preview(self):
+        self.debounce.stop()
         if not self.studio.flush_inspector():return
         job=case_tuning.preview(self.baseline,*self.target.currentData(),self.value.text(),self.studio.prepare_simulation)
         self.trial=self.studio.run_manager.enqueue(job,self.studio.jobs_dir,self.baseline['name']+' · tuned')
+        self.pending_row = self.trial
         self.update_result()
 
     def update_result(self):

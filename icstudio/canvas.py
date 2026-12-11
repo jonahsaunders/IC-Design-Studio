@@ -329,6 +329,16 @@ class Canvas(DrawingCanvasMixin,GridMixin,EditorCanvasMixin,LabelCanvasMixin,Wir
                 p.setPen(QColor(colors['line']))
                 p.setBrush(QColor(colors['panel']))
                 p.drawRoundedRect(QRectF(0,0,width,height),4,4)
+                # Keep the text as the accessible state indicator. A stale
+                # bias point must never colour a newly edited device.
+                if not getattr(self,'simulation_annotation_label','').startswith('STALE'):
+                    region_colors = {'saturation':'#169e81','linear':'#db8e18',
+                                     'triode':'#db8e18','cutoff':'#d74e62'}
+                    for line in text.splitlines()[1:]:
+                        color = region_colors.get(line.lower().removesuffix(' (estimate)'))
+                        if color:
+                            p.fillRect(QRectF(0,3,3,height-6),QColor(color))
+                            break
                 p.setPen(QColor(colors['text']))
                 p.drawText(QRectF(6,5,width-12,height-10),flags,text)
                 p.restore()

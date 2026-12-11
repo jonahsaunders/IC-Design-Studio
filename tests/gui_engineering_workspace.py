@@ -1,0 +1,67 @@
+"""Qt desktop checks for the engineering dock and coordinated views."""
+from pathlib import Path
+import sys
+import tempfile
+import time
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QSettings,QStandardPaths
+from PySide6.QtTest import QTest
+from icstudio.gui import Studio
+from icstudio import model, engineering_dock, two_stage_opamp
+from tests.test_two_stage_opamp import technology
+
+
+app=QApplication([])
+errors=[]
+def fail(kind,exc,tb):
+    import traceback
+    traceback.print_exception(kind,exc,tb)
+    errors.append(str(exc))
+sys.excepthook=fail
+with tempfile.TemporaryDirectory() as tmp:
+    QStandardPaths.writableLocation=staticmethod(lambda kind:str(Path(tmp)/str(kind.value)))
+    QSettings.setDefaultFormat(QSettings.IniFormat)
+    QSettings.setPath(QSettings.IniFormat,QSettings.UserScope,tmp)
+    s=Studio(False)
+    s.maybe_save=lambda:True
+    s.error=errors.append
+    s.live_check.setChecked(False)
+    s.show()
+    try:
+        dock=engineering_dock.show(s)
+        dock.split()
+        assert s.mode_combo.currentIndex()==2 and s.results_dock.isVisible()
+        s.profiles.save_project_view()
+        s.mode_combo.setCurrentIndex(0)
+        s.profiles.restore_project_view()
+        assert s.mode_combo.currentIndex()==2
+        project,cid,_=two_stage_opamp.reference(technology())
+        two_stage_opamp.generate_layout(project,cid)
+        s.set_project(project)
+        dock.focus_dut()
+        assert s.cid==cid and dock.plan.count()==1
+        dock.tabs.setCurrentIndex(2)
+        dock.scan()
+        deadline=time.monotonic()+45
+        while dock.busy and time.monotonic()<deadline:
+            QTest.qWait(30)
+        assert dock.inventory.rowCount()>=8,dock.note.text()
+        dock.inventory.selectRow(0)
+        dock.locate()
+        assert s.selection
+        dock.net()
+        assert s.net
+        s.result=dict(x=[1e6,2e6],rf_network=dict(matrices={'S':{
+            key:[[v,0.0]]*2 for key,v in [('S11',0),('S12',.05),('S21',2.),('S22',0)]}}))
+        dock.signals()
+        assert s.signal_review.table.rowCount()==2
+        s.signal_review.close()
+        s.result=None
+        app.processEvents()
+        assert not errors,errors
+        print('PASS · Split view, project restore, SKY130 geometry, M1/M2 links, cross-probe and RF review')
+    finally:
+        s.saved_hash=model.digest(s.project)
+        s.close()
+        app.processEvents()

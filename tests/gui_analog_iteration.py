@@ -76,6 +76,15 @@ def main():
             tune = workspace.tuner
             index = next(i for i in range(tune.target.count()) if tune.target.itemData(i)[1] == '@'+variable)
             tune.target.setCurrentIndex(index)
+            tune.auto_run.setChecked(True)
+            trials_before = len(window.run_manager.rows)
+            for percent in (-4,1,5):
+                tune.slider.setValue(percent)
+            assert math.isclose(scalar(tune.value.text()),tune.anchor*1.05)
+            wait_for(lambda:tune.trial is not None)
+            assert len(window.run_manager.rows) == trials_before+1
+            tune.auto_run.setChecked(False)
+            wait_for(lambda:tune.trial and tune.trial['state']=='Complete')
             tune.value.setText('42f')
             tune.preview()
             wait_for(lambda:tune.trial and tune.trial['state']=='Complete')
@@ -90,6 +99,8 @@ def main():
             assert workspace.baseline.currentData()==before_group
             assert workspace.runs.currentData()==new_rows[0]['job']['case']['group']
             assert len(workspace.data['conditions'])==4
+            workspace.heat.setChecked(True)
+            assert workspace.table.item(0,2).background().color().alpha()>0
             assert math.isclose(scalar(window.project['parameters'][variable]),42e-15)
             window.undo()
             assert window.project['parameters'][variable]==before

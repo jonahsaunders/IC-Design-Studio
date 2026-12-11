@@ -53,6 +53,16 @@ class WorkspaceProfiles:
         s.app_workspaces.currentChanged.connect(self.tab_changed)
         menu = s.task_menus['Window']
         s.action(menu, 'Design review…', self.show_review)
+        def open_lab(index=0):
+            from .engineering_dock import show
+            return show(s,index)
+        s.action(menu, 'Engineering workspace…', open_lab)
+        s.action(menu, 'Split schematic, layout and results', lambda:open_lab().split())
+        s.action(s.task_menus['Analysis'], 'Compare matched amplifier pair…', lambda:open_lab(1))
+        s.action(s.task_menus['Analysis'], 'Inspect RF or mixed-signal result…', lambda:open_lab(3).signals())
+        s.action(s.task_menus['Design'], 'Review device placement…', lambda:open_lab(2).scan())
+        s.action(menu, 'Save project workspace', self.save_project_view)
+        s.action(menu, 'Restore project workspace', self.restore_project_view)
         s.action(menu, 'Shortcuts and schematic labels…', self.preferences)
         s.reindex_commands()
         self.actions = commands(s)
@@ -75,6 +85,32 @@ class WorkspaceProfiles:
     def tab_changed(self, index):
         with QSignalBlocker(self.mode):
             self.mode.setCurrentText('Learn' if index == 1 else self.active)
+
+    def save_project_view(self):
+        s = self.s
+        key = 'projectView/' + s.project['id']
+        s.settings.setValue(key+'/state',s.saveState(3))
+        s.settings.setValue(key+'/mode',s.mode_combo.currentIndex())
+        s.settings.setValue(key+'/lab',hasattr(s,'engineering_dock') and not s.engineering_dock.isHidden())
+        s.statusBar().showMessage('Saved panel arrangement for this project.',4000)
+
+    def restore_project_view(self):
+        s = self.s
+        key = 'projectView/' + s.project['id']
+        state = s.settings.value(key+'/state')
+        if not state:
+            raise ValueError('Save a workspace for this project first.')
+        if s.settings.value(key+'/lab',False,type=bool):
+            from .engineering_dock import show
+            show(s)
+        if not s.restoreState(state,3):
+            raise ValueError('The saved workspace cannot be restored.')
+        s.mode_combo.setCurrentIndex(s.settings.value(key+'/mode',0,type=int))
+        from PySide6.QtWidgets import QApplication,QDockWidget
+        for dock in s.findChildren(QDockWidget):
+            if dock.isFloating() and not any(screen.availableGeometry().intersects(dock.frameGeometry())
+                                              for screen in QApplication.screens()):
+                dock.setFloating(False)
 
     def show_review(self):
         self.s.show_design_workspace()

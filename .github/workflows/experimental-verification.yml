@@ -59,7 +59,8 @@ jobs:
           fi
           sudo apt-get install -y libegl1 libopengl0 iverilog ngspice
       - run: python -m pip install -r requirements.txt -r requirements-qualification.txt
-      - run: python -m unittest tests.test_run_integrity tests.test_analog_iteration tests.test_test_plans tests.test_tapeout tests.test_tapeout_review tests.test_gf180_fill_closure tests.test_pdk_qualification_matrix tests.test_two_stage_opamp tests.test_amplifier_review tests.test_ci_feedback tests.test_gf180_density_acceptance
+      - run: python -m unittest tests.test_run_integrity tests.test_analog_iteration tests.test_test_plans tests.test_tapeout tests.test_tapeout_review tests.test_gf180_fill_closure tests.test_pdk_qualification_matrix tests.test_two_stage_opamp tests.test_amplifier_review tests.test_ci_feedback tests.test_gf180_density_acceptance tests.test_engineering tests.test_analog_layout_closure tests.test_campaign_statistics tests.test_recovery_queue tests.test_recovery_receipts
+      - run: python tests/gui_engineering_workspace.py
       - if: runner.os == 'Linux'
         env:
           ICSTUDIO_TEST_NGSPICE: /usr/bin/ngspice
