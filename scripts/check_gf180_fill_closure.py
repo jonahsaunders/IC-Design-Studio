@@ -122,6 +122,7 @@ def validate(record, root, source_snapshot=None):
                 'historical source snapshot has a different acceptance scope.')
         require(set(snapshot['files'])<=set(native['source_files']), 'unknown historical source.')
     mismatches = []
+    missing = False
     for name, expected in native['source_files'].items():
         captured = snapshot['files'].get(name) if snapshot else None
         path = (root / captured['path']).resolve() if captured else (root / 'icstudio' / name).resolve()
@@ -131,11 +132,16 @@ def validate(record, root, source_snapshot=None):
         try:
             actual = sha(path)
         except OSError as exc:
+            missing |= isinstance(exc, FileNotFoundError)
             mismatches.append(name + ' (' + str(exc) + ')')
             continue
         if actual != expected:
             mismatches.append(name + ' (expected ' + expected[:12] + ', found ' + actual[:12] + ')')
-    require(not mismatches, 'application changed since production acceptance: ' + ', '.join(mismatches))
+    if mismatches:
+        message = 'application changed since production acceptance: ' + ', '.join(mismatches)
+        if missing:
+            raise FileNotFoundError(message)
+        require(False, message)
     sources=record['source_files']
     require(set(SOURCE_FIELDS.values())<=set(sources), 'missing checker source bindings.')
     checker_snapshot=snapshot.get('checker_files',{}) if snapshot else {}

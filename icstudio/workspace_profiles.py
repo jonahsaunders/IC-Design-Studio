@@ -3,13 +3,14 @@ from PySide6.QtCore import Qt, QSignalBlocker
 from PySide6.QtGui import QAction, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFormLayout,
     QKeySequenceEdit, QLabel, QPushButton, QSpinBox, QVBoxLayout)
+from shiboken6 import isValid
 from .model import digest
 
 
 def commands(studio):
     result = {}
     for menu, action in studio._commands:
-        if action.isSeparator() or action.menu() or not action.text():
+        if not isValid(action) or action.isSeparator() or action.menu() or not action.text():
             continue
         name = menu + ' / ' + action.text().replace('&', '')
         if name in result and result[name] is not action:
@@ -24,7 +25,8 @@ def conflict(studio, chosen, sequence):
         return ''
     def matches(key):
         return (not key.isEmpty() and
-                (key.matches(sequence) != QKeySequence.NoMatch or sequence.matches(key) != QKeySequence.NoMatch))
+                (key.matches(sequence) != QKeySequence.SequenceMatch.NoMatch or
+                 sequence.matches(key) != QKeySequence.SequenceMatch.NoMatch))
     for other in studio.findChildren(QAction):
         if other is not chosen and any(matches(k) for k in other.shortcuts()):
             return other.text() or 'another command'
@@ -52,6 +54,7 @@ class WorkspaceProfiles:
         menu = s.task_menus['Window']
         s.action(menu, 'Design review…', self.show_review)
         s.action(menu, 'Shortcuts and schematic labels…', self.preferences)
+        s.reindex_commands()
         self.actions = commands(s)
         self.defaults = {k: a.shortcuts() for k, a in self.actions.items()}
         self.scale(s.settings.value('workspace/labelSize', 115, type=int))
@@ -124,6 +127,7 @@ class WorkspaceProfiles:
         form.addRow('Schematic &labels',scale)
         choice = QComboBox()
         choice.setEditable(False)
+        self.actions = {k: a for k, a in self.actions.items() if isValid(a)}
         choice.addItems(list(self.actions))
         form.addRow('&Command',choice)
         editor = QKeySequenceEdit()

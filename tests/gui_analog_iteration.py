@@ -35,6 +35,17 @@ def main():
         try:
             p=load_project(ROOT/'examples/inverter_delay.icproj')
             p['parameters']['Rstudy']='1k';window.set_project(p)
+            profiles = window.profiles
+            assert profiles.actions and window.schematic.design_text_scale >= 1
+            profiles.switch('Professional')
+            assert not profiles.review.isHidden()
+            profiles.review.refresh()
+            profiles.switch('Design')
+            assert profiles.review.isHidden()
+            profiles.switch('Professional')
+            assert not profiles.review.isHidden()
+            profiles.switch('Design')
+            assert window.project['id'] == p['id']
             bench=window.open_simulation_setup()
             bench.run();wait_for(lambda:window.run_manager.rows and window.run_manager.rows[-1]['state']=='Complete')
             bench.results();hist=bench.history;hist.refresh()

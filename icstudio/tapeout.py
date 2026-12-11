@@ -176,6 +176,9 @@ def verify_package(path):
                     or manifest.get('kind') != 'tiny-tapeout-source' or manifest.get('profile') != _PROFILE
                     or not isinstance(manifest.get('sha256'), dict)):
                 raise ValueError('Choose a Studio Tiny Tapeout SKY 26e source ZIP.')
+            if manifest.get('status') != dict.fromkeys(
+                    ('hardening', 'gate_level_test', 'stream_precheck', 'shuttle_acceptance'), 'not_run'):
+                raise ValueError('A source ZIP cannot certify any physical results.')
             digests = manifest['sha256']
             if set(digests) != names - {MANIFEST}:
                 raise ValueError('The source ZIP files do not match the manifest.')
@@ -309,6 +312,21 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - name: Check exported inputs and exercise UART pins
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib
+          for name, expected in json.loads(pathlib.Path('studio/manifest.json').read_bytes())['sha256'].items():
+              if hashlib.sha256(pathlib.Path(name).read_bytes()).hexdigest() != expected:
+                  raise SystemExit('Export changed: ' + name)
+          PY
+          sudo apt-get update
+          sudo apt-get install -y iverilog
+          make -C test
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rtl_test_results
+          path: test/results.xml
       - uses: TinyTapeout/tt-gds-action@{ACTION}
         with:
           pdk: sky130A
@@ -328,6 +346,40 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       - uses: TinyTapeout/tt-gds-action/gl_test@{ACTION}
+""" + """  collect:
+    needs: [harden, precheck, gate-level-test]
+    if: always() && needs.harden.result == 'success'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: '{tt_submission,rtl_test_results,gatelevel_test_results,precheck_reports}'
+          path: evidence
+      - name: Bind downloaded reports to the exported design
+        env:
+          JOBS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          root = Path('evidence')
+          def sha(path):
+              return hashlib.sha256(path.read_bytes()).hexdigest()
+          receipt = dict(schema=1, repository=os.environ['GITHUB_REPOSITORY'],
+                         commit=os.environ['GITHUB_SHA'], run=os.environ['GITHUB_RUN_ID'],
+                         attempt=os.environ['GITHUB_RUN_ATTEMPT'],
+                         manifest=sha(Path('studio/manifest.json')),
+                         jobs={k:v['result'] for k,v in json.loads(os.environ['JOBS']).items()},
+                         files={p.relative_to(root).as_posix():sha(p)
+                                for p in root.rglob('*') if p.is_file()})
+          (root/'receipt.json').write_text(json.dumps(receipt, indent=2, sort_keys=True))
+          PY
+      - uses: actions/upload-artifact@v7
+        with:
+          name: studio-uart-review
+          path: evidence
+          include-hidden-files: true
 """
 
 _IGNORE = """tt/
@@ -366,6 +418,8 @@ Place the extracted contents at the root of a GitHub repository, including
 the hidden workflow directory, and preserve the source license. Run the
 **Tiny Tapeout SKY 26e** workflow in Actions to generate the physical
 artifacts, run the shuttle precheck, and test the mapped netlist.
+Download studio-uart-review, extract it and open Digital > Review Tiny
+Tapeout results in Studio with the original source ZIP.
 Review the resulting reports before sending the required artifacts through
 the documented Tiny Tapeout submission process.
 
