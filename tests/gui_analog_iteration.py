@@ -73,6 +73,26 @@ def main():
             workspace.refresh();workspace.tabs.setCurrentIndex(1)
             workspace.table.setCurrentCell(0,2);workspace.open_run()
             assert workspace.case_panel.isVisible() and workspace.tuner.target.count()
+            tune = workspace.tuner
+            index = next(i for i in range(tune.target.count()) if tune.target.itemData(i)[1] == '@'+variable)
+            tune.target.setCurrentIndex(index)
+            tune.value.setText('42f')
+            tune.preview()
+            wait_for(lambda:tune.trial and tune.trial['state']=='Complete')
+            before_group = workspace.runs.currentData()
+            original_count = len(window.run_manager.rows)
+            tune.commit(True)
+            wait_for(lambda:not window.run_manager.busy)
+            new_rows = window.run_manager.rows[original_count:]
+            assert len(new_rows) == 4 and all(r['state']=='Complete' for r in new_rows), [
+                (r['state'], r.get('log','')[-200:]) for r in new_rows]
+            workspace.refresh()
+            assert workspace.baseline.currentData()==before_group
+            assert workspace.runs.currentData()==new_rows[0]['job']['case']['group']
+            assert len(workspace.data['conditions'])==4
+            assert math.isclose(scalar(window.project['parameters'][variable]),42e-15)
+            window.undo()
+            assert window.project['parameters'][variable]==before
             workspace.close();bench.close()
             source,_,_=port_inverter();window.set_project(source)
             port=PDKSwitchDialog(window);target=technology('gf180mcuC');port.install_target(window.project,'gf180mcuC',target)

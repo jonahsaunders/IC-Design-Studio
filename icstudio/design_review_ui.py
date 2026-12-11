@@ -35,11 +35,12 @@ class DesignReview(QDockWidget):
         layout.addLayout(grid)
         actions = [('Inspect result', self.inspect), ('Device readings', studio.annotation_preferences),
                    ('Run full plan', self.run), ('Verify layout', lambda:self.run(True)),
-                   ('Results matrix', self.matrix), ('Layout tools', self.layout_tools)]
+                   ('Results matrix', self.matrix), ('Layout tools', self.layout_tools),
+                   ('Review amplifier evidence…', self.amplifier)]
         for i, (title, fn) in enumerate(actions):
             button = QPushButton(title)
             button.clicked.connect(lambda checked=False, fn=fn:studio.guard(fn))
-            grid.addWidget(button, i//2, i%2)
+            grid.addWidget(button, i//2, i%2, 1, 2 if i == len(actions)-1 else 1)
         self.version = None
         self.timer = QTimer(self)
         self.timer.setInterval(350)
@@ -106,6 +107,56 @@ class DesignReview(QDockWidget):
         w.refresh_plans(self.plan.currentData())
         w.tabs.setCurrentIndex(1)
         return w
+
+    def amplifier(self):
+        from PySide6.QtWidgets import QFileDialog, QDialog, QDialogButtonBox
+        from .amplifier_review import review
+        from .model import digest
+        from .project_hub_ui import HubWorker
+        folder = QFileDialog.getExistingDirectory(self, 'Open extracted two-stage RC evidence')
+        if not folder:
+            return
+        active = digest(self.studio.project)
+        dialog = QDialog(self)
+        dialog.setWindowTitle('SKY130 two-stage amplifier')
+        dialog.resize(930, 525)
+        layout = QVBoxLayout(dialog)
+        label = QLabel('Checking the saved layouts, physical reports and waveform hashes…')
+        label.setWordWrap(True)
+        label.setTextFormat(Qt.PlainText)
+        layout.addWidget(label)
+        table = QTableWidget(0, 8)
+        table.setHorizontalHeaderLabels(['Phase', 'Test', 'Metric', 'Schematic', 'Extracted', 'Δ', 'Unit', 'Condition'])
+        table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        layout.addWidget(table)
+        close = QDialogButtonBox(QDialogButtonBox.Close)
+        close.rejected.connect(dialog.reject)
+        layout.addWidget(close)
+        worker = HubWorker(lambda: review(folder, active), dialog)
+        def display():
+            if worker.error:
+                label.setText('Review blocked · ' + worker.error)
+                return
+            result = worker.result
+            current = result['active_phase'] or 'different from both saved designs'
+            label.setText('108 PVT cases per phase · Largest absolute change per metric · '
+                          'Active design at open is ' + current + '. ' + result['scope'])
+            for phase in result['phases']:
+                for metric in phase['largest_changes']:
+                    row = table.rowCount()
+                    table.insertRow(row)
+                    point = metric['condition']
+                    where = f"{point['corner']} / {point['temperature']} °C / {point['voltage']} V"
+                    fields = (phase['name'], metric['testbench'], metric['name'], metric['before'],
+                              metric['after'], metric['delta'], metric['unit'], where)
+                    for i, field in enumerate(fields):
+                        table.setItem(row, i, QTableWidgetItem(f'{field:.6g}' if isinstance(field, (float,int)) else str(field)))
+        worker.finished.connect(display)
+        worker.start()
+        dialog.exec()
+        worker.wait()
+        dialog.deleteLater()
 
     def layout_tools(self):
         self.studio.open_analog_workspace().tabs.setCurrentIndex(2)
