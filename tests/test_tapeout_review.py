@@ -103,17 +103,22 @@ class ReportTests(unittest.TestCase):
 
     def test_remote_dispatch_is_bound_to_the_reviewed_export(self):
         from icstudio import hardening_session
-        import base64
+        import hashlib
+        changed=set()
         calls = []
         def call(*args):
             calls.append(args)
             path = args[1]
             if 'branches/' in path:
                 return dict(commit=dict(sha='1'*40))
-            if 'contents/' in path:
+            if '/git/trees/' in path:
+                tree=[]
                 with zipfile.ZipFile(self.package) as archive:
-                    name = path.split('/contents/')[1].split('?')[0]
-                    return dict(content=base64.b64encode(archive.read(name)))
+                    for name in archive.namelist():
+                        data=archive.read(name)+(b'changed' if name in changed else b'')
+                        blob=hashlib.sha1(f'blob {len(data)}\0'.encode()+data,usedforsecurity=False).hexdigest()
+                        tree.append(dict(type='blob',path=name,mode='100644',sha=blob))
+                return dict(tree=tree,truncated=False)
             if path.endswith('/jobs'):
                 return dict(jobs=[dict(name='build',conclusion='success',status='completed')])
             if path.endswith('/runs/12'):
@@ -125,6 +130,12 @@ class ReportTests(unittest.TestCase):
         args = (self.project,None,self.package,'owner/uart','main')
         with self.assertRaises(ValueError):
             hardening_session.dispatch(*args,call=lambda *a:dict(commit=dict(sha='2'*40),content=''))
+        for name in ['src/tt_wrapper.v','test/tb.v','studio/constraints.sdc','.github/workflows/gds.yaml']:
+            changed.add(name)
+            with self.assertRaisesRegex(ValueError,'differs at'):
+                hardening_session.dispatch(*args,call=call)
+            changed.clear()
+        self.assertFalse(any('--method' in a for a in calls))
         state = hardening_session.dispatch(*args,call=call)
         self.assertEqual(hardening_session.poll(state,call),('build success',True))
         self.assertEqual(state['run'],12)

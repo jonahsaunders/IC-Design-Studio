@@ -57,6 +57,7 @@ class WorkspaceProfiles:
             from .engineering_dock import show
             return show(s,index)
         s.action(menu, 'Engineering workspace…', open_lab)
+        s.action(menu, 'Find cell, device or net…', lambda:open_lab().find())
         s.action(menu, 'Split schematic, layout and results', lambda:open_lab().split())
         s.action(s.task_menus['Simulate'], 'Compare matched amplifier pair…', lambda:open_lab(1))
         s.action(s.task_menus['Simulate'], 'Inspect RF or mixed-signal result…', lambda:open_lab(3).signals())

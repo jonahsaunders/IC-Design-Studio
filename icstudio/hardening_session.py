@@ -1,5 +1,5 @@
 """Opt-in runs of the exact exported gds.yaml in a user-selected GitHub repository."""
-import base64
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -28,10 +28,20 @@ def dispatch(project, cell_id, package, repo, branch, call=gh):
     def head():
         return call('api', prefix+'/branches/'+quote(branch, safe=''))['commit']['sha']
     commit = head()
+    tree = call('api', prefix+'/git/trees/'+commit+'?recursive=1')
+    if tree.get('truncated') or not tree.get('tree'):
+        raise ValueError('Cannot verify the complete remote export. Check the branch and repository.')
+    remote = {entry['path']:entry['sha'] for entry in tree['tree']
+              if entry['type']=='blob' and entry['mode'] in ('100644','100755')}
     with ZipFile(package) as archive:
-        for path in (tapeout.MANIFEST, '.github/workflows/gds.yaml'):
-            remote = call('api', prefix+'/contents/'+path+'?ref='+commit)
-            if base64.b64decode(remote['content']) != archive.read(path):
+        for path in [tapeout.MANIFEST, *manifest['sha256']]:
+            if path not in (tapeout.MANIFEST,'info.yaml','.github/workflows/gds.yaml') and not path.startswith(('src/','test/','studio/')):
+                continue
+            data = archive.read(path)
+            expected = stamp if path==tapeout.MANIFEST else manifest['sha256'][path]
+            # Git's blob identity includes the object type, length and a NUL.
+            blob = hashlib.sha1(f'blob {len(data)}\0'.encode('ascii') + data, usedforsecurity=False).hexdigest()
+            if tapeout._sha(data)!=expected or remote.get(path)!=blob:
                 raise ValueError('The remote export differs at ' + path + '. Push the reviewed export first.')
     if manifest['sha256']['.github/workflows/gds.yaml'] != tapeout._sha(tapeout._WORKFLOW.encode('ascii')):
         raise ValueError('Re-export the current workflow before starting a new run.')

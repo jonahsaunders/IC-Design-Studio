@@ -40,6 +40,9 @@ class EngineeringDock(QDockWidget):
         self.plan=QComboBox()
         self.plan.setAccessibleName('Active verification plan')
         controls.addWidget(self.plan)
+        search=QPushButton('Find cell, device or net…')
+        search.clicked.connect(lambda:self.call(self.find))
+        controls.addWidget(search)
         buttons(controls,[('New two-stage OTA',lambda:s.new_analog('two_stage_opamp')),
                          ('Show DUT',self.focus_dut),('Split views',self.split),
                          ('Float results',self.float_results),('Optimize',self.optimize),
@@ -318,18 +321,23 @@ class EngineeringDock(QDockWidget):
             return
         if design_digest(s.project)!=trial['source']:
             raise ValueError('Design changed during review.')
-        # Check all engine and process prerequisites before changing the live project.
-        from .test_plans import iter_prepare,MAX_INTERACTIVE_CASES
-        if case_count(cfg)>MAX_INTERACTIVE_CASES:
-            raise ValueError('Select a plan within the interactive case limit.')
-        next(iter_prepare(trial['candidate'],cfg,s.prepare_simulation))
+        # Materialize the whole plan against the next revision. A failure on a
+        # later bench or corner must leave the editor and run queue untouched.
+        future=clone(trial['candidate'])
+        future['revision']=s.history.serial+1
+        jobs=prepare(future,cfg,s.prepare_simulation)
+        if not jobs or len(jobs)!=case_count(cfg):
+            raise ValueError('Incomplete verification plan. Check the selected testbenches.')
+        for job in jobs:
+            message=job.get('preparation_error') or job['settings'].get('physical_blocked_reason')
+            if message:
+                raise ValueError(message)
         s.commit(lambda p:design.install(p,trial['source'],trial['candidate'],trial['signature']),
                  'Update matched M1/M2 and attached layout')
-        if scalar_pair(s.project,trial['cid'])!=scalar_pair(trial['candidate'],trial['cid']):
-            raise ValueError('Edit was cancelled. No jobs started.')
+        if design_digest(s.project)!=design_digest(future):
+            raise ValueError('The editor differs from the prepared revision. No jobs started.')
         self.trial=None
         self.metrics.setRowCount(0)
-        jobs=prepare(s.project,cfg,s.prepare_simulation)
         rows=s.run_manager.enqueue_many(jobs,s.jobs_dir,['Verify · '+j['case']['test_name'] for j in jobs])
         w=self.matrix()
         w.refresh()
@@ -352,21 +360,81 @@ class EngineeringDock(QDockWidget):
         i=self.inventory.currentRow()
         if i<0 or not self.snapshot or self.snapshot['design_hash']!=design_digest(s.project) or self.snapshot['cell_id']!=s.cid:
             raise ValueError('Refresh links and choose a device.')
-        key=self.snapshot['devices'][i]['device_id']
-        self.split()
-        s.select([key],'schematic')
-        shapes=[a['id'] for a in s.cell.get('shapes',[])+s.cell.get('layout_instances',[])
-                if a.get('device_id')==key or a.get('generated_device')==key]
-        s.layout.set_data(s.cell,s.project['pdk'],shapes,revision=s.project['revision'])
+        self.reveal(s.cid,'Device',self.snapshot['devices'][i]['device_id'])
 
     def net(self):
+        if self.nets.currentText():
+            self.reveal(self.s.cid,'Net',self.nets.currentText())
+
+    def reveal(self,cid,kind,key):
         s=self.s
-        if not self.nets.currentText():
-            return
+        if not s.flush_inspector():
+            raise ValueError('Finish the pending edit first.')
+        cell=next(c for c in s.project['cells'] if c['id']==cid)
+        if kind=='Device' and not any(d['id']==key for d in cell['devices']):
+            raise ValueError('The selected device changed. Search again.')
+        if cid!=s.cid:
+            s.cid=cid
+            s.selection=[]
+            s.net=''
+            s.refresh(True)
+            self.refresh()
         self.split()
-        s.net=self.nets.currentText()
-        s.schematic.set_data(s.cell,s.project['pdk'],s.selection,s.net)
-        s.layout.set_data(s.cell,s.project['pdk'],s.selection,s.net,revision=s.project['revision'])
+        s.select([key] if kind=='Device' else [],'schematic')
+        if kind=='Net':
+            s.net=key
+            s.schematic.set_data(s.cell,s.project['pdk'],[],key)
+            s.layout.set_data(s.cell,s.project['pdk'],[],key,revision=s.project['revision'])
+        elif kind=='Device':
+            shapes=[a['id'] for a in s.cell.get('shapes',[])+s.cell.get('layout_instances',[])
+                    if a.get('device_id')==key or a.get('generated_device')==key]
+            s.layout.set_data(s.cell,s.project['pdk'],shapes,revision=s.project['revision'])
+        else:
+            s.schematic.fit()
+            s.layout.fit()
+
+    def find(self):
+        from PySide6.QtWidgets import QDialog,QListWidget,QDialogButtonBox
+        s=self.s
+        if not s.flush_inspector():
+            return
+        dialog=QDialog(self)
+        dialog.setWindowTitle('Find cell, device or net')
+        dialog.resize(520,440)
+        box=QVBoxLayout(dialog)
+        query=QLineEdit()
+        query.setPlaceholderText('Type a device, cell or net name')
+        query.setAccessibleName('Search all project cells')
+        results=QListWidget()
+        results.setAccessibleName('Matching design objects')
+        actions=QDialogButtonBox(QDialogButtonBox.Open|QDialogButtonBox.Cancel)
+        box.addWidget(query)
+        box.addWidget(results)
+        box.addWidget(actions)
+        choices=design.search_index(s.project)
+        matches=[]
+        def update():
+            matches.clear()
+            results.clear()
+            terms=query.text().casefold().split()
+            for label,ref in choices:
+                name=label.casefold()
+                if all(term in name for term in terms):
+                    results.addItem(label)
+                    matches.append(ref)
+                    if len(matches)==200:
+                        break
+            results.setCurrentRow(0)
+            actions.button(QDialogButtonBox.Open).setEnabled(bool(matches))
+        actions.accepted.connect(dialog.accept)
+        actions.rejected.connect(dialog.reject)
+        results.itemActivated.connect(lambda *_:dialog.accept())
+        query.textChanged.connect(update)
+        query.returnPressed.connect(lambda:dialog.accept() if matches else None)
+        update()
+        query.setFocus()
+        if dialog.exec() and results.currentRow()>=0:
+            self.reveal(*matches[results.currentRow()])
 
     def arrange(self):
         s=self.s
@@ -425,11 +493,6 @@ class EngineeringDock(QDockWidget):
     def harden(self):
         from .tapeout_ui import harden_dialog
         harden_dialog(self.s)
-
-
-def scalar_pair(project,cid):
-    cell=next(c for c in project['cells'] if c['id']==cid)
-    return [d['params']['l'] for d in cell['devices'] if d['name'] in ('M1','M2')]
 
 
 def show(studio, index=0):

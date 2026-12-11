@@ -19,7 +19,7 @@ UNIT_MODULES = (
     'test_core', 'test_lifecycle', 'test_project_data_safety', 'test_project_versions', 'test_project_git', 'test_github_pull_requests',
     'test_workflows', 'test_project_pdk',
     'test_pdk_templates', 'test_student_physical', 'test_student_analog', 'test_student_frequency',
-    'test_student_instrument_labs', 'test_run_integrity', 'test_amplifier_review', 'test_analog_iteration',
+    'test_student_instrument_labs', 'test_run_integrity', 'test_engineering', 'test_amplifier_review', 'test_analog_iteration',
     'test_document.RecoveryQueueTests', 'test_layout_verification',
     'test_digital.DigitalChildEnvironmentTests', 'test_digital.YosysIntegrationTests',
     'test_analog.AnalogTests.test_capabilities_do_not_trust_catalog_or_metadata',

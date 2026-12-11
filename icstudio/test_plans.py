@@ -248,6 +248,7 @@ def matrix(rows,group):
     """Missing/error runs stay visible; comparisons require identical definitions."""
     if not group:return dict(conditions=[],rows=[])
     from .run_archive import case_index
+    from .run_insights import margin
     chosen={}
     for row in rows:
         if row.get('summary') and 'group' in row['summary'] and row['summary']['group'] != group:
@@ -270,7 +271,7 @@ def matrix(rows,group):
             if state=='COMPLETE':state='ERROR' if actual is None else {'passed':'PASS','failed':'FAIL','blocked':'FAIL','not_run':'NOT RUN','running':'RUNNING'}.get(actual.get('status'),actual.get('status','ERROR'))
             elif state in ('FAILED','CANCELLED'):state='ERROR' if state=='FAILED' else state
             item['values'][condition]=dict(status=state,value=actual.get('value') if actual else None,
-                margin=actual.get('margin') if actual else None,
+                margin=margin(actual,spec) if actual else None,
                 detail=(actual or {}).get('error') or (row.get('log','') if state=='ERROR' else ''),
                 run_id=row['id'],project_hash=design_digest(job['project']) if job else None)
     return dict(conditions=conditions,rows=list(items.values()))

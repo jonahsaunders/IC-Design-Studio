@@ -718,6 +718,11 @@ class Studio(DigitalMixin,LiveCollaborationMixin,CollaborationMixin,Interoperabi
         return result
 
     def closeEvent(self,event):
+        from .verification_center_ui import Task
+        if any(worker.isRunning() for worker in self.findChildren(Task)):
+            self.statusBar().showMessage('Wait for the current verification or layout operation to finish before closing.',6000)
+            event.ignore()
+            return
         hub=getattr(self,'_student_hub',None)
         if hub:
             try:hub.guide.save_note()

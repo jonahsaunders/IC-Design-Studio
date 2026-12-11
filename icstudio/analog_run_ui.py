@@ -31,7 +31,13 @@ class RunInspector(QDialog):
         page=QWidget();layout=QVBoxLayout(page);self.tabs.addTab(page,'Verification and deltas')
         self.stages=table(['Stage','State','Details']);layout.addWidget(self.stages)
         self.comparisons=table(['Requirement','Before','After','Delta','Unit','Before status','After status','Details']);layout.addWidget(self.comparisons)
-        actions(layout,[('Schematic waveforms',lambda:self.physical_wave('schematic')),('Extracted waveforms',lambda:self.physical_wave('post-layout')),('Overlay both',self.overlay)],self.call)
+        controls=[('Schematic waveforms',lambda:self.physical_wave('schematic')),
+                  ('Extracted waveforms',lambda:self.physical_wave('post-layout')),('Overlay both',self.overlay)]
+        if self.result.get('silicon_report'):
+            from .lab_inspection import couplings
+            saved={**self.row,'result':self.result,'id':row.get('id')}
+            controls.append(('Parasitics…',lambda:couplings(studio,saved)))
+        actions(layout,controls,self.call)
         split=QSplitter();self.findings=table(['Rule','Cell / object','Details']);split.addWidget(self.findings);self.layout_canvas=Canvas('layout');self.layout_canvas.dark=studio.dark;split.addWidget(self.layout_canvas);layout.addWidget(split,2)
         self.findings.cellClicked.connect(lambda i,j:self.call(lambda:self.locate_finding(i)))
         self.findings.itemActivated.connect(lambda *_:self.call(lambda:self.locate_finding(self.findings.currentRow())))

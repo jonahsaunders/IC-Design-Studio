@@ -2,6 +2,21 @@
 from .model import clone, design_digest, digest, scalar, uid, validate
 
 
+def search_index(project):
+    """Keep duplicate instance names separate and preserve cell-local nets."""
+    choices=[]
+    for cell in project['cells']:
+        cid,name=cell['id'],cell['name']
+        choices.append((name+' · Cell',(cid,'Cell',None)))
+        nets=set(cell['ports'])
+        for device in cell['devices']:
+            choices.append((f"{name} / {device['name']} · Device · {device['kind']}",(cid,'Device',device['id'])))
+            nets.update(n for n in device['nets'].values() if n)
+        nets.update(s['net'] for s in cell['shapes'] if s.get('net'))
+        choices.extend((f'{name} / {net} · Net',(cid,'Net',net)) for net in sorted(nets))
+    return choices
+
+
 def dut(project, preferred):
     references = [c for c in project['cells'] if c.get('opamp_reference')]
     if len(references)==1:
@@ -71,6 +86,8 @@ def compare_pair(rows):
 def install(project, source_hash, candidate, candidate_hash):
     if design_digest(project)!=source_hash or design_digest(candidate)!=candidate_hash:
         raise ValueError('Design or preview changed. Run the experiment again.')
+    if project.get('waivers')!=candidate.get('waivers'):
+        raise ValueError('Waivers changed during review. Start a new preview.')
     if project['id']!=candidate['id']:
         raise ValueError('Candidate belongs to a different project.')
     validate(candidate)

@@ -93,9 +93,29 @@ with patch.object(job_store,'read_result',side_effect=counted_read) as reader:
     w.open_selected_run()
     app.processEvents()
     timings['inspect_oldest_ms']=round((time.perf_counter()-started)*1000,2)
-    print('Desktop timings',timings)
     assert reader.call_count==3 and w.result is w.run_manager.rows[0]['result'], (
         reader.call_count, [r['id'] for r in w.selected_simulation_runs()], w.run_manager.rows[0]['state'])
+# Keep offscreen paints distinct from GPU frame times or input latency.
+def measure_p95(operation):
+    samples=[]
+    for i in range(25):
+        started=time.perf_counter()
+        operation(i)
+        app.processEvents()
+        samples.append((time.perf_counter()-started)*1000)
+    return round(sorted(samples)[23],2)
+timings['waveform_grab_p95_ms']=measure_p95(lambda i:w.plot.grab())
+w.set_project(example('rc'))
+resistor=next(d for d in w.cell['devices'] if d['kind']=='R')
+w.select([resistor['id']],'schematic')
+def edit(i):
+    def change(p):
+        device=next(d for c in p['cells'] for d in c['devices'] if d['id']==resistor['id'])
+        device['params']['value']=str(1001+i)
+    w.commit(change,'Measure RC edit')
+timings['rc_commit_p95_ms']=measure_p95(edit)
+assert next(d for d in w.cell['devices'] if d['id']==resistor['id'])['params']['value']=='1025'
+print('Desktop timings including 25 edits and paints',timings)
 checks.append('Reopen 2,000 history rows, defer 1,998 waveforms, inspect an older result and retain unchanged table items')
 w.saved_hash=digest(w.project);w.close();app.processEvents();assert not errors,errors
 history.cleanup()

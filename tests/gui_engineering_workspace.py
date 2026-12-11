@@ -29,6 +29,10 @@ with tempfile.TemporaryDirectory() as tmp:
     s.live_check.setChecked(False)
     s.show()
     try:
+        from icstudio.engineering_probe import run as check_workspace
+        probe=check_workspace(s,tmp)
+        assert probe['shuttle_acceptance']=='not_run'
+        print('PASS ·', *probe['checks'],flush=True)
         dock=engineering_dock.show(s)
         dock.split()
         assert s.mode_combo.currentIndex()==2 and s.results_dock.isVisible()
@@ -49,6 +53,11 @@ with tempfile.TemporaryDirectory() as tmp:
         s.set_project(project)
         dock.focus_dut()
         assert s.cid==cid and dock.plan.count()==1
+        from icstudio.engineering_design import search_index
+        index=search_index(project)
+        selected=next(ref for label,ref in index if ' / M1 · Device' in label and ref[0]==cid)
+        dock.reveal(*selected)
+        assert s.selection==[selected[2]]
         dock.tabs.setCurrentIndex(2)
         dock.scan()
         deadline=time.monotonic()+45
@@ -73,6 +82,36 @@ with tempfile.TemporaryDirectory() as tmp:
             assert dock.metrics.rowCount()>=8, (dock.note.text(),[(r['state'],r.get('log','')[-220:]) for r in s.run_manager.rows])
             assert model.design_digest(s.project)==captured
             print('PASS · Real SKY130 matched-pair screen',dock.metrics.rowCount(),'measures, 8 runs, unchanged original')
+            from unittest.mock import patch
+            from PySide6.QtWidgets import QMessageBox
+            # Simulate a missing dependency on the last point, then capture
+            # every expanded job without starting the physical workers.
+            prepared=[]
+            def capture(settings,engine,p,cell):
+                job=s.prepare_simulation(settings,engine,p,cell)
+                job['settings'].pop('physical_blocked_reason',None)
+                prepared.append(job)
+                if len(prepared)==108:
+                    job['settings']['physical_blocked_reason']='missing final corner'
+                return job
+            with patch.object(QMessageBox,'question',return_value=QMessageBox.Yes), \
+                    patch.object(s,'prepare_simulation',side_effect=capture), \
+                    patch.object(s.run_manager,'enqueue_many',side_effect=lambda jobs,*_:[{'job':jobs[0]}]) as submit, \
+                    patch.object(dock,'matrix'):
+                dock.call(dock.apply)
+                assert dock.note.text()=='missing final corner',(dock.note.text(),len(prepared))
+                assert model.design_digest(s.project)==captured
+                submit.assert_not_called()
+                dock.apply()
+                submit.assert_called_once()
+                queued=submit.call_args.args[0]
+                assert len(queued)==108
+                applied=model.design_digest(s.project)
+                assert applied!=captured
+                assert all(j['settings']['type']=='silicon' and j['case']['base_design_hash']==applied for j in queued)
+                s.undo()
+                assert s.project['cells']==project['cells']
+            print('PASS · Blocked last point preserved original, 108 physical jobs prepared with queue intercepted, single undo')
         s.result=dict(x=[1e6,2e6],rf_network=dict(matrices={'S':{
             key:[[v,0.0]]*2 for key,v in [('S11',0),('S12',.05),('S21',2.),('S22',0)]}}))
         dock.signals()

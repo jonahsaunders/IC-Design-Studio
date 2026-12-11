@@ -225,6 +225,9 @@ def main(output):
         from .experimental_probe import run as experimental_probe
         report['experimental']=experimental_probe(window,out)
         report['checks'].extend(report['experimental']['checks'])
+        from .engineering_probe import run as engineering_probe
+        report['engineering']=engineering_probe(window,out)
+        report['checks'].extend(report['engineering']['checks'])
         from .inductor_probe import run as inductor_probe
         report['inductor']=inductor_probe(window,out)
         report['checks'].extend(report['inductor']['checks'])

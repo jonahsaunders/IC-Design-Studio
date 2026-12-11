@@ -137,8 +137,9 @@ def signals(studio):
     dialog.show()
 
 
-def couplings(studio):
-    row=current_row(studio)
+def couplings(studio,row=None):
+    if row is None:
+        row=current_row(studio)
     if not row or 'silicon_report' not in row.get('result',{}):
         raise ValueError('Select a completed extracted verification run first.')
     result=row['result']
