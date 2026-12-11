@@ -323,7 +323,7 @@ _UBUNTU = """      - name: Use signed Ubuntu sources for the runner's build pack
           fi
 """
 
-_WORKFLOW = f"""name: Tiny Tapeout SKY 26e
+_SOURCE_WORKFLOW_V1 = f"""name: Tiny Tapeout SKY 26e
 on: workflow_dispatch
 permissions:
   contents: read
@@ -401,6 +401,28 @@ jobs:
           path: evidence
           include-hidden-files: true
 """
+
+_PATH_REPORTS = """      - name: Retain the actual post-route timing paths and power estimates
+        run: |
+          for dir in runs/wokwi/*-openroad-stapostpnr/{min,nom,max}_{ss_100C_1v60,tt_025C_1v80,ff_n40C_1v95}; do
+            dest=timing_paths/$(basename "$dir")
+            mkdir -p "$dest"
+            for report in max min power; do
+              test -s "$dir/$report.rpt"
+              cp "$dir/$report.rpt" "$dest/"
+            done
+          done
+          head -60 timing_paths/max_ss_100C_1v60/max.rpt
+          head -24 timing_paths/max_ss_100C_1v60/power.rpt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: timing_paths
+          path: timing_paths
+          if-no-files-found: error
+"""
+_WORKFLOW = _SOURCE_WORKFLOW_V1.replace('  precheck:\n', _PATH_REPORTS + '  precheck:\n').replace(
+    'gatelevel_test_results,precheck_reports}', 'gatelevel_test_results,precheck_reports,timing_paths}')
+
 
 _IGNORE = """tt/
 runs/

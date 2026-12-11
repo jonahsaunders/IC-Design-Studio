@@ -71,6 +71,23 @@ jobs:
           if test -f tt_submission/stats/metrics.csv; then
             grep -E '^(timing__(setup|hold)__ws|design__.*violation__count|design__lvs_error__count|magic__drc_error__count|antenna__|route__drc_errors)' tt_submission/stats/metrics.csv || true
           fi
+      - name: Retain the actual post-route timing paths and power estimates
+        run: |
+          for dir in runs/wokwi/*-openroad-stapostpnr/{min,nom,max}_{ss_100C_1v60,tt_025C_1v80,ff_n40C_1v95}; do
+            dest=timing_paths/$(basename "$dir")
+            mkdir -p "$dest"
+            for report in max min power; do
+              test -s "$dir/$report.rpt"
+              cp "$dir/$report.rpt" "$dest/"
+            done
+          done
+          head -60 timing_paths/max_ss_100C_1v60/max.rpt
+          head -24 timing_paths/max_ss_100C_1v60/power.rpt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: timing_paths
+          path: timing_paths
+          if-no-files-found: error
   precheck:
     needs: harden
     runs-on: ubuntu-24.04
@@ -139,7 +156,7 @@ jobs:
           python -m zipfile -e uart.zip .
       - uses: actions/download-artifact@v7
         with:
-          pattern: '{tt_submission,rtl_test_results,gatelevel_test_results,precheck_reports}'
+          pattern: '{tt_submission,rtl_test_results,gatelevel_test_results,precheck_reports,timing_paths}'
           path: evidence
       - name: Bind downloaded reports to the exported design
         env:

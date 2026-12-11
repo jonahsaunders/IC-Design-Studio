@@ -54,6 +54,12 @@ class ReportTests(unittest.TestCase):
             metrics.append(f'{name},0.03')
             metrics.extend(f'{name}__corner:{c},0.03' for c in review.CORNERS)
         self.metrics = self.put(review.SUB+'stats/metrics.csv', '\n'.join(metrics) + '\n')
+        for corner in review.CORNERS:
+            for mode in ('min','max'):
+                self.put(f'timing_paths/{corner}/{mode}.rpt',
+                         f'Startpoint: a\nEndpoint: b\nPath Group: clk\nPath Type: {mode}\n'
+                         '  0.02 0.4 ^ u1/Q (ff)\n  data (net)\n 0.03 slack (MET)\n')
+            self.put(f'timing_paths/{corner}/power.rpt', 'Total 1e-5 2e-5 0 3e-5 100%')
         for name in ('rtl_test_results', 'gatelevel_test_results'):
             self.gate = self.put(name+'/results.xml',
                                  '<testsuite><testcase name="frames_reset_enable"/></testsuite>')
@@ -64,6 +70,18 @@ class ReportTests(unittest.TestCase):
     def run_review(self):
         with patch.object(review, 'stream_check', return_value={'synthetic': True}):
             return review.review(self.project, self.package, self.root)
+
+    def test_paths_match_every_corner_and_reject_mixed_reports(self):
+        detail = self.run_review()['checks']['paths']['max_ss_100C_1v60']
+        self.assertEqual(detail['hold']['steps'][0]['net'], 'data')
+        self.assertEqual(detail['power']['total_w'], 3e-5)
+        report = self.root/'timing_paths/max_ss_100C_1v60/min.rpt'
+        report.write_text(report.read_text().replace('0.03 slack', '0.15 slack'))
+        self.bind()
+        self.assertIn('path slack', self.run_review()['blockers'][0])
+        report.unlink()
+        self.bind()
+        self.assertEqual(self.run_review()['status'], 'blocked')
 
     def test_source_match_and_no_acceptance(self):
         result = self.run_review()

@@ -45,7 +45,14 @@ def current_source(project, package, cell_id=None):
         top = metadata['top_module']
         expected = tapeout.prepare(project, cell_id=cell_id, top=top, title=metadata['title'],
                                    author=metadata['author'], description=metadata['description'])
-        require(tapeout.verify_package(io.BytesIO(expected)) == manifest,
+        reference = tapeout.verify_package(io.BytesIO(expected))
+        # Preserve the exact original export format. Never ignore changes
+        # to arbitrary workflows or to the captured design.
+        key = '.github/workflows/gds.yaml'
+        legacy = tapeout._sha(tapeout._SOURCE_WORKFLOW_V1.encode('ascii'))
+        if manifest['sha256'][key] == legacy:
+            reference['sha256'][key] = legacy
+        require(reference == manifest,
                 'Stale package. Re-export this cell and run the current UART workflow.')
         return manifest, tapeout._sha(archive.read(tapeout.MANIFEST)), top
 
@@ -181,7 +188,9 @@ def review(project, package, evidence, cell_id=None):
         identity = decode(SUB + 'commit_id.json')
         require(identity['commit'] == receipt['commit'] and identity['workflow_url'] == url,
                 'Hardening and report collection identify different runs.')
-        return dict(top=top, jobs=receipt['jobs'], files=len(files))
+        return dict(top=top, jobs=receipt['jobs'], files=len(files),
+                    path_reports=manifest['sha256']['.github/workflows/gds.yaml'] ==
+                    tapeout._sha(tapeout._WORKFLOW.encode('ascii')))
 
     source = check('source', validate)
     if not source:
@@ -216,7 +225,10 @@ def review(project, package, evidence, cell_id=None):
     check('hardening', process)
     check('stream', lambda: stream_check(read(SUB + top + '.gds'), top))
     check('extraction', extracted)
-    check('timing', lambda: timings(read(SUB + 'stats/metrics.csv')))
+    timing = check('timing', lambda: timings(read(SUB + 'stats/metrics.csv')))
+    if timing and source['path_reports']:
+        from .timing_paths import read_paths
+        check('paths', lambda: read_paths(read, CORNERS, timing))
     for name in ('rtl_test_results', 'gatelevel_test_results', 'precheck_reports'):
         required = PRECHECKS if name == 'precheck_reports' else {'frames_reset_enable'}
         check(name, lambda: junit(read(name + '/results.xml'), required))
