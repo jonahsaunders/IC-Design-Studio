@@ -249,6 +249,8 @@ def matrix(rows,group):
     if not group:return dict(conditions=[],rows=[])
     chosen={}
     for row in rows:
+        if row.get('summary') and 'group' in row['summary'] and row['summary']['group'] != group:
+            continue
         case=row['job'].get('case',{})
         if case.get('kind')=='test_plan' and case.get('group')==group:chosen[(case['entry_id'],digest(case['labels']))]=row
     conditions=[];items={}
@@ -289,14 +291,25 @@ def condition_name(condition):
     return text
 
 
-def compare(current,baseline):
-    by={r['key']:r for r in baseline['rows']};out=clone(current)
-    for row in out['rows']:
-        old=by.get(row['key'])
-        if not old or old['unit']!=row['unit']:continue
-        for condition,cell in row['values'].items():
-            before=old['values'].get(condition)
-            if before and cell['value'] is not None and before['value'] is not None:
-                cell['baseline']=before['value'];cell['delta']=cell['value']-before['value']
-                cell['regressed']=before['status']=='PASS' and cell['status']=='FAIL'
+def compare(current, baseline):
+    """Outer join. Keep untested conditions distinct from current measurements."""
+    out = clone(current)
+    out['conditions'] = list(dict.fromkeys([*current['conditions'], *baseline['conditions']]))
+    by_key = {r['key']: r for r in out['rows']}
+    for old in baseline['rows']:
+        row = by_key.get(old['key'])
+        if row is None or row['unit'] != old['unit']:
+            row = {**clone(old), 'values': {}, 'baseline_only': True}
+            out['rows'].append(row)
+        for condition, before in old['values'].items():
+            cell = row['values'].setdefault(condition, dict(
+                status='NOT RUN', value=None, margin=None, run_id=None, project_hash=None,
+                detail='No matching candidate measurement. Check selection, definition and units.'))
+            cell.update(baseline_status=before['status'], baseline_run_id=before['run_id'],
+                        baseline_margin=before.get('margin'))
+            if before['value'] is not None:
+                cell['baseline'] = before['value']
+                if cell['value'] is not None:
+                    cell['delta'] = cell['value'] - before['value']
+            cell['regressed'] = before['status'] == 'PASS' and cell['status'] == 'FAIL'
     return out

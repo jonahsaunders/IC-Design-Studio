@@ -13,6 +13,9 @@ class FixtureResults(QDialog):
         root=QVBoxLayout(self);self.table=table(['Run','Condition','State','Measurement','Value','Status'])
         self.table.setSortingEnabled(True);root.addWidget(self.table)
         self.baseline=QComboBox();root.addWidget(QLabel('Reference run for overlay'));root.addWidget(self.baseline)
+        from .model import digest
+        self.baseline_key='verification/fixture/'+digest([self.studio.project['id'],fixture])
+        self.baseline.activated.connect(lambda *_:self.studio.settings.setValue(self.baseline_key,self.baseline.currentData()))
         self.note=QLabel();self.note.setWordWrap(True);root.addWidget(self.note)
         actions(root,[('Inspect waveform',self.inspect),('Sweep measurements…',lambda:self.review(False)),('Compare revisions…',lambda:self.review(True)),('Waveform calculator…',self.calculator),('Overlay with reference',self.overlay),('Refresh',self.refresh)],self.call)
         self.detail=QVBoxLayout();root.addLayout(self.detail);self.detail_key=None
@@ -39,8 +42,10 @@ class FixtureResults(QDialog):
         item=self.table.currentItem();selected=item.data(Qt.UserRole) if item else None
         self.table.blockSignals(True)
         self.table.setSortingEnabled(False);self.table.setRowCount(0)
-        previous=self.baseline.currentData();self.baseline.clear()
+        previous=self.baseline.currentData() or self.studio.settings.value(self.baseline_key,'')
+        self.baseline.clear()
         for row in self.studio.run_manager.rows:
+            if row.get('summary') and row['summary']['cell'] != self.fixture:continue
             job=row['job']
             if job['project']['id']!=self.studio.project['id'] or job['cell']!=self.fixture:continue
             key=job['settings'].get('testbench')

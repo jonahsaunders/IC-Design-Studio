@@ -142,7 +142,11 @@ class TestPlanWindow(QDialog):
         self.note=QLabel('Save a testbench or analysis setup, then create a plan. Each cell shows a requirement under one operating condition.')
         self.note.setWordWrap(True);root.addWidget(self.note)
         self.progress=QProgressBar();self.progress.setAccessibleName('Completed test plan simulations');self.progress.setTextVisible(False);root.addWidget(self.progress)
-        self.failed=QCheckBox('Show only failures, errors, and regressions');root.addWidget(self.failed)
+        self.failed=QCheckBox('Failures, errors and missing coverage')
+        review=QHBoxLayout();root.addLayout(review);review.addWidget(self.failed)
+        self.diff=QPushButton('Compare inputs…')
+        self.diff.clicked.connect(lambda:self.call(self.compare_inputs))
+        review.addStretch();review.addWidget(self.diff)
         paging=QHBoxLayout();root.addLayout(paging)
         self.previous_conditions=QPushButton('Previous conditions');self.previous_conditions.clicked.connect(lambda:self.move_conditions(-1));paging.addWidget(self.previous_conditions)
         self.condition_label=QLabel();paging.addWidget(self.condition_label)
@@ -159,7 +163,7 @@ class TestPlanWindow(QDialog):
         self.table.itemActivated.connect(lambda *_:self.call(self.open_run))
         self.timer=QTimer(self);self.timer.setSingleShot(True);self.timer.setInterval(180);self.timer.timeout.connect(self.refresh)
         studio.run_manager.changed.connect(self.schedule)
-        self.plans.currentIndexChanged.connect(self.refresh);self.runs.currentIndexChanged.connect(self.render);self.baseline.currentIndexChanged.connect(self.render);self.failed.toggled.connect(self.render)
+        self.plans.currentIndexChanged.connect(self.refresh);self.runs.currentIndexChanged.connect(self.render);self.baseline.currentIndexChanged.connect(self.save_baseline);self.failed.toggled.connect(self.render)
         self.table.cellDoubleClicked.connect(lambda *_:self.call(self.open_run));self.refresh_plans()
 
     def call(self,fn):
@@ -193,9 +197,8 @@ class TestPlanWindow(QDialog):
     def run(self):
         if not self.studio.flush_inspector():return
         if case_count(self.plan())>MAX_INTERACTIVE_CASES:return self.create_campaign()
-        jobs=prepare(self.studio.project,self.plan(),self.studio.prepare_simulation)
-        names=[j['case']['test_name']+' · '+str(j['case']['labels']) for j in jobs]
-        self.studio.run_manager.enqueue_many(jobs,self.studio.jobs_dir,names)
+        from .verification_service import queue
+        if not queue(self.studio, self.plan()):return
         self.refresh();self.runs.setCurrentIndex(self.runs.count()-1)
 
     def preview(self):
@@ -221,14 +224,51 @@ class TestPlanWindow(QDialog):
     def move_conditions(self,direction):
         self.condition_page=max(0,self.condition_page+direction);self.render()
 
+    def baseline_key(self):
+        from .model import digest
+        return 'verification/baseline/' + digest([self.project_id, self.plans.currentData()])
+
+    def save_baseline(self, *_):
+        self.studio.settings.setValue(self.baseline_key(), self.baseline.currentData() or '')
+        self.render()
+
+    def compare_inputs(self):
+        from .run_insights import differences
+        item = self.table.currentItem()
+        if not item or not item.data(Qt.UserRole+2) or not item.data(Qt.UserRole):
+            raise ValueError('Select a measured candidate cell with a matching baseline.')
+        by_id = {r['id']:r for r in self.studio.run_manager.rows}
+        rows = differences(by_id[item.data(Qt.UserRole+2)], by_id[item.data(Qt.UserRole)])
+        dialog = QDialog(self)
+        dialog.setWindowTitle('Baseline and candidate inputs')
+        dialog.resize(800, 430)
+        layout = QVBoxLayout(dialog)
+        table = QTableWidget(len(rows), 3)
+        table.setAccessibleName('Changed design and simulation inputs')
+        table.setHorizontalHeaderLabels(['Input', 'Baseline', 'Candidate'])
+        table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        for i, values in enumerate(rows):
+            for j, value in enumerate(values):
+                table.setItem(i,j,QTableWidgetItem(str(value) if value is not None else '—'))
+        layout.addWidget(QLabel(f'{len(rows)} differences in captured inputs'))
+        layout.addWidget(table)
+        close = QDialogButtonBox(QDialogButtonBox.Close)
+        close.rejected.connect(dialog.reject)
+        layout.addWidget(close)
+        dialog.exec()
+
     def refresh(self):
         if self.studio.project['id']!=self.project_id:return
         groups={}
         for row in self.studio.run_manager.rows:
+            if row.get('summary') and row['summary'].get('plan') != self.plans.currentData():
+                continue
             case=row['job'].get('case',{})
             if case.get('kind')=='test_plan' and case.get('plan_id')==self.plans.currentData():groups[case['group']]=case
         for combo,is_baseline in ((self.runs,False),(self.baseline,True)):
-            selected=combo.currentData();combo.blockSignals(True);combo.clear()
+            selected=self.studio.settings.value(self.baseline_key(),'') if is_baseline else combo.currentData()
+            combo.blockSignals(True);combo.clear()
             if is_baseline:combo.addItem('No baseline',None)
             for i,(key,case) in enumerate(groups.items(),1):combo.addItem(f"Run {i} · {case['base_design_hash'][:8]}",key)
             index=combo.findData(selected);combo.setCurrentIndex(index if index>=0 else (0 if is_baseline else combo.count()-1));combo.blockSignals(False)
@@ -245,7 +285,8 @@ class TestPlanWindow(QDialog):
         first=self.condition_page*40;conditions=all_conditions[first:first+40]
         self.previous_conditions.setEnabled(self.condition_page>0);self.next_conditions.setEnabled(first+40<len(all_conditions))
         self.condition_label.setText(f'Conditions {first+1 if conditions else 0}–{first+len(conditions)} of {len(all_conditions)}')
-        if self.failed.isChecked():rows=[r for r in rows if any(v['status'] in ('FAIL','ERROR','CANCELLED') or v.get('regressed') for v in r['values'].values())]
+        self.diff.setEnabled(bool(self.baseline.currentData()))
+        if self.failed.isChecked():rows=[r for r in rows if any(v['status'] in ('FAIL','ERROR','CANCELLED','NOT RUN','INTERRUPTED') or v.get('regressed') for v in r['values'].values())]
         self.table.blockSignals(True)
         self.table.setColumnCount(2+len(conditions));self.table.setHorizontalHeaderLabels(['Test','Requirement']+[condition_name(c) for c in conditions]);self.table.setRowCount(len(rows))
         for i,row in enumerate(rows):
@@ -254,15 +295,18 @@ class TestPlanWindow(QDialog):
                 cell=row['values'].get(condition,{});value=cell.get('value');text=cell.get('status','NOT RUN')
                 if value is not None:text+=f' · {value:.6g} {row["unit"]}'
                 if 'delta' in cell:text+=f' · Δ {cell["delta"]:+.4g}'
+                if cell.get('margin') is not None:text+=f' · margin {cell["margin"]:+.4g}'
+                if cell.get('baseline_status'):text+=' · was '+str(cell['baseline_status'])
                 item=QTableWidgetItem(text);item.setData(Qt.UserRole,cell.get('run_id'));item.setToolTip(str(row['definition'])+'\n'+str(cell.get('detail',''))+'\nMargin: '+str(cell.get('margin')))
                 item.setData(Qt.UserRole+1,row['definition'])
+                item.setData(Qt.UserRole+2,cell.get('baseline_run_id'))
                 if cell.get('status') in ('FAIL','ERROR'):item.setForeground(QColor('#ff929f' if self.studio.dark else '#bc2940'))
                 elif cell.get('status')=='PASS':item.setForeground(QColor('#76c9b1' if self.studio.dark else '#17755e'))
                 self.table.setItem(i,j,item)
                 if cell.get('run_id') and previous==(cell['run_id'],row['definition'].get('definition')):restore=(i,j)
         self.table.setCurrentCell(*(restore or (-1,-1)))
         self.table.blockSignals(False)
-        selected=[r for r in self.studio.run_manager.rows if r['job'].get('case',{}).get('group')==self.runs.currentData() and self.runs.currentData()]
+        selected=[r for r in self.studio.run_manager.rows if self.runs.currentData() and (r.get('summary') or r['job'].get('case',{})).get('group')==self.runs.currentData()]
         done=sum(r['state'] in ('Complete','Failed','Cancelled','Interrupted') for r in selected)
         self.progress.setRange(0,max(1,len(selected)));self.progress.setValue(done);self.progress.setFormat('%v / %m simulations finished' if selected else 'No runs yet')
         for button in self.plan_buttons[1:]:button.setEnabled(self.plans.count()>0)
@@ -270,7 +314,8 @@ class TestPlanWindow(QDialog):
         self.selection_changed()
         if self.data['rows']:
             cells=[v for r in self.data['rows'] for v in r['values'].values()]
-            self.note.setText(f"{done}/{len(selected)} simulations finished. {len(self.data['rows'])} requirements · {sum(v['status']=='PASS' for v in cells)} passed · {sum(v['status'] in ('FAIL','ERROR') for v in cells)} failed/error. Values belong to the run's saved revision. Baseline deltas require identical requirements and conditions.")
+            missing=sum(v['status'] in ('NOT RUN','INTERRUPTED','CANCELLED') for v in cells)
+            self.note.setText(f"{done}/{len(selected)} simulations finished. {missing} unresolved. {len(self.data['rows'])} requirements · {sum(v['status']=='PASS' for v in cells)} passed · {sum(v['status'] in ('FAIL','ERROR') for v in cells)} failed/error. Values belong to the run's saved revision. Baseline deltas require identical requirements and conditions.")
 
     def selection_changed(self):
         item=self.table.currentItem();self.result_buttons[0].setEnabled(bool(item and item.data(Qt.UserRole)))
@@ -321,12 +366,12 @@ class TestPlanWindow(QDialog):
     def export(self):
         path,_=QFileDialog.getSaveFileName(self,'Export test plan matrix','test-plan.csv','CSV (*.csv)')
         if not path:return
-        stream=io.StringIO();writer=csv.writer(stream);writer.writerow(['test','requirement','corner','temperature_C','voltage_V','trial','seed','status','value','unit','margin','baseline','delta','run_id','sweep_variable','sweep_value','sweep_coordinates'])
+        stream=io.StringIO();writer=csv.writer(stream);writer.writerow(['test','requirement','corner','temperature_C','voltage_V','trial','seed','status','value','unit','margin','baseline','delta','run_id','sweep_variable','sweep_value','sweep_coordinates','baseline_status','baseline_run_id','baseline_margin'])
         for row in self.data['rows']:
             for condition,cell in row['values'].items():
                 axes=dict(zip(condition[5::2],condition[6::2]))
                 legacy=condition[5:] if len(axes)==1 else ('','')
-                writer.writerow([row['test'],row['name'],*(condition[:5] if len(condition)>3 else condition+('','')),cell['status'],cell['value'],row['unit'],cell['margin'],cell.get('baseline',''),cell.get('delta',''),cell['run_id'],*legacy,json.dumps(axes,sort_keys=True)])
+                writer.writerow([row['test'],row['name'],*(condition[:5] if len(condition)>3 else condition+('','')),cell['status'],cell['value'],row['unit'],cell['margin'],cell.get('baseline',''),cell.get('delta',''),cell['run_id'],*legacy,json.dumps(axes,sort_keys=True),cell.get('baseline_status',''),cell.get('baseline_run_id',''),cell.get('baseline_margin','')])
         atomic_write(path,stream.getvalue())
 
 

@@ -1,19 +1,45 @@
 """Durable job lifecycle gates publication and replay of saved results."""
+import hashlib
 import json
 from pathlib import Path
-from .model import atomic_write,now,design_digest,io_path
+from .model import atomic_write,now,design_digest,io_path,file_digest
 
 
 def state(directory,status,**extra):
+    if status == 'complete':
+        for name in ('input', 'result'):
+            path = Path(directory) / (name + '.json')
+            if io_path(path).is_file():
+                extra[name + '_sha256'] = file_digest(path)
     atomic_write(Path(directory)/'status.json',json.dumps({'status':status,'updated':now(),**extra},indent=2))
 
 
 def read_result(path,project_id,require_complete=True):
     original_path=Path(path);path=io_path(path);status=path.parent/'status.json'
-    if status.exists() and require_complete and json.loads(status.read_text(encoding='utf-8'))['status']!='complete':raise ValueError('Run was not completed; result is not publishable.')
-    result=json.loads(path.read_text(encoding='utf-8'));job=json.loads((path.parent/'input.json').read_text(encoding='utf-8'))
+    receipt = {}
+    if require_complete:
+        if not status.is_file():
+            raise ValueError('Saved run has no completion record.')
+        receipt = json.loads(status.read_text(encoding='utf-8'))
+        if not isinstance(receipt, dict) or receipt.get('status') != 'complete':
+            raise ValueError('Run was not completed; result is not publishable.')
+
+    def read(name, source):
+        data = source.read_bytes()
+        expected = receipt.get(name + '_sha256')
+        if expected is not None and hashlib.sha256(data).hexdigest() != expected:
+            raise ValueError('Saved ' + name + ' changed after completion.')
+        obj = json.loads(data.decode('utf-8'))
+        if not isinstance(obj, dict):
+            raise ValueError('Invalid saved ' + name + '.')
+        return obj
+
+    result = read('result', path)
+    job = read('input', path.parent / 'input.json')
     if result.get('project_id')!=project_id or job['project']['id']!=project_id:raise ValueError('Result belongs to a different project.')
     if result.get('cell_id')!=job['cell'] or result.get('design_hash')!=design_digest(job['project']):raise ValueError('Result does not match its saved input.')
+    from .run_archive import validate_analog
+    validate_analog(job, result)
     if job.get('settings',{}).get('type')=='digital':
         from .digital_flow import validate_result
         from .digital import source_hash

@@ -259,11 +259,11 @@ class StudioCore(RecoveryUIMixin,QMainWindow):
         self.reset_recovery_status()
         self._disk_hash=file_digest(path) if path and Path(path).is_file() else None
         self.history=History(p);self.cid=p['top'];self.path=Path(path) if path else None;self.saved_hash=digest(p) if path else None;self.selection=[];self.net='';self.jobs=[];self.result=None;self.run_combo.clear();self.plot.result=None;self.plot.update();self.traces.clear();self.layer_combo.clear();self.layer_combo.addItems([l['name'] for l in p['pdk']['layers']]);self.layout.visible_layers={l['name'] for l in p['pdk']['layers']};self.issues=[];self.checks.setRowCount(0);self.refresh(True)
-        for f in sorted((self.jobs_dir/p['id']).glob('*/result.json'),key=lambda f:f.stat().st_mtime_ns)[-30:]:
-            try:
-                r=job_store.read_result(f,p['id']);self.add_result(r)
-            except Exception as exc:
-                self.console.appendPlainText('Could not restore a saved run: '+str(exc))
+        # SimulationWorkspace restores the history once, in submission order.
+        if not hasattr(self, 'run_manager'):
+            for f in sorted((self.jobs_dir/p['id']).glob('*/result.json'),key=lambda f:f.stat().st_mtime_ns)[-2:]:
+                try:self.add_result(job_store.read_result(f, p['id']))
+                except (OSError, ValueError, KeyError) as exc:self.console.appendPlainText(str(exc))
     def maybe_save(self):
         if self.saved_hash==digest(self.project):return True
         answer=QMessageBox.question(self,'Save project?','Save changes to '+self.project['name']+'?',QMessageBox.Save|QMessageBox.Discard|QMessageBox.Cancel,QMessageBox.Save)
@@ -733,6 +733,7 @@ class Studio(DigitalMixin,LiveCollaborationMixin,CollaborationMixin,Interoperabi
         # Persist the design's panel arrangement, not the temporary empty
         # arrangement used while the learning page occupies the window.
         if was_hub:self.show_design_workspace()
+        if hasattr(self, 'profiles'):self.profiles.remember()
         super().closeEvent(event)
         if event.isAccepted():
             if hasattr(self, '_ai_mcp'):
@@ -767,6 +768,8 @@ class Studio(DigitalMixin,LiveCollaborationMixin,CollaborationMixin,Interoperabi
         install_versions(self)
         from .ai_assistant_ui import install as install_ai_assistant
         install_ai_assistant(self)
+        from .workspace_profiles import WorkspaceProfiles
+        self.profiles = WorkspaceProfiles(self)
         self.reindex_commands()
     connect = SchematicMixin.connect
     move = LayoutDevelopmentMixin.move

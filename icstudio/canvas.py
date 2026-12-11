@@ -212,7 +212,7 @@ class Canvas(DrawingCanvasMixin,GridMixin,EditorCanvasMixin,LabelCanvasMixin,Wir
         return context
 
     def draw_schematic(self,p,view,*,force_detail=False):
-        text_scale=getattr(self,'share_text_scale',1)
+        text_scale=max(getattr(self,'share_text_scale',1),getattr(self,'design_text_scale',1))
         self.draw_wires(p)
         if not force_detail and self.scale<.35 and len(self.cell['devices'])>50 and not self.cell.get('xschem') and not self.cell.get('electrical'):
             self.draw_schematic_overview(p,view);return

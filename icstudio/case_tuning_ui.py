@@ -17,25 +17,52 @@ class CaseTuner(QWidget):
         self.run=QPushButton('Run This Case');self.apply=QPushButton('Apply Tested Value')
         for button in (self.run,self.apply):button.setAutoDefault(False);row.addWidget(button)
         form.addRow('Tune parameter',row);self.status=QLabel();self.status.setWordWrap(True);layout.addWidget(self.status)
+        tools = QHBoxLayout()
+        layout.addLayout(tools)
+        self.screen_button = QPushButton('Sensitivity…')
+        self.verify = QPushButton('Apply and verify')
+        for button in (self.screen_button, self.verify):
+            button.setAutoDefault(False)
+            tools.addWidget(button)
+        tools.addStretch()
+        self.screen_button.clicked.connect(self.show_ranking)
+        self.verify.clicked.connect(lambda:workspace.call(lambda:self.commit(True)))
         self.target.currentIndexChanged.connect(self.load_value);self.load_value()
         self.value.textEdited.connect(self.clear_trial)
         self.run.clicked.connect(lambda:workspace.call(self.preview));self.apply.clicked.connect(lambda:workspace.call(self.commit))
         self.value.returnPressed.connect(lambda:workspace.call(self.preview))
         self.studio.run_manager.changed.connect(self.update_result)
-        previous=next((r for r in reversed(self.studio.run_manager.rows) if r['job'].get('tuning',{}).get('baseline')==baseline['id']),None)
-        if previous:
-            edit=previous['job']['tuning']
-            for index in range(self.target.count()):
-                if tuple(self.target.itemData(index))==(edit['cell'],edit['target']):
-                    self.target.setCurrentIndex(index);self.value.setText(format(edit['value'],'.12g'))
-                    self.trial=previous;self.update_result();break
+        for previous in reversed(self.studio.run_manager.rows):
+            if previous.get('summary') and previous['summary'].get('tuning') != baseline['id']:
+                continue
+            edit=previous['job'].get('tuning',{})
+            if edit.get('baseline')==baseline['id'] and not edit.get('screen'):
+                self.load_trial(previous)
+                break
+
+    def load_trial(self,row):
+        edit=row['job']['tuning']
+        for index in range(self.target.count()):
+            if tuple(self.target.itemData(index))==(edit['cell'],edit['target']):
+                self.target.setCurrentIndex(index)
+                self.value.setText(format(edit['value'],'.12g'))
+                self.trial=row
+                self.rendered=None
+                self.update_result()
+                break
+
+    def show_ranking(self):
+        from .sensitivity_ui import TrialRanking
+        self.ranking=TrialRanking(self)
+        self.ranking.show()
 
     def clear_trial(self,*_):
-        self.trial=None;self.rendered=None;self.apply.setEnabled(False);self.status.clear()
+        self.trial=None;self.rendered=None;self.apply.setEnabled(False);self.verify.setEnabled(False);self.status.clear()
 
     def load_value(self,*_):
         self.clear_trial();key=self.target.currentData()
         self.run.setEnabled(bool(key))
+        self.screen_button.setEnabled(bool(key))
         if key:self.value.setText(format(case_tuning.get_target(self.baseline['job']['project'],*key),'.12g'))
 
     def preview(self):
@@ -48,9 +75,24 @@ class CaseTuner(QWidget):
         if not self.trial:return
         row=self.trial
         self.apply.setEnabled(False)
-        if row['state']!='Complete':
+        self.verify.setEnabled(False)
+        if row['state']!='Complete' or not row.get('result'):
             self.status.setText(row['state']+' · '+row.get('log','')[-220:]);return
-        self.apply.setEnabled(design_digest(self.studio.project)==row['job']['tuning']['source'])
+        edit = row['job']['tuning']
+        current = design_digest(self.studio.project)==edit['source']
+        effect = ''
+        if current:
+            from .model import clone
+            try:
+                plan = clone(case_tuning.saved_plan(self.studio.project, edit))
+                effect = case_tuning.plan_change(plan, edit)
+            except ValueError as exc:
+                effect = str(exc)
+                current = False
+        else:
+            effect = 'The project changed. Rerun the baseline to apply this trial.'
+        self.apply.setEnabled(current)
+        self.verify.setEnabled(current)
         if self.rendered==row['id']:return
         self.rendered=row['id']
         a=case_tuning.measured(self.baseline,self.definition);b=case_tuning.measured(row,self.definition)
@@ -58,7 +100,7 @@ class CaseTuner(QWidget):
         if isinstance(before,(int,float)) and isinstance(after,(int,float)):
             text+=f" · baseline {before:.6g} → trial {after:.6g} {self.definition.get('unit','')} · Δ {after-before:+.5g}"
         else:text+=' · '+str(b.get('error') or 'Measurement unavailable')
-        self.status.setText(text+' · '+str(b.get('status','')))
+        self.status.setText(text+' · '+str(b.get('status',''))+(' · '+effect if effect else ''))
         baseline=self.baseline.get('result') or {};candidate=row.get('result') or {}
         if candidate.get('silicon_report') and self.definition.get('stage') in ('schematic','post-layout'):
             from .verification_navigation import waveform
@@ -76,7 +118,40 @@ class CaseTuner(QWidget):
                 if 'Loop gain' in names:self.inspector.plot.add_marker('X',c['frequency_Hz'],0,'Loop gain')
             self.status.setText(self.status.text()+' · Solid trial, dashed baseline')
 
-    def commit(self):
-        if self.trial and self.studio.flush_inspector():
-            self.studio.commit(lambda p:case_tuning.apply(p,self.trial),'Apply tested parameter')
-            self.apply.setEnabled(False)
+    def commit(self, verify=False):
+        from .test_plans import prepare, case_count, MAX_INTERACTIVE_CASES
+        from .model import clone
+        if not self.trial or not self.studio.flush_inspector():
+            return
+        studio, trial = self.studio, self.trial
+        edit = trial['job']['tuning']
+        workspace = self.workspace
+        if hasattr(workspace,'require_saved_setup'):
+            workspace.require_saved_setup()
+        preview = clone(studio.project)
+        case_tuning.apply(preview, trial)
+        plan = next((v for v in preview.get('test_plans',[]) if v['id']==edit.get('plan_id')),None)
+        if verify and plan and case_count(plan)>MAX_INTERACTIVE_CASES:
+            raise ValueError('This plan exceeds 200 cases. Apply the edit, then create a resumable campaign.')
+        studio.commit(lambda p:case_tuning.apply(p,trial),'Apply tested parameter and matching plan changes')
+        self.apply.setEnabled(False)
+        self.verify.setEnabled(False)
+        if hasattr(workspace,'reload_setup'):
+            workspace.reload_setup()
+        if not verify:
+            return
+        if plan:
+            jobs=prepare(studio.project,plan,studio.prepare_simulation)
+        else:
+            source=self.baseline['job']
+            job=studio.prepare_simulation(clone(source['settings']),source['engine'],studio.project,source['cell'])
+            if job['settings'].get('type')=='testbench':
+                job['settings']['executable']=job['executable']
+            jobs=[job]
+        studio.run_manager.enqueue_many(jobs,studio.jobs_dir,
+            ['Verify · '+j.get('case',{}).get('test_name',self.baseline['name']) for j in jobs])
+        if plan and hasattr(workspace,'runs'):
+            workspace.refresh()
+            workspace.baseline.setCurrentIndex(max(0,workspace.baseline.findData(edit['group'])))
+            workspace.runs.setCurrentIndex(workspace.runs.findData(jobs[0]['case']['group']))
+        studio.statusBar().showMessage(f'Applied trial and queued {len(jobs)} verification cases.',8000)

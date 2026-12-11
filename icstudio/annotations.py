@@ -7,7 +7,7 @@ FIELDS = {
     'gds':'Output conductance', 'ro':'Incremental output resistance', 'ratio':'gm/ID',
     'vgs':'Gate-to-source voltage', 'vds':'Drain-to-source voltage', 'headroom':'Saturation headroom',
     'region':'Operating region', 'currents':'Branch current', 'dimensions':'MOS dimensions',
-    'caps':'Intrinsic capacitance', 'model':'Model name', 'value':'Component value',
+    'density':'Drain current per drawn width (Id/W)', 'caps':'Intrinsic capacitance', 'model':'Model name', 'value':'Component value',
 }
 DEFAULT_FIELDS = frozenset(('volts','id','gm','ratio','headroom','region','currents'))
 
@@ -75,6 +75,19 @@ def readouts(p,cid,result,x=None,instance_path=None,*,fields=None,selection=None
         volts={k.casefold():sample_at(result,k,x) for k in result['traces']};volts['0']=0.;label=f'Sample X={x:g}'
     device_points={k.casefold():v for k,v in result.get('device_operating_point',{}).items()} if x is None else {}
     branch_points={k.casefold():v for k,v in result.get('operating_currents',{}).items()} if x is None else {}
+    widths = {}
+    if 'density' in fields and not stale and x is None and result.get('design_hash') == design_digest(p):
+        # Use resolved drawn width only for single MOS instances. Do not infer
+        # finger, parallel multiplier or native model geometry from a label.
+        for mos in flatten(p, root):
+            if mos['kind'] not in ('NMOS','PMOS') or mos.get('native_spice'):
+                continue
+            params = mos.get('params', {})
+            if mos.get('model_params') or any(k in params for k in ('m','nf','mult')):
+                continue
+            width = scalar(params['w']) * 1e6
+            if width > 0:
+                widths[mos['name'].casefold()] = width
     result_rows={}
     for d in cell['devices']:
         if selection is not None and d['id'] not in selection:
@@ -90,6 +103,8 @@ def readouts(p,cid,result,x=None,instance_path=None,*,fields=None,selection=None
         if 'ratio' in fields and device.get('gm') is not None and abs(device.get('id', 0)) > 1e-18:
             ratio=abs(device['gm']/device['id'])
             if math.isfinite(ratio):parts.append(f'gm/Id {ratio:.4g} 1/V')
+        if name.casefold() in widths and 'id' in device:
+            parts.append(f"|Id|/W {abs(device['id']) * 1e6 / widths[name.casefold()]:.4g} µA/µm")
         if 'region' in fields and (labelled_region:=region(device)):parts.append(labelled_region)
         if 'caps' in fields:
             parts.extend(f'{key} {device[key]:.4g} F' for key in ('cgg','cgs','cgd','cgb') if key in device)
