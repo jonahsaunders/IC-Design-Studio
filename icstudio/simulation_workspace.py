@@ -158,15 +158,21 @@ class SimulationWorkspaceMixin:
         # Keep the legacy busy surface for project lifecycle guards and CLI jobs.
         if self.process is None or any(self.process is r.get('process') for r in rows) or getattr(self,'_simulation_process',None) is self.process:
             self.process=manager.processes[0] if manager.processes else None;self._simulation_process=self.process
-        version = tuple((r['id'], r['state'], r['progress']) for r in rows)
-        if version == getattr(self, '_run_table_version', None) and not manager.busy and not self.process:
+        previous = getattr(self, '_run_table_version', None) or ()
+        version = tuple((r['id'], r['name'], r['state'], r['progress']) for r in rows)
+        if version and version == previous and not manager.busy and not self.process:
             return
         self._run_table_version = version
         self.simulation_runs.blockSignals(True);self.simulation_runs.setRowCount(len(rows))
         colors={'Complete':'#278461','Failed':'#d05b69','Cancelled':'#a17c3f','Running':'#468ce1','Queued':'#939daa','Stopping':'#cf933f','Interrupted':'#cf933f'}
+        from .run_archive import header
         for i,row in enumerate(rows):
+            # A progress tick only changes active jobs. Keep the other table
+            # items and their selections, even with thousands of saved runs.
+            if (i < len(previous) and previous[i] == version[i]
+                    and row['state'] not in ('Running', 'Stopping')):
+                continue
             elapsed=time.monotonic()-row['started'] if row.get('process') and row.get('started') else row['elapsed']
-            from .run_archive import header
             summary = row.get('summary') or header(row['job'])
             kind = summary['analysis']
             values=[row['name'],ANALYSES.get(kind,kind),summary['engine'],row['state'],f"{row['progress']}%" if row['state'] in ('Running','Complete','Stopping') else '—',f'{elapsed:.1f} s','r'+str(summary['revision'])]
@@ -247,7 +253,7 @@ class SimulationWorkspaceMixin:
             self.statusBar().showMessage('This run has no valid result. See its log.',6000)
             return
         self.follow_latest.setChecked(False)
-        i=next((i for i,r in enumerate(self.jobs) if r==result),None)
+        i=next((i for i,r in enumerate(self.jobs) if r is result),None)
         if i is None:self.add_result(result)
         else:self.run_combo.setCurrentIndex(i)
         self.results_tabs.setCurrentIndex(0)

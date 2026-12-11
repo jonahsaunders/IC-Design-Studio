@@ -38,5 +38,35 @@ w.run_manager.cancel(rows);wait();assert all(r['state']=='Cancelled' for r in ro
 # Reopen retains failure/cancellation history and marks orphaned runs as interrupted.
 path=rows[-1]['path'];(path/'status.json').write_text(json.dumps({'status':'running'}));p=clone(w.project);w.set_project(p)
 assert any(r['state']=='Interrupted' for r in w.run_manager.rows);checks.append('Incomplete runs are visibly interrupted after reopening and cannot replay as complete')
+# Exercise the actual desktop on a large history without simulating 2,000 times.
+from icstudio import job_store, run_archive, simulation
+large = example('rc')
+job = dict(project=large, settings=large['analysis'], cell=large['top'], engine='builtin')
+result = simulation.run(large, large['top'], large['analysis'])
+source = w.jobs_dir / large['id'] / 'run0000'
+source.mkdir(parents=True)
+for name, value in [('input', job), ('result', result)]:
+    (source/(name+'.json')).write_text(json.dumps(value), encoding='utf-8')
+job_store.state(source, 'complete')
+for i in range(2000):
+    folder = source.parent / f'run{i:04d}'
+    if i:
+        folder.mkdir()
+        for name in ('input.json', 'result.json', 'status.json'):
+            (folder/name).hardlink_to(source/name)
+    (folder/'run.json').write_text(json.dumps(dict(order=i, name=f'RC {i}', summary=run_archive.header(job))))
+with patch.object(job_store,'read_result',wraps=job_store.read_result) as reader:
+    w.set_project(large)
+    app.processEvents()
+    assert len(w.run_manager.rows)==w.simulation_runs.rowCount()==2000
+    assert reader.call_count==2, reader.call_count
+    initial = w.simulation_runs.item(0,0)
+    w.run_manager.rows[-1]['state']='Failed'
+    w.sync_runs()
+    assert w.simulation_runs.item(0,0) is initial
+    w.simulation_runs.selectRow(0)
+    w.open_selected_run()
+    assert reader.call_count==3 and w.result is w.run_manager.rows[0]['result']
+checks.append('Reopen 2,000 history rows, defer 1,998 waveforms, inspect an older result and retain unchanged table items')
 w.saved_hash=digest(w.project);w.close();app.processEvents();assert not errors,errors
 (out/'report.json').write_text(json.dumps({'status':'passed','checks':checks},indent=2));print('PASS',len(checks),'scheduler lifecycle checks')

@@ -40,7 +40,10 @@ jobs:
       - if: runner.os == 'Linux'
         env:
           ICSTUDIO_TEST_NGSPICE: /usr/bin/ngspice
-        run: python tests/gui_analog_iteration.py
+        run: |
+          python tests/gui_analog_iteration.py
+          python tests/gui_analog_workspace.py --out build/experimental-workspace
+          python tests/gui_run_lifecycle015.py --output build/experimental-history
   contracts:
     if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[uart-only]')
     runs-on: ubuntu-24.04
