@@ -511,7 +511,7 @@ class DigitalMixin:
         if not self.idle_edit() or not self.maybe_save():return
         from .digital_examples import uart_project
         from .digital_runtime import defaults
-        project=uart_project(); defaults(project)
+        project=uart_project(sky26e=True); defaults(project)
         self.set_project(project);return self.digital_window()
 
     def new_digital_apb(self):

@@ -61,7 +61,7 @@ def main(argv=None):
             project = digital.counter_project()
             if args.command=='example' and args.design=='uart':
                 from .digital_examples import uart_project
-                project=uart_project()
+                project=uart_project(sky26e=True)
             if args.command=='example' and args.design=='apb':
                 from .digital_apb_example import apb_project
                 project=apb_project()

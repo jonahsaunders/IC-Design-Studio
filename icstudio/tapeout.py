@@ -124,7 +124,8 @@ def prepare(project, *, title, author, description=DEFAULT_DESCRIPTION, top=DEFA
             'PL_RESIZER_HOLD_SLACK_MARGIN': 0.1, 'GRT_RESIZER_HOLD_SLACK_MARGIN': 0.05,
             # Budget for the slow extracted corner while retaining the 10 ns clock.
             'PL_RESIZER_SETUP_SLACK_MARGIN': 0.5, 'GRT_RESIZER_SETUP_SLACK_MARGIN': 0.35,
-            'DESIGN_REPAIR_MAX_SLEW_PCT': 20, 'GRT_DESIGN_REPAIR_MAX_SLEW_PCT': 25,
+            'DESIGN_REPAIR_MAX_SLEW_PCT': 30, 'GRT_DESIGN_REPAIR_MAX_SLEW_PCT': 35,
+            'RSZ_CORNERS': ['max_ss_100C_1v60', 'min_ff_n40C_1v95', 'nom_tt_025C_1v80'],
             'RUN_POST_GRT_DESIGN_REPAIR': True, 'RUN_POST_GRT_RESIZER_TIMING': True,
         }),
         '.github/workflows/gds.yaml': _WORKFLOW.encode('ascii'),

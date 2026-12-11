@@ -49,6 +49,53 @@ class TinyTapeoutSourceTests(unittest.TestCase):
             self.assertEqual(manifest['project']['rtl_config_sha256'], digital.source_hash(self.project['digital']))
             self.assertTrue(all(value == 'not_run' for value in manifest['status'].values()))
 
+    def test_sky26e_timer_matches_the_original_uart(self):
+        import shutil
+        import subprocess
+        original = self.project['digital']['files'][0]['text']
+        compact = uart_project(sky26e=True)['digital']['files'][0]['text']
+        example = Path(__file__).resolve().parents[1] / 'examples/digital-uart.icproj'
+        self.assertEqual(json.loads(example.read_text(encoding='utf-8'))['digital']['files'][0]['text'], compact)
+        self.assertIn('integer ticks;', original)
+        self.assertIn('TIMER_BITS', compact)
+        with zipfile.ZipFile(io.BytesIO(tapeout.prepare(self.project, **self.metadata))) as archive:
+            self.assertEqual(archive.read('src/uart_tx.sv').decode(), original)
+        if not shutil.which('iverilog') or not shutil.which('vvp'):
+            self.skipTest('Icarus required')
+        tb = """
+module compare;
+  parameter DIVISOR=4;
+  reg clk=0, reset=1, send=0;
+  reg [7:0] data=0;
+  wire tx1, tx2, busy1, busy2;
+  original #(.DIVISOR(DIVISOR)) a(clk,reset,send,data,tx1,busy1);
+  uart_tx #(.DIVISOR(DIVISOR)) b(clk,reset,send,data,tx2,busy2);
+  always #5 clk=~clk;
+  always @(negedge clk) if ({tx1,busy1} !== {tx2,busy2}) $fatal(1, "divergence");
+  integer i;
+  initial begin
+    repeat(2) @(negedge clk); reset=0;
+    for (i=0;i<256;i=i+1) begin
+      data=i; send=1; @(negedge clk); send=0;
+      repeat(10*DIVISOR) @(negedge clk);
+      if (busy1 || busy2) $fatal(1, "not idle");
+    end
+    repeat(2000) begin
+      data=$random; send=$random; reset=($urandom_range(0,37)==0);
+      @(negedge clk);
+    end
+    $finish;
+  end
+endmodule
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / 'compare.sv'
+            src.write_text(original.replace('module uart_tx ', 'module original ') + compact + tb)
+            for divisor in (1, 3, 4, 9):
+                subprocess.run(['iverilog','-g2012','-s','compare',f'-Pcompare.DIVISOR={divisor}',
+                                '-o','sim',str(src)], cwd=tmp, check=True, timeout=30)
+                subprocess.run(['vvp','sim'], cwd=tmp, check=True, timeout=30)
+
     def test_gate_power_connections_elaborate_with_inout_ports(self):
         import shutil
         import subprocess
