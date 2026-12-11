@@ -59,7 +59,14 @@ for i in range(2000):
         for name in ('input.json', 'result.json', 'status.json'):
             (folder/name).hardlink_to(source/name)
     (folder/'run.json').write_text(json.dumps(dict(order=i, name=f'RC {i}', summary=run_archive.header(job))))
-with patch.object(job_store,'read_result',wraps=job_store.read_result) as reader:
+read_saved = job_store.read_result
+def counted_read(*args, **kwargs):
+    # Capture a regression at the first unexpected read, including Qt callbacks.
+    if reader.call_count == 4:
+        traceback.print_stack(limit=24)
+    return read_saved(*args, **kwargs)
+
+with patch.object(job_store,'read_result',side_effect=counted_read) as reader:
     w.set_project(large)
     app.processEvents()
     print('Reopened', w.simulation_runs.rowCount(), 'history rows and loaded', reader.call_count, 'waveforms', flush=True)
@@ -69,7 +76,9 @@ with patch.object(job_store,'read_result',wraps=job_store.read_result) as reader
     w.run_manager.rows[-1]['state']='Failed'
     w.sync_runs()
     assert w.simulation_runs.item(0,0) is initial
+    assert reader.call_count == 2, ('table refresh', reader.call_count)
     w.simulation_runs.selectRow(0)
+    assert reader.call_count <= 3, ('selection', reader.call_count)
     w.open_selected_run()
     assert reader.call_count==3 and w.result is w.run_manager.rows[0]['result'], (
         reader.call_count, [r['id'] for r in w.selected_simulation_runs()], w.run_manager.rows[0]['state'])

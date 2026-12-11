@@ -507,6 +507,10 @@
     "digital_examples.py": {
       "path": "docs/validation/desktop-review-retained-source-2026-12-11/digital_examples.py.txt",
       "sha256": "9cb9e5cbf0afd01abc329a6dbcbc409680d9ddf6826073ca61297e513de55b25"
+    },
+    "design_workflow.py": {
+      "path": "docs/validation/desktop-review-retained-source-2026-12-11/design_workflow.py.txt",
+      "sha256": "02e9a3c1ba98ac4b082a99dca608cef96f34016fadeda01987d12a483d022ebb"
     }
   },
   "explanation": "Preserve the exact historical saved-testbench implementation before the CMIM LVS and capacitance-graph repair. This retains historical reference scope only; no new full GF180/IHP production qualification is inferred.",
@@ -722,7 +726,8 @@
       "layout_3d_ui.py",
       "layout_3d_view.py",
       "digital_qualification.py",
-      "digital_examples.py"
+      "digital_examples.py",
+      "design_workflow.py"
     ],
     "scope": "Historical bytes only. No new density or process acceptance is implied."
   }

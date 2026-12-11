@@ -139,7 +139,7 @@ class DesignWorkflow(QWidget):
     def state_key(self):
         s=self.studio
         return (id(s.project),s.project['id'],s.project['revision'],s.cid,s._selected_testbench,
-                tuple((r['id'],r['state'],id(r.get('result'))) for r in s.run_manager.rows))
+                tuple((r['id'],r['state'],id(dict.get(r,'result'))) for r in s.run_manager.rows))
 
     def choose_testbench(self):
         s=self.studio;key=self.testbench.currentData()

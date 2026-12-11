@@ -306,7 +306,7 @@ class EngineeringWorkspaceMixin:
             index=max(0,table.currentRow())
             current=rows()[index] if table.rowCount() else {}
             definition=current if decode(current.get('expression','')) else None
-            saved=next((r['job'] for r in self.run_manager.rows if r.get('result') is source),None)
+            saved=next((r['job'] for r in self.run_manager.rows if 'result' in r and r['result'] is source),None)
             snapshot=saved['project'] if saved else self.project
             cell=next((c for c in snapshot['cells'] if c['id']==owner_id),None)
             if not saved or snapshot['id']!=source.get('project_id'):cell=None
@@ -320,7 +320,7 @@ class EngineeringWorkspaceMixin:
             if not bench:raise ValueError('Open a saved fixture result to review testbench histories.')
             index=max(0,table.currentRow())
             expr=table.item(index,1).text() if table.rowCount() else ''
-            rid=next((r['id'] for r in self.run_manager.rows if r.get('result') is source),None)
+            rid=next((r['id'] for r in self.run_manager.rows if 'result' in r and r['result'] is source),None)
             dlg.history_review=HistoryReview(dlg,self,owner_id,run_id=rid,expr=expr)
             dlg.history_review.show()
         def sweep_family():
