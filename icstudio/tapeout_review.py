@@ -89,7 +89,7 @@ COUNTS = ELECTRICAL | {
 SLACK = {'timing__' + mode + '__ws' for mode in ('setup', 'hold')}
 
 
-def timings(path):
+def timings(path, observed=None):
     rows, problems = {}, []
     with path.open(encoding='utf-8', newline='') as stream:
         for line in csv.reader(stream):
@@ -112,6 +112,8 @@ def timings(path):
     missing = (COUNTS | SLACK | required) - rows.keys()
     if missing:
         problems.append('Missing final metrics ' + ', '.join(sorted(missing)))
+    if observed is not None:
+        observed.update(rows)
     require(not problems, '. '.join(problems))
     return rows
 
@@ -135,7 +137,18 @@ def stream_check(path, top):
     if 'VDPWR' in labels:
         labels.add('VPWR')
     require(PINS <= labels, 'Missing GDS pin labels ' + ', '.join(sorted(PINS - labels)))
-    return dict(top=top, bounds_um=bounds, cells=layout.cells(), required_labels=len(PINS))
+    placements = []
+    for inst in cell.each_inst():
+        bbox = inst.bbox()
+        placements.append([inst.cell.name, *[v * layout.dbu for v in
+                            (bbox.left, bbox.bottom, bbox.right, bbox.top)]])
+        if len(placements) >= 10000:
+            break
+    pins = [[shape.text.string, shape.text.x*layout.dbu, shape.text.y*layout.dbu]
+            for layer in layout.layer_indexes() for shape in cell.shapes(layer).each()
+            if shape.is_text() and shape.text.string in PINS | {'VDPWR'}]
+    return dict(top=top, bounds_um=bounds, cells=layout.cells(), required_labels=len(PINS),
+                placements_um=placements, labels_um=pins)
 
 
 def review(project, package, evidence, cell_id=None):
@@ -225,10 +238,16 @@ def review(project, package, evidence, cell_id=None):
     check('hardening', process)
     check('stream', lambda: stream_check(read(SUB + top + '.gds'), top))
     check('extraction', extracted)
-    timing = check('timing', lambda: timings(read(SUB + 'stats/metrics.csv')))
-    if timing and source['path_reports']:
+    observed = {}
+    timing = check('timing', lambda: timings(read(SUB + 'stats/metrics.csv'), observed))
+    if timing is None and observed:
+        report['diagnostic_metrics'] = observed
+    if source['path_reports'] and any(k.startswith(('timing__setup__ws__corner:', 'timing__hold__ws__corner:')) for k in observed):
         from .timing_paths import read_paths
-        check('paths', lambda: read_paths(read, CORNERS, timing))
+        traces = {}
+        result = check('paths', lambda: read_paths(read, CORNERS, observed, traces))
+        if result is None and traces:
+            report['diagnostic_paths'] = traces
     for name in ('rtl_test_results', 'gatelevel_test_results', 'precheck_reports'):
         required = PRECHECKS if name == 'precheck_reports' else {'frames_reset_enable'}
         check(name, lambda: junit(read(name + '/results.xml'), required))

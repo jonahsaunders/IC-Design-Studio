@@ -45,8 +45,9 @@ def power(text):
     raise ValueError('Missing finite OpenSTA power totals')
 
 
-def read_paths(read, corners, timing):
-    output = {}
+def read_paths(read, corners, timing, observed=None):
+    output = {} if observed is None else observed
+    errors = []
     for corner in sorted(corners):
         def report(name):
             path = read('timing_paths/' + corner + '/' + name + '.rpt')
@@ -54,16 +55,17 @@ def read_paths(read, corners, timing):
                 raise ValueError('Unexpectedly large path report')
             return path.read_text(encoding='utf-8')
         try:
-            row = dict(power=power(report('power')))
+            row = output[corner] = dict(power=power(report('power')))
             for mode, kind in [('max','setup'), ('min','hold')]:
                 path = parse(report(mode), mode)
                 if not path['steps']:
                     raise ValueError('Missing ' + kind + ' cell path')
+                row[kind] = path
                 expected = timing['timing__' + kind + '__ws__corner:' + corner]
                 if path['violated'] or path['slack_ns'] < 0 or abs(path['slack_ns'] - expected) > 0.00001:
-                    raise ValueError(kind + ' path slack disagrees with clean final metrics')
-                row[kind] = path
-            output[corner] = row
+                    errors.append(f"{corner} {kind} path slack {path['slack_ns']:g} ns ({path['start']} to {path['end']}) violates or disagrees with final metrics")
         except (OSError, KeyError, ValueError) as exc:
-            raise ValueError(corner + ' · ' + str(exc)) from exc
+            errors.append(corner + ' · ' + str(exc))
+    if errors:
+        raise ValueError('. '.join(errors))
     return output

@@ -83,6 +83,53 @@ class ReportTests(unittest.TestCase):
         self.bind()
         self.assertEqual(self.run_review()['status'], 'blocked')
 
+    def test_handoff_rechecks_source_and_preserves_earlier_bundle(self):
+        from icstudio import handoff_bundle
+        out = self.root.parent/'handoff.zip'
+        with patch.object(review, 'stream_check', return_value={'synthetic':True}):
+            verified = review.review(self.project,self.package,self.root)
+            args = (self.project,self.package,self.root,None,out,verified)
+            receipt = handoff_bundle.build(*args)
+            with zipfile.ZipFile(out) as z:
+                self.assertEqual(set(z.namelist()),set(receipt['files'])|{'handoff.json'})
+                self.assertEqual(z.read('source.zip'),self.package.read_bytes())
+            with self.assertRaises(FileExistsError):
+                handoff_bundle.build(*args)
+            self.gate.write_text('changed')
+            with self.assertRaisesRegex(ValueError,'Checks changed'):
+                handoff_bundle.build(*args)
+            self.assertFalse(any('Passed' == row[1] for row in handoff_bundle.dashboard(
+                review.review(self.project,self.package,self.root))))
+
+    def test_remote_dispatch_is_bound_to_the_reviewed_export(self):
+        from icstudio import hardening_session
+        import base64
+        calls = []
+        def call(*args):
+            calls.append(args)
+            path = args[1]
+            if 'branches/' in path:
+                return dict(commit=dict(sha='1'*40))
+            if 'contents/' in path:
+                with zipfile.ZipFile(self.package) as archive:
+                    name = path.split('/contents/')[1].split('?')[0]
+                    return dict(content=base64.b64encode(archive.read(name)))
+            if path.endswith('/jobs'):
+                return dict(jobs=[dict(name='build',conclusion='success',status='completed')])
+            if path.endswith('/runs/12'):
+                return dict(head_sha='1'*40,status='completed')
+            if 'workflows/gds.yaml/runs' in path:
+                return dict(workflow_runs=[dict(head_branch='main',head_sha='1'*40,id=12)]
+                            if any('--method' in a for a in calls) else [])
+            return {}
+        args = (self.project,None,self.package,'owner/uart','main')
+        with self.assertRaises(ValueError):
+            hardening_session.dispatch(*args,call=lambda *a:dict(commit=dict(sha='2'*40),content=''))
+        state = hardening_session.dispatch(*args,call=call)
+        self.assertEqual(hardening_session.poll(state,call),('build success',True))
+        self.assertEqual(state['run'],12)
+        self.assertEqual(sum('--method' in a for a in calls),1)
+
     def test_source_match_and_no_acceptance(self):
         result = self.run_review()
         self.assertEqual(result['blockers'], [])

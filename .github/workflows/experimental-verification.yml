@@ -15,6 +15,14 @@ on:
       - 'icstudio/design_workflow.py'
       - 'icstudio/engineering_workspace.py'
       - 'icstudio/workspace_profiles.py'
+      - 'icstudio/verification_center_ui.py'
+      - 'icstudio/engineering*.py'
+      - 'icstudio/lab_*.py'
+      - 'icstudio/handoff_bundle.py'
+      - 'icstudio/hardening_session.py'
+      - 'icstudio/timing_paths.py'
+      - 'tests/gui_verification_center.py'
+      - 'tests/gui_engineering*.py'
       - 'icstudio/run_archive.py'
       - 'icstudio/tapeout*.py'
       - 'tests/test_run_integrity.py'
@@ -59,6 +67,7 @@ jobs:
           python tests/gui_analog_iteration.py
           python tests/gui_analog_workspace.py --out build/experimental-workspace
       - run: python tests/gui_run_lifecycle015.py --output build/experimental-history
+      - run: python tests/gui_verification_center.py
   contracts:
     if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[uart-only]')
     runs-on: ubuntu-24.04
@@ -143,3 +152,28 @@ jobs:
         with:
           name: amplifier-review
           path: build/amplifier-review.json
+  uart-evidence:
+    if: contains(github.event.head_commit.message, '[review-uart]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      actions: read
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update
+          sudo apt-get install -y libegl1 libopengl0
+          python -m pip install -r requirements.txt -r requirements-qualification.txt
+      - uses: actions/download-artifact@v7
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48894306733
+          pattern: 'studio-uart-{source,review}'
+          path: build/uart
+      - run: python tests/gui_verification_center.py build/uart/studio-uart-source/uart.zip build/uart/studio-uart-review
