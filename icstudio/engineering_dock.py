@@ -496,6 +496,7 @@ class EngineeringDock(QDockWidget):
 
 
 def show(studio, index=0):
+    studio.finish_workspace_startup()
     studio.show_design_workspace()
     if not hasattr(studio,'engineering_dock'):
         studio.engineering_dock=EngineeringDock(studio)

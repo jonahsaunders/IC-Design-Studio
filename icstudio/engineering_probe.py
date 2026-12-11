@@ -12,6 +12,7 @@ from .verification_center_ui import ReviewWindow
 
 
 def run(studio, out):
+    studio.finish_workspace_startup()
     before = digest(studio.project)
     state, mode = studio.saveState(), studio.mode_combo.currentIndex()
     results = studio.results_tabs.currentIndex()

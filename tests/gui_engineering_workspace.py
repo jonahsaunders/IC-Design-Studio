@@ -23,7 +23,13 @@ with tempfile.TemporaryDirectory() as tmp:
     QStandardPaths.writableLocation=staticmethod(lambda kind:str(Path(tmp)/str(kind.value)))
     QSettings.setDefaultFormat(QSettings.IniFormat)
     QSettings.setPath(QSettings.IniFormat,QSettings.UserScope,tmp)
-    s=Studio(False)
+    from unittest.mock import patch
+    settings=QSettings(str(Path(tmp)/'desktop.ini'),QSettings.IniFormat)
+    with patch('icstudio.gui.QSettings',return_value=settings):
+        s=Studio(False)
+    s.mode_combo.setCurrentIndex(0)
+    s.results_dock.hide()
+    s.save_editor_workspace('Last session')
     s.maybe_save=lambda:True
     s.error=errors.append
     s.live_check.setChecked(False)
@@ -35,6 +41,7 @@ with tempfile.TemporaryDirectory() as tmp:
         print('PASS ·', *probe['checks'],flush=True)
         dock=engineering_dock.show(s)
         dock.split()
+        QTest.qWait(180)
         assert s.mode_combo.currentIndex()==2 and s.results_dock.isVisible()
         s.profiles.save_project_view()
         s.mode_combo.setCurrentIndex(0)
@@ -82,7 +89,6 @@ with tempfile.TemporaryDirectory() as tmp:
             assert dock.metrics.rowCount()>=8, (dock.note.text(),[(r['state'],r.get('log','')[-220:]) for r in s.run_manager.rows])
             assert model.design_digest(s.project)==captured
             print('PASS · Real SKY130 matched-pair screen',dock.metrics.rowCount(),'measures, 8 runs, unchanged original')
-            from unittest.mock import patch
             from PySide6.QtWidgets import QMessageBox
             # Simulate a missing dependency on the last point, then capture
             # every expanded job without starting the physical workers.

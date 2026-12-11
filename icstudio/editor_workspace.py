@@ -107,7 +107,9 @@ class EditorWorkspaceMixin:
         self.layout_more=self.button('Edit ▾',tip='Move, copy, edge, vertex, hierarchy and geometry commands');self.layout_more.setMenu(menu);self.tool_layout.insertWidget(1,self.layout_more)
         self.layout_via_button=self.button('Via',fn=lambda:self.start_layout_tool('via'));self.tool_layout.insertWidget(2,self.layout_via_button)
         self.key_profile=self.settings.value('editor/profile','Studio');self.set_keyboard_profile(self.key_profile)
-        self.load_layer_profile();self._routing_layer=self.layer_combo.currentText();self.layer_combo.currentTextChanged.connect(lambda layer:self.guard(lambda:self.editor_route_layer(layer)));QTimer.singleShot(120,self.restore_last_editor_workspace)
+        self.load_layer_profile();self._routing_layer=self.layer_combo.currentText();self.layer_combo.currentTextChanged.connect(lambda layer:self.guard(lambda:self.editor_route_layer(layer)))
+        self._startup_restore_pending=True
+        QTimer.singleShot(120,self.finish_workspace_startup)
 
     def start_layout_tool(self,tool):
         if not self.idle_edit():return
@@ -521,6 +523,12 @@ class EditorWorkspaceMixin:
         self.settings.beginGroup('editor/workspaces');names=self.settings.childKeys();self.settings.endGroup()
         if not names:raise ValueError('Save a named workspace first.')
         return self.workflow_form('Restore workspace',[('name','Workspace',names)],lambda v:self.load_editor_workspace(v['name']))
+
+    def finish_workspace_startup(self):
+        """Consume delayed restoration once, before any explicit workspace switch."""
+        if self._startup_restore_pending:
+            self._startup_restore_pending=False
+            self.restore_last_editor_workspace()
 
     def restore_last_editor_workspace(self):
         if self.settings.contains('editor/workspaces/Last session'):self.guard(lambda:self.load_editor_workspace('Last session'))

@@ -97,6 +97,7 @@ class WorkspaceProfiles:
 
     def restore_project_view(self):
         s = self.s
+        s.finish_workspace_startup()
         key = 'projectView/' + s.project['id']
         state = s.settings.value(key+'/state')
         if not state:
@@ -127,6 +128,7 @@ class WorkspaceProfiles:
 
     def switch(self, target):
         s = self.s
+        s.finish_workspace_startup()
         if target == 'Learn':
             s.app_workspaces.setCurrentIndex(1)
             return
