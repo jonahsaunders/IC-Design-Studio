@@ -35,7 +35,7 @@ class CaseTuner(QWidget):
         for previous in reversed(self.studio.run_manager.rows):
             if previous.get('summary') and previous['summary'].get('tuning') != baseline['id']:
                 continue
-            edit=previous['job'].get('tuning',{})
+            edit=(previous.get('job') or {}).get('tuning',{})
             if edit.get('baseline')==baseline['id'] and not edit.get('screen'):
                 self.load_trial(previous)
                 break
@@ -93,8 +93,9 @@ class CaseTuner(QWidget):
             effect = 'The project changed. Rerun the baseline to apply this trial.'
         self.apply.setEnabled(current)
         self.verify.setEnabled(current)
-        if self.rendered==row['id']:return
-        self.rendered=row['id']
+        identity = (row['id'], current, effect)
+        if self.rendered == identity:return
+        self.rendered = identity
         a=case_tuning.measured(self.baseline,self.definition);b=case_tuning.measured(row,self.definition)
         before,after=a.get('value'),b.get('value');text=self.definition['name']
         if isinstance(before,(int,float)) and isinstance(after,(int,float)):
@@ -119,7 +120,8 @@ class CaseTuner(QWidget):
             self.status.setText(self.status.text()+' · Solid trial, dashed baseline')
 
     def commit(self, verify=False):
-        from .test_plans import prepare, case_count, MAX_INTERACTIVE_CASES
+        from .test_plans import case_count, MAX_INTERACTIVE_CASES
+        from .verification_service import verify_trial
         from .model import clone
         if not self.trial or not self.studio.flush_inspector():
             return
@@ -140,17 +142,12 @@ class CaseTuner(QWidget):
             workspace.reload_setup()
         if not verify:
             return
-        if plan:
-            jobs=prepare(studio.project,plan,studio.prepare_simulation)
-        else:
-            source=self.baseline['job']
-            job=studio.prepare_simulation(clone(source['settings']),source['engine'],studio.project,source['cell'])
-            if job['settings'].get('type')=='testbench':
-                job['settings']['executable']=job['executable']
-            jobs=[job]
+        jobs = verify_trial(studio.project, edit, self.baseline, studio.run_manager.rows,
+                            studio.prepare_simulation)
         studio.run_manager.enqueue_many(jobs,studio.jobs_dir,
             ['Verify · '+j.get('case',{}).get('test_name',self.baseline['name']) for j in jobs])
         if plan and hasattr(workspace,'runs'):
+            workspace.refresh_plans(edit['plan_id'])
             workspace.refresh()
             workspace.baseline.setCurrentIndex(max(0,workspace.baseline.findData(edit['group'])))
             workspace.runs.setCurrentIndex(workspace.runs.findData(jobs[0]['case']['group']))

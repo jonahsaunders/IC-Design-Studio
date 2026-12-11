@@ -8,10 +8,13 @@ from .model import digest, file_digest, io_path
 
 def header(job):
     project = job['project']
+    case = job.get('case', {})
     return dict(project_id=project['id'], revision=project['revision'],
                 engine=job['engine'], analysis=job['settings']['type'], cell=job['cell'],
                 tuning=job.get('tuning', {}).get('baseline'), plan=job.get('case', {}).get('plan_id'),
-                group=job.get('case', {}).get('group'))
+                group=case.get('group'), case={k:case[k] for k in
+                    ('kind', 'plan_id', 'entry_id', 'index', 'base_design_hash', 'labels', 'test_name', 'group')
+                    if k in case})
 
 
 def validate_analog(job, result):
@@ -77,7 +80,10 @@ class SavedRun(dict):
                 if expected and file_digest(path) != expected:
                     raise ValueError('The saved simulation input changed.')
                 job = json.loads(path.read_text(encoding='utf-8'))
-                if header(job) != self['summary']:
+                actual = header(job)
+                if 'case' not in self['summary']:
+                    actual.pop('case')  # Headers written before the plan index.
+                if actual != self['summary']:
                     raise ValueError('Saved job does not match its history entry.')
                 self[key] = job
             elif self['state'] == 'Complete':
@@ -94,8 +100,18 @@ class SavedRun(dict):
     def get(self, key, default=None):
         try:
             return self[key]
-        except KeyError:
+        except (ValueError, KeyError, OSError, TypeError, AttributeError) as exc:
+            if key == 'job':
+                self.update(state='Failed', progress=0, log='Cannot restore input. ' + str(exc))
             return default
+
+
+def case_index(row):
+    """Scan history using headers. Validate full job contents on selection."""
+    summary = row.get('summary')
+    if summary is not None and 'case' in summary:
+        return summary['case']
+    return (row.get('job') or {}).get('case', {})
 
 
 def restore(root, project_id):
@@ -114,6 +130,11 @@ def restore(root, project_id):
                 continue
             if not {'revision', 'engine', 'analysis', 'cell'} <= summary.keys():
                 raise ValueError('Invalid history header.')
+            if (not isinstance(summary.get('case', {}), dict) or
+                    not all(isinstance(summary[k], str) for k in ('engine', 'analysis', 'cell')) or
+                    not isinstance(meta.get('name', ''), str) or
+                    type(status.get('elapsed', 0)) not in (int, float)):
+                raise ValueError('Malformed history metadata.')
             rows.append(SavedRun(id=folder.name, name=meta.get('name', summary['analysis'].upper()),
                                  path=folder, state=state, progress=100 if state == 'Complete' else 0,
                                  elapsed=status.get('elapsed', 0), buffer='', process=None, started=None,

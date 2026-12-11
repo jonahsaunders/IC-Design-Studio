@@ -31,7 +31,8 @@ def preview(row,cid,target,value,prepare):
     case = original.get('case', {})
     if case.get('kind') == 'test_plan':
         job['tuning'].update(plan_id=case['plan_id'], plan_hash=case['plan_hash'],
-                             group=case['group'], entry=case['entry_id'])
+                             group=case['group'], entry=case['entry_id'],
+                             extracted=original['settings']['type'] == 'silicon')
     return job
 
 
@@ -39,7 +40,8 @@ def saved_plan(project, edit):
     if not edit.get('plan_id'):
         return None
     plan = next((v for v in project.get('test_plans', []) if v['id'] == edit['plan_id']), None)
-    if not plan or digest(plan) != edit['plan_hash']:
+    effective = dict(plan, compare_layout=True) if plan and edit.get('extracted') else plan
+    if not plan or digest(effective) != edit['plan_hash']:
         raise ValueError('The saved test plan changed. Run it again before applying this trial.')
     return plan
 
@@ -83,7 +85,8 @@ def plan_change(plan, edit):
 
 def apply(project, trial, *, include_plan=True):
     edit = trial['job']['tuning']
-    if trial['state'] != 'Complete' or design_digest(project) != edit['source']:
+    if (trial['state'] != 'Complete' or ('path' in trial and not trial.get('result'))
+            or design_digest(project) != edit['source']):
         raise ValueError('Applying a tune needs a completed trial and the original design revision.')
     import math
     if not math.isclose(get_target(trial['job']['project'], edit['cell'], edit['target']), edit['value'], rel_tol=1e-11):

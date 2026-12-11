@@ -1,5 +1,6 @@
 """Shared plan execution and selection for the editor and the matrix."""
 from .model import clone, design_digest
+from .project_operations import layout_extent, with_extraction
 from .test_plans import prepare, requirements, recorded_requirement, case_count, MAX_INTERACTIVE_CASES
 
 
@@ -10,15 +11,39 @@ def queue(studio, plan, *, extracted=False):
     if window and window.project_id == studio.project['id']:
         window.require_saved_setup()
     if extracted:
-        plan = clone(plan)
-        if not all(e['settings']['type'] == 'testbench' for e in plan['entries']):
-            raise ValueError('Select a plan containing only saved analog testbenches.')
-        plan['compare_layout'] = True
+        plan = with_extraction(plan)
     if case_count(plan) > MAX_INTERACTIVE_CASES:
         raise ValueError('Use a resumable campaign for more than 200 cases.')
     jobs = prepare(studio.project, plan, studio.prepare_simulation)
     names = [j['case']['test_name'] + ' · ' + str(j['case']['labels']) for j in jobs]
     return studio.run_manager.enqueue_many(jobs, studio.jobs_dir, names)
+
+
+def verify_trial(project, edit, baseline, rows, prepare_job):
+    """Replay every case. Put failing, interrupted and cancelled points first."""
+    from .test_plans import matrix, condition_key
+    plan = next((p for p in project.get('test_plans', []) if p['id'] == edit.get('plan_id')), None)
+    if not plan:
+        if edit.get('plan_id'):
+            raise ValueError('The original verification plan is no longer available.')
+        source = baseline['job']
+        job = prepare_job(clone(source['settings']), source['engine'], project, source['cell'])
+        if job['settings'].get('type') == 'testbench':
+            job['settings']['executable'] = job['executable']
+        return [job]
+    if edit.get('extracted'):
+        plan = with_extraction(plan)
+    if case_count(plan) > MAX_INTERACTIVE_CASES:
+        raise ValueError('Use a resumable campaign for more than 200 cases.')
+    previous = matrix(rows, edit['group'])
+    failed = {(row['key'][0], condition) for row in previous['rows']
+              for condition, cell in row['values'].items()
+              if cell['status'] in ('FAIL', 'ERROR', 'CANCELLED', 'INTERRUPTED', 'NOT RUN')}
+    jobs = prepare(project, plan, prepare_job)
+    def priority(job):
+        case = job['case']
+        return (case['entry_id'], condition_key(case['labels'])) not in failed
+    return sorted(jobs, key=priority)
 
 
 def current_row(studio):
@@ -52,11 +77,7 @@ def context(project, cell, selected):
     names = [d['name'] for d in cell['devices'] if d['id'] in selected]
     if names:
         return 'Selected · ' + ', '.join(names[:5])
-    # Explicitly a drawing extent, not the active silicon area or a DRC result.
-    if cell.get('shapes') and not cell.get('layout_instances'):
-        points = [pt for shape in cell['shapes'] for pt in shape.get('points', [])]
-        if points:
-            xs, ys = zip(*points)
-            area = (max(xs)-min(xs)) * (max(ys)-min(ys)) * 1e-6
-            return f"{cell['name']} · drawing bounds {area:.5g} µm²"
+    area = layout_extent(cell)
+    if area is not None:
+        return f"{cell['name']} · drawing bounds {area:.5g} µm²"
     return cell['name'] + ' · ' + project['pdk']['name']

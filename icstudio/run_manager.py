@@ -39,7 +39,8 @@ class RunManager(QObject):
         cache={}
         if reuse:
             for row in self.rows:
-                if row['state']=='Complete':cache.setdefault(cache_key(row['job']),[]).append(row)
+                if row['state']=='Complete' and (saved := row.get('job')):
+                    cache.setdefault(cache_key(saved),[]).append(row)
         self.scheduling=True;self.blockSignals(True);out=[]
         try:
             for job,name in zip(jobs,names):
@@ -60,9 +61,9 @@ class RunManager(QObject):
                     continue
                 lesson = row['job'].get('student_lesson')
                 if row['job'].get('student_sequence') and any(
-                    other['job'].get('student_lesson') == lesson
+                    other['state'] in ('Running', 'Stopping')
+                    and other['job'].get('student_lesson') == lesson
                     and other['job']['project']['id'] == row['job']['project']['id']
-                    and other['state'] in ('Running', 'Stopping')
                     for other in self.rows
                 ):
                     continue

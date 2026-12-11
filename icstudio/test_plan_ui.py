@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QCombo
     QPushButton, QTableWidget, QTableWidgetItem, QHeaderView, QCheckBox, QLineEdit,
     QFormLayout, QDialogButtonBox, QFileDialog, QAbstractItemView, QPlainTextEdit, QProgressBar, QWidget)
 from .model import clone, uid, scalar, atomic_write
+from .run_archive import case_index
 from .test_plans import sources, validate_plans, prepare, matrix, compare, case_count, MAX_INTERACTIVE_CASES, condition_name
 from .analog_widgets import actions, label as field_label
 
@@ -264,7 +265,7 @@ class TestPlanWindow(QDialog):
         for row in self.studio.run_manager.rows:
             if row.get('summary') and row['summary'].get('plan') != self.plans.currentData():
                 continue
-            case=row['job'].get('case',{})
+            case=case_index(row)
             if case.get('kind')=='test_plan' and case.get('plan_id')==self.plans.currentData():groups[case['group']]=case
         for combo,is_baseline in ((self.runs,False),(self.baseline,True)):
             selected=self.studio.settings.value(self.baseline_key(),'') if is_baseline else combo.currentData()
@@ -323,12 +324,16 @@ class TestPlanWindow(QDialog):
         else:self.case_panel.hide()
 
     def cancel(self):
-        self.studio.run_manager.cancel([r for r in self.studio.run_manager.rows if self.runs.currentData() and r['job'].get('case',{}).get('group')==self.runs.currentData()])
+        self.studio.run_manager.cancel([r for r in self.studio.run_manager.rows if self.runs.currentData() and case_index(r).get('group')==self.runs.currentData()])
 
     def open_run(self,automatic=False):
         item=self.table.currentItem();key=item.data(Qt.UserRole) if item else None
         row=next((r for r in self.studio.run_manager.rows if r['id']==key),None)
         if row is None:raise ValueError('Select a condition result in the matrix.')
+        if not row.get('job'):
+            self.case_panel.hide()
+            if automatic:return
+            raise ValueError(row.get('log') or 'Cannot restore the saved input.')
         if row['job']['engine']=='digital' and not automatic:
             self.studio.open_simulation_explorer();self.studio.simulation_runs.selectRow(self.studio.run_manager.rows.index(row))
             self.studio.show_run_details();self.studio.open_selected_run();return
@@ -356,11 +361,13 @@ class TestPlanWindow(QDialog):
     def retry(self):
         latest={}
         for row in self.studio.run_manager.rows:
-            case=row['job'].get('case',{})
-            if case.get('group')==self.runs.currentData():latest[case['index']]=row
+            case=case_index(row)
+            if self.runs.currentData() and case.get('group')==self.runs.currentData():latest[case['index']]=row
         failed_ids={v['run_id'] for entry in matrix(self.studio.run_manager.rows,self.runs.currentData())['rows'] for v in entry['values'].values() if v['status'] in ('FAIL','ERROR','CANCELLED')}
         rows=[r for r in latest.values() if r['state'] in ('Failed','Cancelled','Complete') and r['id'] in failed_ids]
         if not rows:raise ValueError('This run has no failed requirements, errors, or cancelled jobs to retry.')
+        if not all(r.get('job') for r in rows):
+            raise ValueError('Cannot retry damaged inputs. Run the saved plan again.')
         self.studio.run_manager.enqueue_many([clone(r['job']) for r in rows],self.studio.jobs_dir,[r['name']+' · retry' for r in rows])
 
     def export(self):

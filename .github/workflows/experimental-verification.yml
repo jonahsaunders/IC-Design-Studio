@@ -41,6 +41,24 @@ jobs:
         env:
           ICSTUDIO_TEST_NGSPICE: /usr/bin/ngspice
         run: python tests/gui_analog_iteration.py
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libopengl0 iverilog
+          python -m pip install -r requirements.txt -r requirements-qualification.txt
+      - run: python scripts/ci_feedback.py --group contracts
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: experimental-contract-logs
+          path: build/ci-feedback
   amplifier:
     # The full before/after ECO run takes much longer than desktop checks.
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[verify-rc]')

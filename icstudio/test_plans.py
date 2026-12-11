@@ -247,17 +247,20 @@ def recorded_requirement(spec, result):
 def matrix(rows,group):
     """Missing/error runs stay visible; comparisons require identical definitions."""
     if not group:return dict(conditions=[],rows=[])
+    from .run_archive import case_index
     chosen={}
     for row in rows:
         if row.get('summary') and 'group' in row['summary'] and row['summary']['group'] != group:
             continue
-        case=row['job'].get('case',{})
+        case=case_index(row)
         if case.get('kind')=='test_plan' and case.get('group')==group:chosen[(case['entry_id'],digest(case['labels']))]=row
     conditions=[];items={}
     for row in chosen.values():
-        job=row['job'];case=job['case'];condition=condition_key(case['labels'])
+        job=row.get('job')
+        case=job['case'] if job else case_index(row)
+        condition=condition_key(case['labels'])
         if condition not in conditions:conditions.append(condition)
-        expected=requirements(job)
+        expected=requirements(job) if job else [dict(name='Unreadable saved input',definition='invalid',unit='')]
         if not expected:expected=[dict(name='No saved requirements',definition='missing',unit='')]
         for spec in expected:
             key=(case['entry_id'],spec['name'],spec['definition'],bool(spec.get('measurement')))
@@ -267,8 +270,9 @@ def matrix(rows,group):
             if state=='COMPLETE':state='ERROR' if actual is None else {'passed':'PASS','failed':'FAIL','blocked':'FAIL','not_run':'NOT RUN','running':'RUNNING'}.get(actual.get('status'),actual.get('status','ERROR'))
             elif state in ('FAILED','CANCELLED'):state='ERROR' if state=='FAILED' else state
             item['values'][condition]=dict(status=state,value=actual.get('value') if actual else None,
-                margin=actual.get('margin') if actual else None,detail=(actual or {}).get('error',row.get('log','')),
-                run_id=row['id'],project_hash=design_digest(job['project']))
+                margin=actual.get('margin') if actual else None,
+                detail=(actual or {}).get('error') or (row.get('log','') if state=='ERROR' else ''),
+                run_id=row['id'],project_hash=design_digest(job['project']) if job else None)
     return dict(conditions=conditions,rows=list(items.values()))
 
 

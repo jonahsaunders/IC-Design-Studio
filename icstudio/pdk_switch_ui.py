@@ -8,9 +8,10 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDia
     QPlainTextEdit, QPushButton, QScrollArea, QVBoxLayout, QWidget)
 
 from .lifecycle import duplicate_project
-from .model import clone, digest, example
+from .model import digest, example
+from .project_operations import install_technology, review_technology
 from .pdk_switch import (mapping_groups, needs_copy, same_family, source_corners,
-                         suggested_model, switch_preview, target_corners, technology_label)
+                         suggested_model, target_corners, technology_label)
 from .project_hub_ui import HubWorker, label
 
 
@@ -290,14 +291,12 @@ class PDKSwitchDialog(QDialog):
         if any(combo.currentData() is None for combo in self.models.values()):
             self.status.setText('Choose a target for every source model. Models need the same device kind and named terminals.')
             return
-        candidate, changes, effects = switch_preview(project, technology,
+        candidate, changes, effects = review_technology(project, technology,
             {group: combo.currentData() for group, combo in self.models.items()}, self.defaults.isChecked(),
             {name:combo.currentText() for name,combo in self.corner_fields.items()})
         copy = self.copy_required(project, technology)
         self.open_copy.setVisible(copy)
         action = 'Save a separate ported project.' if copy else 'Switch this project. Undo restores the previous revision.'
-        if not same_family(project['pdk'],technology):
-            effects.append('Check the target device voltage ratings, bias points and dimensions. Rerun the saved testbenches with the target models.')
         lines = [technology_label(project['pdk']) + ' → ' + technology_label(technology),
                  '', action, *effects, '', f'{len(changes)} device changes']
         for change in changes:
@@ -335,10 +334,7 @@ class PDKSwitchDialog(QDialog):
                 if self.open_copy.isChecked() and s._replace_document():
                     s.set_project(result, path)
             else:
-                def install(p):
-                    p.clear()
-                    p.update(clone(candidate))
-                s.commit(install, 'Switch project PDK')
+                s.commit(lambda p: install_technology(p, (source_hash, candidate, copy)), 'Switch project PDK')
                 s.sync_technology()
                 s.load_analysis()
                 s.statusBar().showMessage('Active PDK · ' + technology_label(candidate['pdk']), 8000)

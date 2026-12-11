@@ -107,6 +107,20 @@ class RestoreTests(unittest.TestCase):
         self.assertEqual(rows[0]['state'],'Interrupted')
         self.assertIsNone(rows[0].get('result'))
 
+    def test_large_plan_index_skips_payloads_and_reports_damaged_input(self):
+        project, plan = fixture()
+        job = test_plans.prepare(project, plan, capture)[0]
+        summary = run_archive.header(job)
+        rows = [run_archive.SavedRun(id=str(i), path=self.folder, summary=summary, state='Complete')
+                for i in range(2000)]
+        with patch.object(Path, 'read_text', side_effect=AssertionError('eager read')):
+            self.assertTrue(all(run_archive.case_index(r)['plan_id'] == 'rc' for r in rows))
+            self.assertFalse(test_plans.matrix(rows, 'unrelated')['rows'])
+        self.write('input.json', {})
+        result = test_plans.matrix(rows[:1], job['case']['group'])
+        self.assertEqual(next(iter(result['rows'][0]['values'].values()))['status'], 'ERROR')
+        self.assertIn('Cannot restore input', rows[0]['log'])
+
     def test_all_builtin_modes(self):
         for mode in ('op','dc','ac','noise','tran'):
             job = dict(self.job, settings=dict(self.p['analysis'], type=mode))
@@ -162,6 +176,40 @@ class IterationTests(unittest.TestCase):
         trial = run(case_tuning.preview(self.rows()[0],self.p['top'],'@Cap','4n',capture))
         case_tuning.apply(self.p,trial)
         self.assertEqual(model.scalar(self.plan['variables']['Cap']),4e-9)
+
+    def test_verify_keeps_all_cases_and_prioritizes_the_failure(self):
+        self.plan['sweep']['values'].reverse()
+        original = self.rows()
+        trial = run(case_tuning.preview(original[1], self.p['top'], '@Cap', '3n', capture))
+        case_tuning.apply(self.p, trial)
+        jobs = verification_service.verify_trial(self.p, trial['job']['tuning'], original[1], original, capture)
+        self.assertEqual([j['case']['index'] for j in jobs], [2, 1, 3])
+        self.assertEqual(len({j['case']['group'] for j in jobs}), 1)
+        self.assertEqual(run(jobs[-1])['result']['traces'], trial['result']['traces'])
+
+    def test_reviewed_project_edit_rejects_stale_and_copy_only_changes(self):
+        from icstudio.project_operations import install_technology, layout_extent
+        candidate = model.clone(self.p)
+        candidate['pdk']['name'] = 'Reviewed PDK'
+        source = model.digest(self.p)
+        with self.assertRaisesRegex(ValueError, 'separate'):
+            install_technology(self.p, (source, candidate, True))
+        history = model.History(self.p)
+        history.commit(lambda p:install_technology(p, (source, candidate, False)))
+        self.assertEqual(history.project['pdk']['name'], 'Reviewed PDK')
+        with self.assertRaisesRegex(ValueError, 'changed'):
+            install_technology(history.project, (source, candidate, False))
+        history.undo()
+        self.assertEqual(history.project['pdk'], self.p['pdk'])
+        self.assertEqual(layout_extent({'shapes':[{'points':[[0,0],[3000,4000]]}]}), 12)
+
+    def test_extracted_preview_keeps_schematic_plan_preference(self):
+        edit = dict(plan_id=self.plan['id'], extracted=True, plan_hash=model.digest(dict(self.plan, compare_layout=True)))
+        self.assertIs(case_tuning.saved_plan(self.p, edit), self.plan)
+        self.assertFalse(self.plan.get('compare_layout'))
+        self.plan['temperatures'] = [50]
+        with self.assertRaisesRegex(ValueError, 'changed'):
+            case_tuning.saved_plan(self.p, edit)
 
     def test_measured_ranking_and_staleness(self):
         base = self.rows()[0]
