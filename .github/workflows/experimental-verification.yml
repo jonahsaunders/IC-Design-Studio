@@ -12,6 +12,8 @@ on:
       - 'tests/test_run_integrity.py'
       - 'tests/test_tapeout_review.py'
       - 'tests/gui_analog_iteration.py'
+      - 'tests/gui_run_lifecycle015.py'
+      - 'icstudio/simulation_workspace.py'
 permissions:
   contents: read
 jobs:

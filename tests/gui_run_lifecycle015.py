@@ -11,7 +11,11 @@ from PySide6.QtTest import QTest
 from icstudio.gui import Studio
 from icstudio.model import example,digest,clone
 app=QApplication([]);w=Studio(False);w.show();errors=[];w.error=errors.append
-sys.excepthook=lambda t,v,tb:errors.append(''.join(traceback.format_exception(t,v,tb)))
+def record_error(kind, value, tb):
+    message = ''.join(traceback.format_exception(kind, value, tb))
+    errors.append(message)
+    print(message, file=sys.stderr, flush=True)
+sys.excepthook=record_error
 checks=[]
 def wait():
     deadline=time.monotonic()+25
@@ -58,6 +62,7 @@ for i in range(2000):
 with patch.object(job_store,'read_result',wraps=job_store.read_result) as reader:
     w.set_project(large)
     app.processEvents()
+    print('Reopened', w.simulation_runs.rowCount(), 'history rows and loaded', reader.call_count, 'waveforms', flush=True)
     assert len(w.run_manager.rows)==w.simulation_runs.rowCount()==2000
     assert reader.call_count==2, reader.call_count
     initial = w.simulation_runs.item(0,0)
@@ -66,7 +71,8 @@ with patch.object(job_store,'read_result',wraps=job_store.read_result) as reader
     assert w.simulation_runs.item(0,0) is initial
     w.simulation_runs.selectRow(0)
     w.open_selected_run()
-    assert reader.call_count==3 and w.result is w.run_manager.rows[0]['result']
+    assert reader.call_count==3 and w.result is w.run_manager.rows[0]['result'], (
+        reader.call_count, [r['id'] for r in w.selected_simulation_runs()], w.run_manager.rows[0]['state'])
 checks.append('Reopen 2,000 history rows, defer 1,998 waveforms, inspect an older result and retain unchanged table items')
 w.saved_hash=digest(w.project);w.close();app.processEvents();assert not errors,errors
 (out/'report.json').write_text(json.dumps({'status':'passed','checks':checks},indent=2));print('PASS',len(checks),'scheduler lifecycle checks')
