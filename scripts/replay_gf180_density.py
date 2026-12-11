@@ -14,6 +14,12 @@ from scripts.check_gf180_fill import inspect
 from scripts.qualify_digital_workloads import workload
 
 
+# This is the separate Linux CI build retained on the source revision.
+# It is never interchangeable with the installation acceptance payload.
+HOSTED = '7ee41be35a3899dad22049e0524f8784cf49ccb10814a1de23c9acd74dd2a8ac'
+INSTALLED_FILES = '90d30c7e15f20fbcbe83579a59d38b41f08a42a0c3123cdf2a4a5d12c9a9a501'
+
+
 def require(value, message):
     if not value:
         raise ValueError(message)
@@ -80,6 +86,8 @@ def run_case(runtime, reference, root, record):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--hosted-diagnostic', action='store_true',
+                        help='Use the independent run 37997720288 payload. Cannot certify installation acceptance.')
     args = parser.parse_args()
     folder = args.output.resolve()
     folder.mkdir(parents=True, exist_ok=False)
@@ -94,8 +102,17 @@ def main():
     save()
     try:
         manifest = digital_runtime.manifest()
-        require(manifest and manifest['sha256'] == historical['runtime_sha256'],
-                'Need locked runtime ' + historical['runtime_sha256'] + '. Found ' + str((manifest or {}).get('sha256')))
+        expected = HOSTED if args.hosted_diagnostic else historical['runtime_sha256']
+        report.update(mode='hosted-diagnostic' if args.hosted_diagnostic else 'installed-reference',
+                      required_archive=expected, historical_archive=historical['runtime_sha256'],
+                      installed_acceptance='not_run')
+        require(manifest and manifest['sha256'] == expected,
+                'Need locked runtime ' + expected + '. Found ' + str((manifest or {}).get('sha256')))
+        report['files_sha256'] = manifest['files_sha256']
+        report['same_file_inventory'] = manifest['files_sha256'] == INSTALLED_FILES
+        print(report['mode'], 'file inventory', report['files_sha256'], flush=True)
+        if not args.hosted_diagnostic:
+            require(report['same_file_inventory'], 'Installed file inventory differs from the original lock.')
         require(not (digital_runtime.payload_root() / 'backend').exists(),
                 'Use a standalone payload and the checked-out Studio implementation.')
         report['runtime'] = manifest['sha256']

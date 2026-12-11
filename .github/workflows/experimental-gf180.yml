@@ -1,4 +1,4 @@
-name: Experimental GF180 density replay
+name: Experimental GF180 hosted diagnostic
 on:
   workflow_dispatch:
   push:
@@ -29,7 +29,7 @@ jobs:
           name: digital-runtime-payload
           path: build/digital-payload
       - name: Check the locked runtime and reproduce six block results
-        run: python scripts/replay_gf180_density.py --output build/gf180-replay
+        run: python scripts/replay_gf180_density.py --hosted-diagnostic --output build/gf180-replay
       - if: always()
         uses: actions/upload-artifact@v7
         with:
