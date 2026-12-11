@@ -39,6 +39,7 @@ the checksummed process package and the physical tools for that package.
    layout the plan compares schematic and extracted results. Without it
    the plan runs schematic simulations. An incomplete trial, changed
    design, changed layer locks, or preparation error blocks the edit.
+   You can cancel during preparation without changing the circuit.
    The edit is a single undo step. Undoing an edit leaves recorded runs
    intact. Full verification can take hours.
 5. Use **Review results** and select a baseline group. **Margin heatmap**

@@ -14,6 +14,30 @@ drawing chunks, narrow layout undo/redo refresh, receipt-verified recovery and
 background-check measurements with a 95th-percentile edit target. The records
 below remain historical measurements of their stated source and environment.
 
+## December 11 engineering workspace measurements
+
+[Workflow 48899192036](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48899192036)
+used source commit 807f98b28ca52915515f98826299679d7d06337e on GitHub-hosted runners. All values are milliseconds.
+
+| Source runner | Startup | Reopen 2,000 entries | Inspect oldest | RC edit p95 | Waveform grab p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Windows 2022 | 996.63 | 933.05 | 48.60 | 32.89 | 16.13 |
+| Ubuntu 24.04 | 523.26 | 285.97 | 28.40 | 16.44 | 7.44 |
+
+Reproduce with `python tests/gui_run_lifecycle015.py --output build/experimental-history`
+and the offscreen Qt platform. Startup begins before application imports
+and ends after the first event processing pass. Reopen uses 2,000 local
+folders with identical RC waveforms. Two waveforms are loaded on reopen
+and one more on selecting the oldest run. The two p95 columns use the
+24th ordered sample of 25 separate edit and grab operations. Each includes
+one event processing pass. An edit changes the selected resistor value
+through Studio's commit path. A grab renders the waveform to a pixmap.
+
+These are single-run measurements of the source build. Installer launch,
+GPU frame delivery, user input latency and large production layouts remain
+separate workloads. Retain the runner-specific report.json artifacts for
+comparisons on equivalent hosts.
+
 ## Ordinary editing on experimental
 
 This pass targets actual capture moves, select-drag previews, layout reference

@@ -1,5 +1,104 @@
 # Chunks 1–12: progress and forecast
 
+## December 11, 2026 — Engineering workspace and SKY 26e timing review
+
+The lead target remains one Tiny Tapeout SKY 26e tile for the SKY130A HD
+UART. Work started from `1820e8e` on `experimental`. The
+[engineering workspace](ENGINEERING_WORKSPACE.md) and
+[UART review](TINY_TAPEOUT_HANDOFF.md#run-and-inspect-a-build-from-studio)
+are accessible from Studio's menus.
+
+**UART evidence (TAP-07–12, TAP-15–17, TAP-19–22).**
+[Run 48894306733](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48894306733)
+on `57fe76fe4fe7c310694b788a6997529f9494b785` passed RTL simulation, hardening,
+mapped simulation and the 15 official prechecks. The [retained review](validation/sky26e-uart-paths-2026-12-11.json)
+records the 10 ns constraint, 1 ns I/O budget, 35 GDS cells, all 45
+required labels and three SPEFs. The detailed OpenSTA setup and hold paths
+agree with the final metrics at nine process and RC combinations. The lowest
+setup slack was +5.295155 ns at max SS, 100 °C and 1.60 V. The lowest hold
+slack was +0.113200 ns at min FF, −40 °C and 1.95 V. Estimated total power
+ranged from 136.61 to 202.77 µW across the nine reports. Those estimates
+apply to the report assumptions only.
+
+| Actions archive | SHA-256 |
+| --- | --- |
+| [studio-uart-summary](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48894306733/artifacts/16580270912) | `d2452713d46cb8b02cf5b695c819fd2a49b67dc89bd1c93bc84c2ad6c862999f` |
+| [studio-uart-source](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48894306733/artifacts/16579058074) | `50f93d02cf36c1472b8381082f472355fcf162244c64a20448d8b8ffc36b9cf3` |
+| [timing_paths](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48894306733/artifacts/16578313977) | `8152ef997b4326b13cc9e408fe9e9a73dcdc039c2775eba70cea8f667aa9615f` |
+| [studio-uart-review](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48894306733/artifacts/16578024146) | `de2317c1d56e915f4470e2cbf20030c23afdac16bf95fd0b91f2e16d5c38e073` |
+
+The verification center reopens the source and receipt, links timing stages
+and GDS pins to their views and rechecks the complete handoff before export.
+The hosted test reviewed the actual archived build. The separate GitHub CLI
+dispatch test used a simulated API and deliberately changed remote inputs.
+The user-selected remote dispatch and download still need a live end-to-end
+check on a prepared project repository.
+
+**Analog design and review (EXP-09–11, SIM-23/25, WAV-06, PEX-15, UX-01/02).**
+[Source run 48899192036](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48899192036)
+on `807f98b28ca52915515f98826299679d7d06337e` exercised the engineering
+dock, project view restoration, a saved hidden results panel, cross-probing,
+the release probe and an incomplete UART artifact. A repeat launch previously
+overwrote a newly selected view. Studio now finishes pending restoration
+before switching workspaces.
+
+The Ubuntu desktop used ngspice and the SKY130A adapter revision
+`9a491f0ebd51a0aa` for four nominal benches before and after changing
+the input-pair length to 1.1 µm. It produced ten comparable measurements
+without editing the source. Testing the follow-up edit exposed a difference
+between the prepared and committed designs. The editor now preserves
+the checked geometry and connectivity in one transaction. A simulated
+dependency failure at point 108 left the design and queue unchanged.
+The successful case prepared 108 physical inputs for the exact committed
+revision and then restored the original cells with one undo. This test
+intercepted the queue before worker execution. The earlier
+[216 schematic-to-extracted comparisons](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48881570488)
+remain separate evidence for `c818146`.
+
+The UI also exposes grouped trial distributions and correlations,
+two-port stability and delay, clocked mixed-signal crossings, verified
+capacitor-pair sums and contextual assistant prompts. The numeric checks
+use controlled inputs. They do not establish accuracy against a licensed
+reference tool, live model behavior or a measured device.
+
+Both hosted desktop jobs ran the 145-test suite without failures, with
+six skips on Windows and three on Ubuntu. Both passed the six scheduler
+checks. The seven Ubuntu contract stages passed. The [latency record](DESKTOP_RESPONSIVENESS.md#december-11-engineering-workspace-measurements)
+covers source launch, 2,000 history rows, the oldest saved waveform,
+25 RC edits and 25 offscreen paints. No installer speed claim follows
+from this sample.
+
+| Source evidence | SHA-256 |
+| --- | --- |
+| [desktop-latency-windows-2022](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48899192036/artifacts/16580919095) | `97bdf964f5b38279d95245169c4e9158766a3e30c0de75a526a43a5730cf16e6` |
+| [desktop-latency-ubuntu-24.04](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48899192036/artifacts/16580604869) | `c0e3355f05a775c2c14c9f5e4b6078b666617fa143fd7f45378907a011e4ab47` |
+| [experimental-contract-logs](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48899192036/artifacts/16580419930) | `009d5524b7c789540ae521ae700e2ebc57b33c4c4cf4db6aae3006757eb2e994` |
+
+**GF180 density (chunk 4).** [Hosted run 48883449156](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48883449156)
+on `2ff6804` completed after the previous snapshot. In both C and D,
+counter, UART and APB reproduced 911, 2,123 and 2,119 fill squares,
+respectively. All six completed the geometry, connectivity, extracted
+timing and equivalence checks and rejected their deliberate faults.
+The [replay record and artifact](GF180_BLOCK_FILL.md#december-11-hosted-result)
+use the locked hosted Linux runtime `7ee41be3`. The installed replay with
+`3f427577` remains open. WSL denied access on the development host.
+
+**Open checks and estimates.** The engineering workspace increment is
+estimated **85% complete with high uncertainty**. Chunk 7 remains at
+**74%** with low confidence and a **55–82%** range. Other process estimates
+carry forward. These are engineering estimates, independent of formal
+acceptance. No process has been promoted. Chunk 12 remains pending.
+
+- Run the [installed release checks](RELEASING.md) on the same candidate
+  for Windows and Ubuntu. Exercise the desktop's new release probe and
+  full extracted amplifier queue, including retained baseline comparisons.
+- Repeat the [integrated GF180 replay](GF180_BLOCK_FILL.md#replay-the-integrated-application)
+  with the original installed payload and retain the independent native
+  deck, macro and installation evidence.
+- On the exact SKY 26e project, verify the dispatch, downloaded package
+  identity and full handoff. Submission and written shuttle acceptance
+  remain separate decisions. There is no supported acceptance date.
+
 ## December 11, 2026 — Experimental design iteration and physical evidence
 
 The lead handoff remains the SKY130A HD UART on one Tiny Tapeout SKY 26e
