@@ -27,6 +27,8 @@ class StudentFrequencyTests(unittest.TestCase):
         atomic_write(inp, json.dumps(job))
         with redirect_stdout(io.StringIO()):
             self.assertEqual(main(inp, out), 0)
+        from icstudio import job_store
+        job_store.state(directory, 'complete')
         row = dict(job=job, state='Complete', path=directory, result=json.loads(out.read_text()))
         return row, next(s for s in lesson['steps'] if s['id']==step)
 

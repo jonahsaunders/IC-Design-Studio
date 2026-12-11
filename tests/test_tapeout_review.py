@@ -45,8 +45,13 @@ class ReportTests(unittest.TestCase):
         self.put(review.SUB+top+'.v', f'module {top}(); sky130_fd_sc_hd__inv_1 U(); endmodule')
         self.gds = self.put(review.SUB+top+'.gds', 'mock geometry')
         self.put(review.SUB+top+'.lef', f'MACRO {top}\n')
-        self.put(review.SUB+top+'.spef', f'*DESIGN "{top}"\n')
-        self.metrics = self.put(review.SUB+'stats/metrics.csv', 'timing__setup__ws,0.12\ntiming__hold__ws,0.03\n')
+        for rc in ('min', 'nom', 'max'):
+            self.put(review.SUB+top+'.'+rc+'.spef', f'*DESIGN "{top}"\n')
+        metrics = [f'{name},0' for name in review.COUNTS]
+        for name in review.SLACK:
+            metrics.append(f'{name},0.03')
+            metrics.extend(f'{name}__corner:{c},0.03' for c in review.CORNERS)
+        self.metrics = self.put(review.SUB+'stats/metrics.csv', '\n'.join(metrics) + '\n')
         for name in ('rtl_test_results', 'gatelevel_test_results'):
             self.gate = self.put(name+'/results.xml',
                                  '<testsuite><testcase name="frames_reset_enable"/></testsuite>')
@@ -65,6 +70,15 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(result['status'], 'reviewed')
         self.project['digital']['files'][0]['text'] += '\n// updated'
         self.assertIn('Stale package', self.run_review()['blockers'][0])
+
+    def test_slew_and_missing_slow_corner_override_positive_aggregate(self):
+        data = self.metrics.read_text().replace('design__max_slew_violation__count,0',
+                                                'design__max_slew_violation__count,2')
+        self.metrics.write_text(data.replace('timing__setup__ws__corner:max_ss_100C_1v60,0.03', ''))
+        self.bind()
+        errors = self.run_review()['blockers'][0]
+        self.assertIn('max_slew', errors)
+        self.assertIn('max_ss', errors)
 
     def test_reports_must_be_unchanged_from_the_same_run(self):
         self.gate.write_text('<testsuite/>')

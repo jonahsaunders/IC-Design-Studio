@@ -122,6 +122,9 @@ def prepare(project, *, title, author, description=DEFAULT_DESCRIPTION, top=DEFA
             'FP_IO_VLENGTH': 2, 'FP_PDN_VPITCH': 38.87, 'RUN_CTS': True,
             'FP_PDN_MULTILAYER': False, 'MAGIC_DEF_LABELS': False, 'MAGIC_WRITE_LEF_PINONLY': True,
             'PL_RESIZER_HOLD_SLACK_MARGIN': 0.1, 'GRT_RESIZER_HOLD_SLACK_MARGIN': 0.05,
+            # Budget for the slow extracted corner while retaining the 10 ns clock.
+            'PL_RESIZER_SETUP_SLACK_MARGIN': 0.5, 'GRT_RESIZER_SETUP_SLACK_MARGIN': 0.35,
+            'DESIGN_REPAIR_MAX_SLEW_PCT': 20, 'GRT_DESIGN_REPAIR_MAX_SLEW_PCT': 20,
         }),
         '.github/workflows/gds.yaml': _WORKFLOW.encode('ascii'),
         '.gitignore': _IGNORE.encode('ascii'),

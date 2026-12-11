@@ -70,27 +70,38 @@ def junit(path, required):
     return sorted(names)
 
 
+CORNERS = {f'{rc}_{pvt}' for rc in ('min', 'nom', 'max')
+           for pvt in ('ss_100C_1v60', 'tt_025C_1v80', 'ff_n40C_1v95')}
+COUNTS = {'magic__drc_error__count', 'design__lvs_error__count', 'route__drc_errors',
+          'design__max_slew_violation__count', 'design__max_cap_violation__count',
+          'timing__setup_vio__count', 'timing__hold_vio__count'}
+SLACK = {'timing__' + mode + '__ws' for mode in ('setup', 'hold')}
+
+
 def timings(path):
-    rows = {}
+    rows, problems = {}, []
     with path.open(encoding='utf-8', newline='') as stream:
         for line in csv.reader(stream):
             if not line:
                 continue
             key = line[0]
-            if key.startswith(('timing__setup__ws', 'timing__hold__ws',
-                               'timing__setup__wns', 'timing__hold__wns')) or key in (
-                    'magic__drc_error__count', 'design__lvs_error__count',
-                    'route__drc_errors', 'antenna__violating__nets'):
-                require(len(line) == 2 and key not in rows, 'Invalid metric ' + key)
-                value = float(line[1])
-                require(math.isfinite(value), 'Nonfinite metric ' + key)
-                if key.startswith('timing__'):
-                    require(value >= 0, f'Negative slack for {key} ({value})')
-                else:
-                    require(value == 0, f'{key} is {value}')
-                rows[key] = value
-    for mode in ('setup', 'hold'):
-        require('timing__' + mode + '__ws' in rows, 'Missing worst slack for ' + mode)
+            kind = key.split('__corner:')[0]
+            if kind not in COUNTS | SLACK | {'antenna__violating__nets', 'design__power_grid_violation__count',
+                                             'timing__setup__wns', 'timing__hold__wns'}:
+                continue
+            require(len(line) == 2 and key not in rows, 'Invalid metric ' + key)
+            value = float(line[1])
+            require(math.isfinite(value), 'Nonfinite metric ' + key)
+            if kind.endswith(('__ws', '__wns')):
+                if value < 0:
+                    problems.append(f'Negative slack for {key} ({value:.6g} ns)')
+            elif value != 0:
+                problems.append(f'{key} is {value:g}')
+            rows[key] = value
+    missing = (COUNTS | SLACK | {base + '__corner:' + c for c in CORNERS for base in SLACK}) - rows.keys()
+    if missing:
+        problems.append('Missing final metrics ' + ', '.join(sorted(missing)))
+    require(not problems, '. '.join(problems))
     return rows
 
 
@@ -186,7 +197,8 @@ def review(project, package, evidence, cell_id=None):
         lef = read(SUB + top + '.lef').read_text(encoding='utf-8')
         require(re.search(r'\bMACRO\s+' + re.escape(top) + r'\b', lef), 'Incorrect LEF macro.')
         parasitics = list((root / SUB).glob('*.spef'))
-        require(parasitics, 'Missing SPEF.')
+        require({p.name for p in parasitics} == {f'{top}.{rc}.spef' for rc in ('min', 'nom', 'max')},
+                'Missing or unexpected SPEF. Require min, nom and max.')
         for file in parasitics:
             with file.open('rb') as stream:
                 header = stream.read(4096)

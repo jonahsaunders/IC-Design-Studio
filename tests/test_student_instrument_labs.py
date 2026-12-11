@@ -157,6 +157,8 @@ class InstrumentIntegrationTests(unittest.TestCase):
                 log = io.StringIO()
                 with redirect_stdout(log):
                     self.assertEqual(main(inp, out), 0, log.getvalue())
+                from icstudio import job_store
+                job_store.state(directory, 'complete')
                 row = dict(job=job, state='Complete', path=directory, result=json.loads(out.read_text(encoding='utf-8')))
                 captured.append(row)
                 if spacing == 7000:
