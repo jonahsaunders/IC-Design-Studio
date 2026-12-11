@@ -1,5 +1,89 @@
 # Chunks 1–12: progress and forecast
 
+## December 11, 2026 — Experimental design iteration and physical evidence
+
+The lead handoff remains the SKY130A HD UART on one Tiny Tapeout SKY 26e
+tile. This work started from `cc01333` on `experimental`. The
+[desktop workflow](ANALOG_WORKSPACE.md#workspaces-and-design-review)
+and [artifact review](TINY_TAPEOUT_HANDOFF.md#review-downloaded-results-in-studio)
+are available through Studio.
+
+**Desktop and analog iteration (SIM-23/25, EXP-03/08/09/16, WAV-06, UX-01/02).**
+Completed jobs have input and result checksums. Restore checks the project,
+settings, revision and waveform data before displaying a trace. The matrix
+keeps omitted baseline points visible. Qt and ngspice applied a 42 fF
+trial to the 10/20/40 fF paired sweep, checked all four points against the
+original group and undid the edit. Windows and Ubuntu reopened 2,000 runs
+with two waveform reads and read just one more on selecting the oldest run.
+This measures file reads. Wall-clock responsiveness still needs benchmarking.
+
+On `3f33194`, the [Windows and Ubuntu source jobs](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48887522984)
+each ran a 100-test suite with no failures. Six tests were skipped on
+Windows and three on Linux. Both passed the six scheduler lifecycle checks.
+The seven Ubuntu contract groups passed, including physical checks,
+device coverage, packaging and runtime release contracts.
+
+**Digital handoff (TAP-01–04, TAP-07–12, TAP-15–17, TAP-19–22).**
+The first gate-level attempt exposed a supply connection error in the
+testbench. The [first complete timing report](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48882739335)
+had negative setup slack. Post-route repairs improved timing but
+[63 slew violations remained](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48884950214).
+The editable example now sizes its timer from the divider. Icarus compared
+it with the original for all 256 bytes and randomized reset/send sequences
+at divisors 1, 3, 4 and 9. Existing designs retain their RTL.
+
+[Run 48887015062](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48887015062)
+on `7f8766540d672fa6f66fce7cd23d9e23993d1599` passed the RTL and mapped pin
+tests, pinned hardening, all 15 official prechecks and Studio's
+[final review](validation/sky26e-uart-review-2026-12-11.json).
+KLayout read 35 cells, the 161 × 111.52 µm boundary and all 45 required
+labels. Three SPEF files covered nine timing combinations at 10 ns and
+a 1 ns I/O budget. Worst setup was +5.295 ns and hold was +0.113 ns.
+Recorded DRC, LVS, route, antenna, power grid, fanout, capacitance and
+slew counts were zero. Studio also refused the earlier evidence when an
+unavailable package feed prevented gate-level simulation.
+
+| Retained workflow artifact | SHA-256 of Actions download |
+| --- | --- |
+| [studio-uart-source](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48887015062/artifacts/16573873292) | `621be66d84fc0922b723930bbfd4b720dc6d11832277a402373dce9130cda741` |
+| [studio-uart-review](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48887015062/artifacts/16573474741) | `d1598ab68a547948cd5d288e89743b8379cf57234bb945add54ff8862fed7e67` |
+| [studio-uart-summary](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48887015062/artifacts/16573394874) | `74c4fb6b3dae2f0a7bb396d0375e9fbdb1088a46dad87cdc473ec9f923d92d85` |
+
+**Two-stage SKY130A reference (PEX-15).** [Run 48881570488](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48881570488)
+on `c818146` passed DRC, LVS and RC extraction before and after changing
+the matched input pair from 1 to 1.1 µm. It passed 108 schematic-to-extracted
+comparisons per phase across operating point, AC, noise and startup.
+The [full archive](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48881570488/artifacts/16575386896)
+has SHA-256 `99c5c4c000ec431dc92134e8cc305748f5ec5782b3a84ea0e456c74b95f279bb`.
+After upload, [the independent reader](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48887522984/attempts/2)
+verified both 108-point matrices, including physical files, waveform hashes
+and measurement comparisons. The [saved comparison](validation/sky130-amplifier-review-2026-12-11.json)
+records ten metrics in each phase. The largest absolute phase margin
+change from schematic to extracted results was 2.05° before the edit and
+2.04° after it.
+
+**GF180 density (chunk 4).** The [retained manifest](validation/desktop-review-retained-source-2026-12-11/chunk4-manifest.json)
+adds eight original source files, including the five missing on the
+integrated branch. The historical check verifies all 370 source hashes
+against the October record and lists every discrepancy on failure. The
+original runtime archive matched SHA-256 `3f4275776fcb73d658265577dd0f5840171b5711fdb21cd1e675ed80a13c9f38`.
+WSL denied access on this host. The separate [hosted replay](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48883449156)
+on `2ff6804` uses a different locked runtime (`7ee41be3`).
+The hosted six-case diagnostic was still running at this snapshot.
+Next, run [the installed replay](GF180_BLOCK_FILL.md#replay-the-integrated-application)
+with the original payload, then repeat the independent native-deck, macro
+and installation checks. The historical reference gate stays unchanged.
+
+**Forecast and remaining gates.** The scoped iteration and handoff work
+is estimated **85% complete with high uncertainty**. Chunk 7 remains an
+engineering estimate of **74%** (low confidence, **55–82%**). All other
+process estimates carry forward. These estimates are separate from
+verified acceptance. Chunk 12 remains pending. Replay the exact candidate
+on installed Windows and Ubuntu builds, retain the final package and
+reports, and obtain written acceptance for the exact submitted design
+and process. No shuttle submission was made. There is no supported
+manufacturing acceptance date.
+
 **December 3, 2026 — Experimental branch integration.** The Student Hub labs
 (`3703f4f`) and analog iteration and PDK porting (`40ca9d6`) share the
 experimental target. Both PR heads passed the Windows and Ubuntu GUI jobs
