@@ -1,6 +1,11 @@
 name: Experimental design verification
 on:
   workflow_dispatch:
+    inputs:
+      amplifier_run:
+        description: Previous run with experimental-two-stage-rc to inspect instead of rebuilding
+        type: string
+        required: false
   push:
     branches: [experimental]
     paths:
@@ -80,7 +85,7 @@ jobs:
           path: build/ci-feedback
   amplifier:
     # The full before/after ECO run takes much longer than desktop checks.
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[verify-rc]')
+    if: (github.event_name == 'workflow_dispatch' && !inputs.amplifier_run) || contains(github.event.head_commit.message, '[verify-rc]')
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -110,3 +115,31 @@ jobs:
           name: experimental-two-stage-rc
           path: build/two-stage-opamp-evidence
           if-no-files-found: warn
+  review-amplifier:
+    # A retained run can exercise the reader without rebuilding physical engines.
+    needs: desktop
+    if: inputs.amplifier_run || contains(github.event.head_commit.message, '[review-rc]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: icstudio
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v7
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.amplifier_run || '48881570488' }}
+          name: experimental-two-stage-rc
+          path: build/reference-rc
+      - run: python -m icstudio.amplifier_review build/reference-rc | tee build/amplifier-review.json
+        shell: bash
+      - uses: actions/upload-artifact@v7
+        with:
+          name: amplifier-review
+          path: build/amplifier-review.json

@@ -1,6 +1,7 @@
 """Run scheduler failure, cancellation, repeat and result focus acceptance."""
 import os,sys,time,json,traceback,argparse
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from types import SimpleNamespace
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
@@ -16,6 +17,8 @@ def record_error(kind, value, tb):
     errors.append(message)
     print(message, file=sys.stderr, flush=True)
 sys.excepthook=record_error
+history = TemporaryDirectory(dir=out)
+w.jobs_dir = Path(history.name)
 checks=[]
 def wait():
     deadline=time.monotonic()+25
@@ -52,12 +55,14 @@ source.mkdir(parents=True)
 for name, value in [('input', job), ('result', result)]:
     (source/(name+'.json')).write_text(json.dumps(value), encoding='utf-8')
 job_store.state(source, 'complete')
+# Real independent files also work on filesystems without hard links.
+fixture = {file.name:file.read_bytes() for file in source.glob('*.json')}
 for i in range(2000):
     folder = source.parent / f'run{i:04d}'
     if i:
         folder.mkdir()
-        for name in ('input.json', 'result.json', 'status.json'):
-            (folder/name).hardlink_to(source/name)
+        for name, data in fixture.items():
+            (folder/name).write_bytes(data)
     (folder/'run.json').write_text(json.dumps(dict(order=i, name=f'RC {i}', summary=run_archive.header(job))))
 read_saved = job_store.read_result
 def counted_read(*args, **kwargs):
@@ -84,4 +89,5 @@ with patch.object(job_store,'read_result',side_effect=counted_read) as reader:
         reader.call_count, [r['id'] for r in w.selected_simulation_runs()], w.run_manager.rows[0]['state'])
 checks.append('Reopen 2,000 history rows, defer 1,998 waveforms, inspect an older result and retain unchanged table items')
 w.saved_hash=digest(w.project);w.close();app.processEvents();assert not errors,errors
+history.cleanup()
 (out/'report.json').write_text(json.dumps({'status':'passed','checks':checks},indent=2));print('PASS',len(checks),'scheduler lifecycle checks')
