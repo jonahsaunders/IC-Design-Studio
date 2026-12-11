@@ -35,6 +35,13 @@ jobs:
         with:
           name: studio-uart-source
           path: uart.zip
+      - name: Use signed Ubuntu sources for the runner's build packages
+        run: |
+          if test -s /etc/apt/sources.list.d/ubuntu.sources; then
+            echo 'Dir::Etc::sourcelist "/etc/apt/sources.list.d/ubuntu.sources"; Dir::Etc::sourceparts "-";' | sudo tee /etc/apt/apt.conf.d/99studio-ubuntu
+          elif grep -q '^deb ' /etc/apt/sources.list; then
+            echo 'Dir::Etc::sourceparts "-";' | sudo tee /etc/apt/apt.conf.d/99studio-ubuntu
+          fi
       - name: Check exported inputs and exercise UART pins
         run: |
           python3 - <<'PY'
@@ -68,6 +75,13 @@ jobs:
     needs: harden
     runs-on: ubuntu-24.04
     steps:
+      - name: Use signed Ubuntu sources for the runner's build packages
+        run: |
+          if test -s /etc/apt/sources.list.d/ubuntu.sources; then
+            echo 'Dir::Etc::sourcelist "/etc/apt/sources.list.d/ubuntu.sources"; Dir::Etc::sourceparts "-";' | sudo tee /etc/apt/apt.conf.d/99studio-ubuntu
+          elif grep -q '^deb ' /etc/apt/sources.list; then
+            echo 'Dir::Etc::sourceparts "-";' | sudo tee /etc/apt/apt.conf.d/99studio-ubuntu
+          fi
       - uses: TinyTapeout/tt-gds-action/precheck@395eedb3eeec3c2f4961c3b04ff2cf87f5525636
         with:
           pdk: sky130A
@@ -93,6 +107,13 @@ jobs:
           tapeout.write_package('uart.zip', data)
           PY
           python -m zipfile -e uart.zip .
+      - name: Use signed Ubuntu sources for the runner's build packages
+        run: |
+          if test -s /etc/apt/sources.list.d/ubuntu.sources; then
+            echo 'Dir::Etc::sourcelist "/etc/apt/sources.list.d/ubuntu.sources"; Dir::Etc::sourceparts "-";' | sudo tee /etc/apt/apt.conf.d/99studio-ubuntu
+          elif grep -q '^deb ' /etc/apt/sources.list; then
+            echo 'Dir::Etc::sourceparts "-";' | sudo tee /etc/apt/apt.conf.d/99studio-ubuntu
+          fi
       - uses: TinyTapeout/tt-gds-action/gl_test@395eedb3eeec3c2f4961c3b04ff2cf87f5525636
   collect:
     needs: [harden, precheck, gate-level-test]

@@ -312,6 +312,17 @@ clean:
 	rm -f uart_sim tb.vcd results.xml
 """
 
+# Keep unrelated third-party package feeds out of the disposable build VMs,
+# including apt invocations inside the official actions.
+_UBUNTU = """      - name: Use signed Ubuntu sources for the runner's build packages
+        run: |
+          if test -s /etc/apt/sources.list.d/ubuntu.sources; then
+            echo 'Dir::Etc::sourcelist "/etc/apt/sources.list.d/ubuntu.sources"; Dir::Etc::sourceparts "-";' | sudo tee /etc/apt/apt.conf.d/99studio-ubuntu
+          elif grep -q '^deb ' /etc/apt/sources.list; then
+            echo 'Dir::Etc::sourceparts "-";' | sudo tee /etc/apt/apt.conf.d/99studio-ubuntu
+          fi
+"""
+
 _WORKFLOW = f"""name: Tiny Tapeout SKY 26e
 on: workflow_dispatch
 permissions:
@@ -321,7 +332,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-      - name: Check exported inputs and exercise UART pins
+{_UBUNTU}      - name: Check exported inputs and exercise UART pins
         run: |
           python3 - <<'PY'
           import hashlib, json, pathlib
@@ -345,7 +356,7 @@ jobs:
     needs: harden
     runs-on: ubuntu-24.04
     steps:
-      - uses: TinyTapeout/tt-gds-action/precheck@{ACTION}
+{_UBUNTU}      - uses: TinyTapeout/tt-gds-action/precheck@{ACTION}
         with:
           pdk: sky130A
           tools-ref: {SUPPORT}
@@ -354,7 +365,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-      - uses: TinyTapeout/tt-gds-action/gl_test@{ACTION}
+{_UBUNTU}      - uses: TinyTapeout/tt-gds-action/gl_test@{ACTION}
 """ + """  collect:
     needs: [harden, precheck, gate-level-test]
     if: always() && needs.harden.result == 'success'
