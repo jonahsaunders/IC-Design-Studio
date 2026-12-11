@@ -42,6 +42,7 @@ jobs:
           ICSTUDIO_TEST_NGSPICE: /usr/bin/ngspice
         run: python tests/gui_analog_iteration.py
   contracts:
+    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[uart-only]')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

@@ -38,6 +38,8 @@ class TinyTapeoutSourceTests(unittest.TestCase):
             self.assertIn(b'.reset(!rst_n || !ena)', wrapper)
             self.assertIn(b'.tx(uo_out[0]), .busy(uo_out[1])', wrapper)
             config = json.loads(archive.read('src/config.json'))
+            self.assertTrue(config['RUN_POST_GRT_DESIGN_REPAIR'])
+            self.assertTrue(config['RUN_POST_GRT_RESIZER_TIMING'])
             self.assertEqual((config['CLOCK_PERIOD'], config['CLOCK_PORT'], config['IO_DELAY_CONSTRAINT']), (10, 'clk', 10))
             workflow = archive.read('.github/workflows/gds.yaml').decode()
             self.assertIn(f'TinyTapeout/tt-gds-action@{tapeout.ACTION}', workflow)

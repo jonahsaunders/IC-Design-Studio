@@ -12,6 +12,7 @@ permissions:
 jobs:
   harden:
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -54,6 +55,15 @@ jobs:
           pdk: sky130A
           tools-ref: 9d13ff3e3e6202090740110438c6a10c1d62ca0f
           librelane-version: '3.0.14'
+      - name: Inspect slow-corner timing and electrical checks
+        if: always()
+        run: |
+          for path in runs/wokwi/*-openroad-stapostpnr/max_ss_100C_1v60/{checks,violator_list}.rpt; do
+            if test -f "$path"; then head -80 "$path"; fi
+          done
+          if test -f tt_submission/stats/metrics.csv; then
+            grep -E '^(timing__(setup|hold)__ws|design__.*violation__count|design__lvs_error__count|magic__drc_error__count|antenna__|route__drc_errors)' tt_submission/stats/metrics.csv || true
+          fi
   precheck:
     needs: harden
     runs-on: ubuntu-24.04
