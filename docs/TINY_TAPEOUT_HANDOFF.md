@@ -112,3 +112,36 @@ The review performs no submission. Shuttle acceptance remains a separate
 decision. The repository workflow **Experimental UART SKY 26e** exercises
 the same build from `examples/digital-uart.icproj` and retains the source
 ZIP, evidence and review independently.
+
+## Run and inspect a build from Studio
+
+1. Export a fresh source ZIP. Commit its extracted contents to the root of
+   your own project repository. The workflow must be available for manual
+   dispatch in Actions. Sign in to GitHub CLI with access to the project.
+2. Choose **Digital → Run Tiny Tapeout hardening…**, select that ZIP, enter
+   the repository and branch, and choose a parent folder for downloaded
+   evidence. Check the confirmation carefully. Dispatch uses Actions
+   minutes. Studio does not publish project files or submit to the shuttle.
+3. Studio checks the current design, remote manifest, workflow, metadata,
+   RTL, test files and constraints at the selected head. It refuses changed
+   inputs. Closing ends local polling. A dispatched run continues on GitHub.
+   If several matching runs appear, review the intended artifact manually.
+4. Inspect **Summary** for the first blocker. Choose **Setup** or **Hold**
+   to locate the lowest reported slack. **Corners** shows the stage delays,
+   cumulative arrival and estimated power for the selected condition.
+   **Stream** maps instance bounds and pin labels. Selecting a pin zooms
+   to its position. **Checks** lists the tests that passed. **Details**
+   preserves the full report and any errors.
+5. **Create handoff ZIP…** rechecks the design and evidence. Choose a new
+   filename outside the downloaded folder. The archive contains the source
+   ZIP, the evidence, the local review and a checksum inventory. A changed
+   input or missing check blocks export. The external decision stays pending.
+
+New builds retain max-delay, min-delay and power reports for each of the
+nine RC and process combinations. The reader compares the reported path
+slacks to the corresponding metrics. A verified earlier workflow can still
+be read without fabricating path data. Inspect the
+[recorded UART paths](validation/sky26e-uart-paths-2026-12-11.json)
+from [run 48894306733](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48894306733).
+The power values are estimates from OpenSTA for this run. They cannot
+establish measured silicon power or power-grid integrity.

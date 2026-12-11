@@ -144,3 +144,13 @@ supplemental geometry checks, final connectivity, extracted timing, formal
 equivalence and deliberate logic faults. Each run writes `replay.json`
 and stage evidence. It cannot replace the independent native-deck, macro,
 cross-platform and installation audits in the qualification matrix.
+
+### December 11 hosted result
+
+[Run 48883449156](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48883449156)
+on `2ff68041190b5804f0a978e1ca26d48701fae5fd` completed all six C/D cases with
+the hosted Linux payload. Counter, UART and APB each reached extracted
+timing and equivalence and rejected the deliberate logic change on both
+variants. The [diagnostic archive](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48883449156/artifacts/16579878484)
+has SHA-256 `4709bf6dc44f69349fec74c028ba227a1faad11301f4d2a832958823e0b0061b`.
+The replay with the original installed payload remains open.

@@ -21,6 +21,10 @@ Interface Guidelines and the platform/accessibility checks still outstanding.
 
 ## Workspaces and design review
 
+For a complete paired edit, see [Compare M1 and M2](ENGINEERING_WORKSPACE.md#compare-m1-and-m2).
+Open **Window → Engineering workspace…** for project search, coordinated views,
+layout updates and measured results.
+
 The workspace selector keeps the same open project. **Learn** opens Student
 Hub. **Design** and **Professional** remember their panel arrangements
 separately. Professional starts with simulation tools and **Design review**.
