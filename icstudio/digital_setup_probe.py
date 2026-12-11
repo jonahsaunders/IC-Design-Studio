@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-from . import digital_flow, digital_runtime
+from . import digital_flow, digital_runtime, job_store
 from .digital_qualification import counter, faulty_mapping, require_clean_route, require_timing_coverage
 from .model import atomic_write
 
@@ -18,8 +18,15 @@ def qualify(runtime, directory, progress=lambda message: None, check_completed=N
         folder = root/name; folder.mkdir(parents=True)
         atomic_write(digital_runtime.state_root()/'active-check.json',json.dumps({'directory':str(folder)}))
         atomic_write(folder/'input.json',json.dumps(job))
-        result = digital_flow.run(job,folder,lambda fraction,message:progress(name+': '+message))
-        atomic_write(folder/'result.json',json.dumps(result))
+        job_store.state(folder, 'running')
+        try:
+            result = digital_flow.run(job,folder,lambda fraction,message:progress(name+': '+message))
+            atomic_write(folder/'result.json',json.dumps(result))
+            job_store.read_result(folder/'result.json', p['id'], require_complete=False)
+        except Exception:
+            job_store.state(folder, 'failed')
+            raise
+        job_store.state(folder, 'complete')
         data = result['digital_result']
         if ((expected is not None and data.get('verdict') not in expected)
                 or expected is None and data.get('verdict') in ('FAIL','ERROR','UNKNOWN','INCOMPLETE')):

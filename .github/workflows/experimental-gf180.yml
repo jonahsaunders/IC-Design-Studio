@@ -5,6 +5,7 @@ on:
     branches: [experimental]
     paths:
       - 'scripts/replay_gf180_density.py'
+      - 'icstudio/digital_setup_probe.py'
       - '.github/workflows/experimental-gf180.yml'
 permissions:
   contents: read
