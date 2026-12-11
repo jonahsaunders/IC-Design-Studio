@@ -1,6 +1,7 @@
 """Run scheduler failure, cancellation, repeat and result focus acceptance."""
 import os,sys,time,json,traceback,argparse
 from pathlib import Path
+startup=time.perf_counter()
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from types import SimpleNamespace
@@ -12,6 +13,8 @@ from PySide6.QtTest import QTest
 from icstudio.gui import Studio
 from icstudio.model import example,digest,clone
 app=QApplication([]);w=Studio(False);w.show();errors=[];w.error=errors.append
+app.processEvents()
+timings={'source_startup_ms':round((time.perf_counter()-startup)*1000,2)}
 def record_error(kind, value, tb):
     message = ''.join(traceback.format_exception(kind, value, tb))
     errors.append(message)
@@ -72,8 +75,10 @@ def counted_read(*args, **kwargs):
     return read_saved(*args, **kwargs)
 
 with patch.object(job_store,'read_result',side_effect=counted_read) as reader:
+    started=time.perf_counter()
     w.set_project(large)
     app.processEvents()
+    timings['reopen_2000_ms']=round((time.perf_counter()-started)*1000,2)
     print('Reopened', w.simulation_runs.rowCount(), 'history rows and loaded', reader.call_count, 'waveforms', flush=True)
     assert len(w.run_manager.rows)==w.simulation_runs.rowCount()==2000
     assert reader.call_count==2, reader.call_count
@@ -82,12 +87,16 @@ with patch.object(job_store,'read_result',side_effect=counted_read) as reader:
     w.sync_runs()
     assert w.simulation_runs.item(0,0) is initial
     assert reader.call_count == 2, ('table refresh', reader.call_count)
+    started=time.perf_counter()
     w.simulation_runs.selectRow(0)
     assert reader.call_count <= 3, ('selection', reader.call_count)
     w.open_selected_run()
+    app.processEvents()
+    timings['inspect_oldest_ms']=round((time.perf_counter()-started)*1000,2)
+    print('Desktop timings',timings)
     assert reader.call_count==3 and w.result is w.run_manager.rows[0]['result'], (
         reader.call_count, [r['id'] for r in w.selected_simulation_runs()], w.run_manager.rows[0]['state'])
 checks.append('Reopen 2,000 history rows, defer 1,998 waveforms, inspect an older result and retain unchanged table items')
 w.saved_hash=digest(w.project);w.close();app.processEvents();assert not errors,errors
 history.cleanup()
-(out/'report.json').write_text(json.dumps({'status':'passed','checks':checks},indent=2));print('PASS',len(checks),'scheduler lifecycle checks')
+(out/'report.json').write_text(json.dumps({'status':'passed','checks':checks,'timings':timings},indent=2));print('PASS',len(checks),'scheduler lifecycle checks')

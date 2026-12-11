@@ -36,7 +36,15 @@ with tempfile.TemporaryDirectory() as tmp:
         s.mode_combo.setCurrentIndex(0)
         s.profiles.restore_project_view()
         assert s.mode_combo.currentIndex()==2
-        project,cid,_=two_stage_opamp.reference(technology())
+        tech=technology()
+        if len(sys.argv)==2:
+            import json
+            path=Path(sys.argv[1]).resolve()
+            package=json.loads((path/'package.json').read_bytes())
+            tech=package['technology']
+            tech.update(package_root=str(path),package_lock={k:package[k] for k in ('id','revision','files')})
+            s.settings.setValue('engine/ngspice','/usr/bin/ngspice')
+        project,cid,_=two_stage_opamp.reference(tech)
         two_stage_opamp.generate_layout(project,cid)
         s.set_project(project)
         dock.focus_dut()
@@ -52,6 +60,19 @@ with tempfile.TemporaryDirectory() as tmp:
         assert s.selection
         dock.net()
         assert s.net
+        if len(sys.argv)==2:
+            dock.tabs.setCurrentIndex(1)
+            captured=model.design_digest(s.project)
+            dock.compare()
+            deadline=time.monotonic()+600
+            while (dock.busy or s.run_manager.busy or not dock.metrics.rowCount()) and time.monotonic()<deadline:
+                QTest.qWait(100)
+                if not dock.busy and not s.run_manager.busy:
+                    dock.refresh()
+                    break
+            assert dock.metrics.rowCount()>=8, (dock.note.text(),[(r['state'],r.get('log','')[-220:]) for r in s.run_manager.rows])
+            assert model.design_digest(s.project)==captured
+            print('PASS · Real SKY130 matched-pair screen',dock.metrics.rowCount(),'measures, 8 runs, unchanged original')
         s.result=dict(x=[1e6,2e6],rf_network=dict(matrices={'S':{
             key:[[v,0.0]]*2 for key,v in [('S11',0),('S12',.05),('S21',2.),('S22',0)]}}))
         dock.signals()
