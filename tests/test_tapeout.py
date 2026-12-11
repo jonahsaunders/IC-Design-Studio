@@ -47,6 +47,24 @@ class TinyTapeoutSourceTests(unittest.TestCase):
             self.assertEqual(manifest['project']['rtl_config_sha256'], digital.source_hash(self.project['digital']))
             self.assertTrue(all(value == 'not_run' for value in manifest['status'].values()))
 
+    def test_gate_power_connections_elaborate_with_inout_ports(self):
+        import shutil
+        import subprocess
+        compiler = shutil.which('iverilog')
+        if not compiler:
+            self.skipTest('Icarus required')
+        with tempfile.TemporaryDirectory() as tmp:
+            package = tapeout.prepare(self.project, **self.metadata)
+            with zipfile.ZipFile(io.BytesIO(package)) as archive:
+                tb = archive.read('test/tb.v')
+                wrapper = archive.read('src/tt_wrapper.v').replace(
+                    b'input wire ena,', b'inout wire VPWR, VGND, input wire ena,')
+                source = archive.read('src/uart_tx.sv')
+            path = Path(tmp) / 'pins.sv'
+            path.write_bytes(tb + wrapper + source)
+            subprocess.run([compiler, '-g2012', '-DGL_TEST', '-s', 'tb', '-tnull', str(path)],
+                           cwd=tmp, check=True, timeout=30)
+
     def test_release_metadata_and_scope_validation(self):
         for field, bad_value, message in (
             ('author', '   ', 'author'),

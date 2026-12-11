@@ -14,6 +14,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: |
+            icstudio
+            examples
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
@@ -63,6 +67,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: |
+            icstudio
+            examples
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
@@ -82,6 +90,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: |
+            icstudio
+            examples
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
@@ -122,3 +134,14 @@ jobs:
           name: studio-uart-review
           path: evidence
           include-hidden-files: true
+      - name: Review final stream and reports
+        run: |
+          python -m pip install klayout==0.30.5
+          find evidence -name '*.gds' -o -name '*.spef' -o -name 'results.xml'
+          grep -E '^(timing__(setup|hold)__ws|design__lvs_error__count|magic__drc_error__count),' evidence/tt_submission/tt_submission/stats/metrics.csv || true
+          python -m icstudio --cli digital review-tapeout examples/digital-uart.icproj uart.zip evidence --output review.json
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: studio-uart-summary
+          path: review.json
