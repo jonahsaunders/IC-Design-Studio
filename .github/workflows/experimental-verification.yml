@@ -74,7 +74,12 @@ jobs:
           sudo apt-get install -y libegl1 libopengl0 iverilog ngspice
       - run: python -m pip install -r requirements.txt -r requirements-qualification.txt
       - run: python -m unittest tests.test_studio
-      - run: python tests/gui_studio.py
+      - run: python tests/gui_studio.py build/overview
+      - uses: actions/upload-artifact@v4
+        with:
+          name: project-overview-${{ matrix.os }}
+          path: build/overview
+          if-no-files-found: error
       - if: runner.os == 'Linux'
         run: |
           ngspice --version
@@ -218,6 +223,37 @@ jobs:
         with:
           name: amplifier-review
           path: build/amplifier-review.json
+  replay-desktop-rc:
+    if: contains(github.event.head_commit.message, '[replay-desktop-rc]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update
+          sudo apt-get install -y libegl1 libopengl0
+          python -m pip install -r requirements.txt -r requirements-qualification.txt
+      - uses: actions/download-artifact@v7
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48906192641
+          name: desktop-rc
+          path: build/desktop-rc
+      - run: python tests/gui_studio_replay.py build/desktop-rc build/desktop-review
+      - run: python -m icstudio.studio_api build/desktop-rc/applied.icproj --runs build/desktop-rc/runs --check build/desktop-review/review.json --require-extracted --out build/desktop-review/cli.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-review
+          path: build/desktop-review
+          if-no-files-found: error
   uart-evidence:
     if: contains(github.event.head_commit.message, '[review-uart]')
     runs-on: ubuntu-24.04

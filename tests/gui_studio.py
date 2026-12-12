@@ -57,6 +57,16 @@ with tempfile.TemporaryDirectory() as tmp:
             assert not w.note.text(),(page,w.note.text())
             assert not errors,errors
             print('PASS ·',page,flush=True)
+        if len(sys.argv)==2:
+            captures=Path(sys.argv[1])
+            captures.mkdir(parents=True,exist_ok=True)
+        def capture(name):
+            if len(sys.argv)==2:
+                app.processEvents()
+                assert w.grab().save(str(captures/(name+'.png')))
+        w.select_page('Learning')
+        learning=w.extras['Learning']
+        assert learning.next and learning.records
         w.select_page('Changes')
         w.pin()
         w.select_page('Verification')
@@ -78,6 +88,7 @@ with tempfile.TemporaryDirectory() as tmp:
         a.a=2
         a.sync()
         assert b.a==2
+        capture('waveforms')
         w.select_page('Experiments')
         from PySide6.QtWidgets import QMessageBox
         with patch.object(QMessageBox,'question',return_value=QMessageBox.Yes):
@@ -89,8 +100,27 @@ with tempfile.TemporaryDirectory() as tmp:
         wait(lambda:not s.run_manager.busy)
         w.reload()
         assert w.report['plans'][0]['status']=='Passed',w.report
+        capture('verification')
+        w.select_page('Review')
+        panel=w.extras['Review']
+        panel.person.setText('Local test')
+        panel.notes.setPlainText('Reviewed the output voltage')
+        panel.decision.setCurrentText('Reviewed')
+        dest=Path(tmp)/'review.json'
+        with patch('icstudio.studio_pages.QFileDialog.getSaveFileName',return_value=(str(dest),'')):
+            panel.export('.json')
+        assert dest.is_file()
+        with patch('icstudio.studio_pages.QFileDialog.getOpenFileName',return_value=(str(dest),'')):
+            panel.load()
+        panel.reproduce()
+        assert 'match' in w.note.text(),w.note.text()
+        capture('review')
         print('PASS · Isolated experiments, linked plots, one edit and exact verification',flush=True)
         s.undo()
+        w.reload()
+        assert panel.decision.currentText()=='Open'
+        panel.reproduce()
+        assert 'design' in w.note.text(),w.note.text()
         # Undo creates a new revision. Every field except the history metadata must round-trip.
         assert s.project['revision']>w.baseline['revision']
         assert s.project==dict(w.baseline,revision=s.project['revision'],modified=s.project['modified'])
@@ -110,7 +140,11 @@ with tempfile.TemporaryDirectory() as tmp:
         wait(lambda:view.worker is None)
         assert view.result and abs(view.result['area_um2']-.64)<1e-9,view.message.text()
         assert len(view.result['windows'])==64 and all(v['density']==1 for v in view.result['windows'])
-        w.hide()
+        view.map.setCurrentCell(0,0)
+        view.locate()
+        assert s.mode_combo.currentIndex()==1
+        s.mode_combo.setCurrentIndex(0)
+        nav.deliver()
         assert nav.visit(extra['id'])
         nav.deliver()
         assert nav.tabs.count()==2 and s.cid==extra['id']

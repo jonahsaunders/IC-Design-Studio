@@ -14,6 +14,7 @@ def snapshot(project, rows=(), baseline=None, *, reviewer='', decision='Open', n
         raise ValueError('Unknown review outcome.')
     if decision!='Open' and not (reviewer.strip() and notes.strip()):
         raise ValueError('A reviewer and a reason are required to record a decision.')
+    rows=list(rows)
     data=studio_graph.assess(project,rows,baseline)
     data['review']=dict(reviewer=reviewer.strip(),decision=decision,notes=notes.strip())
     data['waivers']=model.digest(project.get('waivers',[]))
@@ -44,21 +45,43 @@ def read(path):
     data=packet.get('report')
     if not isinstance(data,dict) or data.get('schema')!=VERSION or model.digest(data)!=packet.get('sha256'):
         raise ValueError('Review checksum or schema mismatch.')
+    try:
+        if (not all(isinstance(data[k],str) for k in ('project','name','design','waivers','pdk_lock'))
+                or not all(isinstance(data['review'][k],str) for k in ('reviewer','notes','decision'))
+                or type(data['revision'])!=int):
+            raise ValueError('Missing review metadata.')
+        for key in ('plans','comparisons','evidence'):
+            rows=data[key]
+            required=('id','group','input','result','state') if key=='evidence' else ('id','name','status','extracted','cases')
+            if (not isinstance(rows,list) or any(not isinstance(r,dict) or not set(required)<=r.keys()
+                    or not isinstance(r['id'],str) for r in rows) or len(set(r['id'] for r in rows))!=len(rows)):
+                raise ValueError('Invalid or duplicate review rows.')
+    except (TypeError,KeyError) as exc:
+        raise ValueError('Incomplete review record.') from exc
     return data
+
+
+def reproduce(reference,current):
+    """Compare the captured facts. An author's decision is never inherited."""
+    keys=('project','revision','design','waivers','pdk_lock','changes','plans','comparisons','evidence')
+    return [key for key in keys if reference[key]!=current[key]]
 
 
 def compare(reference,current):
     if reference['project']!=current['project']:
         raise ValueError('Review belongs to another project.')
-    before=studio_graph.index(reference['plans'])
-    after=studio_graph.index(current['plans'])
+    def by_scope(data):
+        return {(r['id'],r['extracted']):r for r in data['plans']+data.get('comparisons',[])}
+    before=by_scope(reference)
+    after=by_scope(current)
     result=[]
     for ident in sorted(set(before)|set(after)):
         a,b=before.get(ident,{}),after.get(ident,{})
-        result.append(((b or a)['name'],a.get('status','Absent'),b.get('status','Removed'),
+        result.append(((b or a)['name']+(' · extracted' if ident[1] else ''),a.get('status','Absent'),b.get('status','Removed'),
             'Regression' if a.get('status')=='Passed' and b.get('status')!='Passed' else
             'Improved' if b.get('status')=='Passed' and a.get('status')!='Passed' else
-            'Changed' if a!=b else 'Unchanged'))
+            'Changed' if {k:v for k,v in a.items() if k not in ('detail','affected')}!=
+                         {k:v for k,v in b.items() if k not in ('detail','affected')} else 'Unchanged'))
     return result
 
 
@@ -99,6 +122,7 @@ def main(argv=None):
     parser=argparse.ArgumentParser(description='Inspect a saved design without executing any simulation.')
     parser.add_argument('project',type=Path)
     parser.add_argument('--baseline',type=Path)
+    parser.add_argument('--check',type=Path,help='Reproduce the recorded design, checks and source evidence')
     parser.add_argument('--runs',type=Path,help='Run root containing per-project directories')
     parser.add_argument('--out',type=Path)
     parser.add_argument('--require-pass',action='store_true',help='Require every saved plan in its saved mode')
@@ -110,9 +134,14 @@ def main(argv=None):
     if errors:
         parser.error('Unreadable history. '+errors[0])
     packet=snapshot(project,rows,model.load_project(args.baseline) if args.baseline else None)
+    if args.check:
+        changes=reproduce(read(args.check),packet['report'])
+        if changes:
+            parser.error('Cannot reproduce '+', '.join(changes))
     if args.out:
         dest=args.out.resolve()
         if (dest==args.project.resolve() or (args.baseline and dest==args.baseline.resolve()) or
+                (args.check and dest==args.check.resolve()) or
                 (args.runs and dest.is_relative_to((args.runs/project['id']).resolve()))):
             parser.error('Write a separate report outside the project and its captured runs.')
         write(args.out,packet)

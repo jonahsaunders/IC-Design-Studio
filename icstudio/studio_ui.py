@@ -296,6 +296,8 @@ class Overview(QDialog):
         if i<0:
             return
         e=self.edits[i]
+        if e['kind']=='Plan':
+            return self.open_plans()
         if not e['cell'] or e['kind']=='Removed':
             raise ValueError('Select a current cell or device to navigate.')
         self.engineering().reveal(e['cell'],'Device' if e['device'] else 'Cell',e['device'])

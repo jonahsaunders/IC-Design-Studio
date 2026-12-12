@@ -102,6 +102,10 @@ class StudioTests(unittest.TestCase):
             path=Path(tmp)/'check.json'
             api.write(path,packet)
             self.assertEqual(api.read(path),packet['report'])
+            self.assertEqual(api.reproduce(api.read(path),api.snapshot(p,rows)['report']),[])
+            other=model.clone(rows)
+            other[0]['result']['traces']['vout'][1]=.98
+            self.assertEqual(api.reproduce(api.read(path),api.snapshot(p,other)['report']),['evidence'])
             current=graph.assess(p,[])
             self.assertEqual(api.compare(api.read(path),current)[0][-1],'Regression')
             path.write_text(path.read_text().replace('Reviewed','Changes requested'))

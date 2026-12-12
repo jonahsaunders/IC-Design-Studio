@@ -69,7 +69,8 @@ with tempfile.TemporaryDirectory() as tmp:
         dock.scan()
         deadline=time.monotonic()+45
         while dock.busy and time.monotonic()<deadline:
-            QTest.qWait(30)
+            app.processEvents()
+            time.sleep(.01)
         assert dock.inventory.rowCount()>=8,dock.note.text()
         dock.inventory.selectRow(0)
         dock.locate()
@@ -97,7 +98,8 @@ with tempfile.TemporaryDirectory() as tmp:
             dock.compare()
             deadline=time.monotonic()+600
             while (dock.busy or s.run_manager.busy or not dock.metrics.rowCount()) and time.monotonic()<deadline:
-                QTest.qWait(100)
+                app.processEvents()
+                time.sleep(.02)
                 if not dock.busy and not s.run_manager.busy:
                     dock.refresh()
                     break

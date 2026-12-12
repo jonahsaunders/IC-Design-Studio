@@ -54,10 +54,18 @@ def impact(before,after):
             affected.add(parent)
             todo.append(parent)
     benches=index(after.get('testbenches',[]))
-    tests=delta(index(before.get('testbenches',[])),benches)
+    prior_benches=index(before.get('testbenches',[]))
+    tests=delta(prior_benches,benches)
+    for k in sorted(tests):
+        a,b=prior_benches.get(k,{}),benches.get(k,{})
+        edits.append(dict(kind='Bench',cell=b.get('bench_cell'),device=None,name=(b or a)['name'],fields=sorted(delta(a,b))))
     tests.update(k for k,v in benches.items() if {v['bench_cell'],v['dut_cell']} & affected)
     plans=index(after.get('test_plans',[]))
-    changed_plans=delta(index(before.get('test_plans',[])),plans)
+    prior_plans=index(before.get('test_plans',[]))
+    changed_plans=delta(prior_plans,plans)
+    for k in sorted(changed_plans):
+        a,b=prior_plans.get(k,{}),plans.get(k,{})
+        edits.append(dict(kind='Plan',cell=None,device=None,name=(b or a)['name'],fields=sorted(delta(a,b))))
     changed_plans.update(k for k,plan in plans.items() if any(e['cell'] in affected or
                          e['settings'].get('testbench') in tests for e in plan['entries']))
     return dict(before=design_digest(before),after=design_digest(after),edits=edits,

@@ -412,8 +412,10 @@ class Review(Page):
         box.addWidget(self.table,1)
         self.comparison=label()
         box.addWidget(self.comparison)
-        self.buttons(('Compare review…',self.load),('Clear reference',self.clear),
-                     ('UART evidence…',w.uart),('Save version…',w.save_version))
+        self.buttons(('Compare review…',self.load),('Reproduce evidence',self.reproduce),
+                     ('Clear reference',self.clear))
+        self.buttons(('UART evidence…',w.uart),('Save version…',w.save_version),
+                     ('Team review…',lambda:self.s.collaboration_dashboard(3)))
         form=QFormLayout()
         self.person=QLineEdit()
         self.decision=combo('Review outcome',['Open','Changes requested','Reviewed'])
@@ -436,6 +438,15 @@ class Review(Page):
         self.decision.setCurrentIndex(0)
         self.notes.clear()
 
+    def reproduce(self):
+        from . import studio_api
+        if not self.reference:
+            raise ValueError('Choose an exported JSON review first.')
+        current=studio_api.snapshot(self.s.project,self.s.run_manager.rows,self.w.baseline)['report']
+        differences=studio_api.reproduce(self.reference,current)
+        self.w.note.setText('Changed or missing · '+', '.join(differences) if differences else
+                            'Loaded design, outcomes and captured inputs and results match. Reviewer identity is unverified.')
+
     def clear(self):
         self.reference=None
         self.refresh()
@@ -443,6 +454,11 @@ class Review(Page):
     def refresh(self):
         from . import studio_api,studio_graph
         data=studio_graph.assess(self.s.project,self.s.run_manager.rows)
+        signature=model.digest([data, self.s.project.get('waivers',[])])
+        if self.key!=signature and self.decision.currentIndex()>0:
+            self.decision.setCurrentIndex(0)
+            self.w.note.setText('Design or evidence changed. Review the revised outcome before exporting.')
+        self.key=signature
         self.summary.setText('Current design SHA-256\n'+data['design'])
         if self.reference:
             rows=studio_api.compare(self.reference,data)
@@ -468,6 +484,10 @@ class Review(Page):
         from . import studio_api
         from .project_versions_ui import working_design_ready
         if not working_design_ready(self.s):
+            return
+        decision=self.decision.currentText()
+        self.refresh()
+        if decision!=self.decision.currentText():
             return
         packet=studio_api.snapshot(self.s.project,self.s.run_manager.rows,self.w.baseline,
             reviewer=self.person.text(),decision=self.decision.currentText(),notes=self.notes.toPlainText())

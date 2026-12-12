@@ -73,6 +73,7 @@ Python requirements do not install the digital engines, VGA assets or openEMS ru
 
 | Workflow | Start here |
 | --- | --- |
+| Project overview | [Compare revisions, verify affected plans, explore alternatives and reproduce a review](docs/PROJECT_OVERVIEW.md) |
 | Engineering workspace | [Compare a matched amplifier pair, inspect extraction and review a digital handoff](docs/ENGINEERING_WORKSPACE.md) |
 | Analog | [Draw a schematic, run SPICE, and inspect a waveform](docs/ANALOG_WORKSPACE.md) |
 | AI Assistant | [Explain a circuit or failed run and create a testbench](docs/AI_ASSISTANT.md) |
