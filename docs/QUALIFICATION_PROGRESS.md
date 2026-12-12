@@ -1,5 +1,20 @@
 # Chunks 1–12: progress and forecast
 
+## December 12, 2026 — Studio Complete 0.24.0 preparation
+
+Baseline `7c1541a47e0fa3e5de292cac793a6d82ddfc3587` on experimental.
+The [candidate checklist](STUDIO_COMPLETE_RC.md) covers a single desktop
+edition. The [release guide](RELEASING.md) describes whole-package validation,
+multipart delivery, review and promotion. The RC teaching example at 12 µs
+measured 1.14436 V with 10 kΩ and 0.71637 V after saving and reopening the
+20 kΩ variant in Windows Python 3.12. The original document digest was unchanged.
+These are source measurements. The candidate still needs all seven hosted gates,
+native Windows and Ubuntu observations, a signing decision, and retained
+post-upload digests. No production, physical LAN/VPN or shuttle acceptance
+was added. The SKY 26e UART remains the lead handoff. Chunk 7 remains estimated
+at 74% with low confidence (55–82%). All other chunk estimates and the process
+matrix carry forward unchanged. Chunk 12 is pending.
+
 ## December 11, 2026 — Integrated project overview and desktop extraction
 
 The lead handoff remains the one-tile SKY 26e SKY130A HD UART.

@@ -1,9 +1,8 @@
-# Get IC Design Studio
+# Get Studio Complete
 
-For digital implementation with included tools, use a **complete desktop package**.
-The current package recipe includes Python, Qt, native ngspice, digital/physical
-engines, compiler dependencies, the locked SKY130 HD digital platform, VGA assets
-and openEMS. Local Student Hub/SAR engine requirements are separate; see below.
+Choose one download for your system. The Windows installer, Windows portable ZIP and Linux archive include the same tools. Setup installs a local copy of the engine runtime. Keep the full application directory together.
+
+**0.24.0 is a candidate.** Use [release status](RELEASE_STATUS.md) to identify published packages. The [candidate notes](UPDATE_0.24.0.md) and [capability table](CAPABILITIES.md) describe the new source. See [upgrading](#upgrade-and-recover) before replacing an older installation.
 
 ## Choose your download
 
@@ -49,13 +48,27 @@ cat IC-Design-Studio-0.23.1-Linux-x86_64.tar.gz.part001 IC-Design-Studio-0.23.1-
 
 Open the extracted `ICDesignStudio` directory and run `./ICDesignStudio`.
 
+## Multipart downloads for 0.24.0
+
+A large installer, portable ZIP or Linux archive can span several downloads. Choose the format you need and download its numbered parts, matching `.parts.json` file and `reassemble_evidence.py` from the same release. With Python 3.11 or later run the following from that directory, replacing the placeholder with the exact manifest filename.
+
+```sh
+python reassemble_evidence.py reassemble PACKAGE.parts.json --output restored
+```
+
+The helper checks the byte counts, order and SHA-256 for every part and the complete package. It leaves existing files untouched. The 0.24.0 desktop downloader performs these checks automatically for its own published version. Leave room for the parts, the reconstructed file and the installed application. The included tools setup shows runtime file size and free space on its destination drive when available. WSL and filesystem overhead need extra room.
+
+## Upgrade and recover
+
+Save and back up projects first. Close Studio and rerun Setup in the same location, or extract a portable copy into a fresh folder. Never mix two versions of `_internal`. Open a copy of an existing project, check engine paths and open the latest run. Retain the earlier installation and backups until you have verified your work. If setup was interrupted, open the tool setup details, check free space, then retry. Preserve logs if recovery fails.
+
 ## First launch
 
 1. Launch Studio. To try a circuit immediately, open **File → Start here /
    example gallery → Your first waveform → Open a copy**, then press **F5**.
    That RC circuit uses the teaching solver.
 2. For digital work, let **Included tools (recommended)** setup complete.
-   In the updated source build, **Get the desktop package** opens a download
+   In the 0.24.0 candidate, **Get the desktop package** opens a download
    window with transferred bytes, percentage and estimated time left. Cancel
    keeps the previous destination file. Linux package parts are checked and
    joined automatically when using this window.

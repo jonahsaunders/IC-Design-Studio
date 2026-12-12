@@ -1,5 +1,9 @@
 # Release status
 
+## 0.24.0 Studio Complete candidate
+
+The [0.24.0 source](UPDATE_0.24.0.md) is in preparation. Use the [0.23.1 downloads](DOWNLOADS.md) for the last published build. The [candidate checklist](STUDIO_COMPLETE_RC.md) tracks release work. No candidate installer, signing result or consumer acceptance is asserted here. See [capabilities](CAPABILITIES.md) for scope.
+
 ## 0.23.1 desktop engineering preview
 
 [Release v0.23.1](https://github.com/jonahsaunders/IC-Design-Studio/releases/tag/v0.23.1) was
