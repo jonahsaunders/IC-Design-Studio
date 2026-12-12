@@ -86,7 +86,7 @@ def scan(project, cid, cancelled=lambda: False):
     return dict(identity=stamp(project), cid=cid, items=items)
 
 
-def assemble(project, cid, assessment, local=None, uart=None, matrix=None, *, saved=True, busy=False):
+def assemble(project, cid, assessment, local=None, uart=None, matrix=None, *, saved=True, busy=False, draft=False):
     from . import tapeout
     from .getting_started import resource_root
     cell = next(c for c in project['cells'] if c['id'] == cid)
@@ -137,13 +137,22 @@ def assemble(project, cid, assessment, local=None, uart=None, matrix=None, *, sa
                 add('Extraction', 'Not run', plan['name'], 'Run the extracted comparison with matching layout and process files.',
                     'extraction', plan=plan['id'])
     if digital:
-        if digital.get('top') == 'uart_tx':
+        if draft:
+            add('Digital', 'Blocked', 'Unapplied source edits',
+                'Review the open RTL draft. Apply or discard it before using saved handoff evidence.', 'digital')
+        elif digital.get('top') == 'uart_tx':
             try:
                 tapeout.uart_inputs(project, cid)
                 add('Digital', 'Available', 'SKY 26e UART source', 'Inspect RTL and export the matching source ZIP.', 'source')
             except ValueError as exc:
                 add('Digital', 'Blocked', 'UART source', str(exc), 'digital')
             if uart and uart['identity'] == identity and uart['cid'] == cid:
+                if uart['blockers']:
+                    for problem in uart['blockers']:
+                        add('Handoff', 'Blocked', 'Local evidence review', problem, 'uart')
+                else:
+                    add('Handoff', 'Review', 'Workflow origin',
+                        'Confirm the workflow and source commit in Actions. '+uart['commit'], 'uart')
                 for title, status, value in uart['steps']:
                     add('Handoff', status, title, value, 'uart')
             else:

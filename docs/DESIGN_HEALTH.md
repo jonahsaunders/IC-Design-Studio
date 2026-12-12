@@ -3,6 +3,18 @@
 Use **Window → Design library** to start an example or reopen this guide's steps.
 The steps open existing editors and checks. They do not award credit or certify a circuit.
 
+## Scope and verification
+
+These changes cover parts of the [feature inventory](../FEATURES_TO_ADD.md). The identifiers describe the intended task and its limits.
+
+| Task | References | Remaining check |
+| --- | --- | --- |
+| Find objects and jump to issues | PRJ-08, UX-14, UX-21 | Check very large hierarchies on consumer systems |
+| Compare measured candidates and review edits | EXP-09, EXP-11, EXP-12, EXP-16, EXP-17 | Repeat full extracted qualification after a change |
+| Inspect waveforms and recover panels | WAV-05, WAV-06, UX-12 | Repeat with differently scaled displays |
+| Reuse projects and follow guided designs | LIB-06, EDU-01, EDU-02 | Validate external dependencies and licensing for each template |
+| Observe desktop tasks and workflow timing | AUT-24, UX-19, TAP-21 | Retain results for exact installed Windows and Ubuntu packages |
+
 ## Three reference designs
 
 - **SKY130 inverter** opens an editable gallery schematic. The independent physical reference uses the fixed HD cell and a trusted local sky130A tree. Put ngspice, Magic and Netgen on PATH, make KLayout available, and select an empty output folder. Inspect report.json for preflight, layout import, schematic simulation, DRC, extraction, LVS and post-layout simulation. Inspect the resulting project in a separate copy. Edited gallery schematics need their own checks.

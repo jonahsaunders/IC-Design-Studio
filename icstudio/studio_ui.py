@@ -175,10 +175,14 @@ class Overview(QDialog):
         self.evidence.invalidate()
         self.reload()
 
+    def has_digital_draft(self):
+        win=getattr(self.s,'_digital_window',None)
+        return bool(win and win.dirty and win.project_id==self.s.project['id'] and win.cell_id==self.s.cid)
+
     def update_key(self):
         s=self.s
         return (id(s.project),s.project['revision'],str(s.path),s.cid,s.mode_combo.currentIndex(),
-                s.check_revision,s.saved_hash,id(getattr(s,'_uart_review_summary',None)),id(s.issues),id(self.baseline),self.stack.currentIndex(),
+                s.check_revision,s.saved_hash,self.has_digital_draft(),id(getattr(s,'_uart_review_summary',None)),id(s.issues),id(self.baseline),self.stack.currentIndex(),
                 tuple((r['id'],r['state']) for r in s.run_manager.rows))
 
     def on_update(self):

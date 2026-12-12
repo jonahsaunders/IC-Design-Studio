@@ -63,6 +63,20 @@ class HealthTests(unittest.TestCase):
         report = health.assemble(p,cid,studio_graph.assess(p,[]))
         self.assertTrue(all(r['state']=='Blocked' for r in report['rows'] if r['area']=='Process'))
 
+    def test_uart_blockers_revision_and_unapplied_drafts(self):
+        from icstudio.digital_examples import uart_project
+        p = uart_project(sky26e=True)
+        record = dict(identity=health.stamp(p),cid=p['top'],steps=[('RTL','Passed','One local test')],
+                      blockers=['Missing GDS'],commit='a'*40)
+        def rows(draft=False):
+            return health.assemble(p,p['top'],studio_graph.assess(p,[]),uart=record,draft=draft)['rows']
+        self.assertTrue(any(r['detail']=='Missing GDS' and r['state']=='Blocked' for r in rows()))
+        self.assertFalse(any(r['state']=='Passed' for r in rows(draft=True)))
+        self.assertIn('Unapplied source edits',{r['subject'] for r in rows(draft=True)})
+        p['revision']+=1
+        self.assertIn('Stale',{r['state'] for r in rows()})
+        self.assertFalse(any(r['state']=='Passed' for r in rows()))
+
     def test_template_validates_content_interface_and_fresh_identity(self):
         p,cid,_ = two_stage_opamp.reference(technology())
         original = model.digest(p)

@@ -102,6 +102,23 @@ with tempfile.TemporaryDirectory() as tmp:
             assert model.design_digest(s.project)==before
             print('PASS · real four-point screen, 16 ngspice jobs, 10 metrics per point and no automatic edit',flush=True)
         ui.hide()
+        from icstudio.digital_examples import uart_project
+        s.settings.setValue('digital/toolchain','custom')
+        s.set_project(uart_project(sky26e=True))
+        digital=s.digital_window()
+        w=s.session.open('Design health')
+        health=w.extras['Design health']
+        before=model.design_digest(s.project)
+        try:
+            digital.editor.insertPlainText('// draft only')
+            wait(lambda:any(r['subject']=='Unapplied source edits' for r in health.rows),w.note.text)
+            health.query.setText('unapplied')
+            health.table.selectRow(0)
+            health.open()
+            assert digital.dirty and model.design_digest(s.project)==before
+        finally:
+            digital.load_sources()
+        print('PASS · RTL draft blocks saved handoff evidence and navigation keeps edits unapplied',flush=True)
         assert not errors,errors
     finally:
         s.saved_hash=model.digest(s.project)

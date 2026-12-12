@@ -15,6 +15,16 @@ test intercepted submission. Replay used the archived results. The next
 revision adds waveform cursor indexing and optional timing of beta sessions.
 The [selected release candidate](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48988743659)
 requires repairs and another complete qualification before a draft can be tested.
+The first failure in the release run arrived after 86 seconds including queue
+time. The first [inverter job](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48988743659/job/150678375430)
+passed. [Linux runtime installation](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48990022893/job/150682185320),
+[the equivalence fault test](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48990022893/job/150682185678),
+[student regressions](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48991232072)
+and [targeted Xschem and campaign checks](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48991232129)
+passed on revisions of [the repair branch](https://github.com/jonahsaunders/IC-Design-Studio/pull/109).
+These jobs did not produce a testable Studio Complete installer.
+Next, rerun the seven gates on a corrected frozen candidate, then use
+the native observation checklist. Keep SKY 26e origin and shuttle acceptance separate.
 Chunk 7 remains estimated at 74% with low confidence (55–82%). Chunk 12 and
 downstream acceptance remain pending.
 

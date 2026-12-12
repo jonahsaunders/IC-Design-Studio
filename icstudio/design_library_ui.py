@@ -142,6 +142,8 @@ class Library(QObject):
             self.w.hide()
 
     def save(self):
+        if self.w.has_digital_draft():
+            raise ValueError('Apply or discard the open RTL draft before saving a template.')
         if not self.s.flush_inspector() or not self.s.flush_analysis():
             return
         path, _ = QFileDialog.getSaveFileName(self.w, 'Save a project template', 'design.icblock',

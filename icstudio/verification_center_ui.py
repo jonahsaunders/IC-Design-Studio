@@ -189,7 +189,11 @@ class ReviewWindow(QDialog):
         self.verify()
 
     def verify(self):
+        if self.pending:
+            return
         self.studio._uart_review_summary = None
+        if hasattr(self.studio, 'session'):
+            self.studio.session.changed()
         self.project, self.cid, self.draft = source_snapshot(self.studio)
         self.report = None
         self.tabs.setEnabled(False)
@@ -205,6 +209,8 @@ class ReviewWindow(QDialog):
         if not self.draft and self.project['id'] == self.studio.project['id']:
             from .design_health import stamp
             self.studio._uart_review_summary = dict(identity=stamp(self.project), cid=self.cid,
+                                                     blockers=list(result['blockers']),
+                                                     commit=str(result.get('commit','')),
                                                      steps=[r[:3] for r in self.rows])
             if hasattr(self.studio, 'session'):
                 self.studio.session.changed()

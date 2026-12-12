@@ -61,7 +61,7 @@ class Health(QObject):
             return
         self.report = health.assemble(s.project, s.cid, result[0], self.local, getattr(s, '_uart_review_summary', None),
                                       saved=bool(s.path and s.saved_hash == model.digest(s.project)),
-                                      busy=s.run_manager.busy)
+                                      busy=s.run_manager.busy, draft=self.w.has_digital_draft())
         self.filter()
 
     def filter(self, *_):
@@ -151,6 +151,12 @@ class Health(QObject):
             return export_source_dialog(self.s)
         if action == 'digital':
             self.w.hide()
+            if self.w.has_digital_draft():
+                window = self.s._digital_window
+                window.show()
+                window.raise_()
+                window.editor.setFocus()
+                return
             return self.s.digital_window()
         if action == 'uart':
             self.w.uart()
@@ -197,6 +203,8 @@ class Health(QObject):
 
     def export(self):
         self.current()
+        if self.w.has_digital_draft():
+            raise ValueError('Apply or discard the open RTL draft before exporting a report.')
         if self.task or self.s.run_manager.busy:
             raise ValueError('Wait for active work before exporting.')
         path, _ = QFileDialog.getSaveFileName(self.w, 'Save design health', 'design-health.html',
