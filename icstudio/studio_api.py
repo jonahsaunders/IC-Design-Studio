@@ -10,13 +10,23 @@ VERSION=1
 
 
 def snapshot(project, rows=(), baseline=None, *, reviewer='', decision='Open', notes=''):
+    rows=list(rows)
+    data=studio_graph.assess(project,rows,baseline)
+    return annotate(capture(project,rows,data),reviewer,decision,notes)
+
+
+def annotate(captured,reviewer='',decision='Open',notes=''):
     if decision not in ('Open','Changes requested','Reviewed'):
         raise ValueError('Unknown review outcome.')
     if decision!='Open' and not (reviewer.strip() and notes.strip()):
         raise ValueError('A reviewer and a reason are required to record a decision.')
-    rows=list(rows)
-    data=studio_graph.assess(project,rows,baseline)
+    data=model.clone(captured)
     data['review']=dict(reviewer=reviewer.strip(),decision=decision,notes=notes.strip())
+    return dict(format='icstudio.review.v1',report=data,sha256=model.digest(data))
+
+
+def capture(project,rows,assessment):
+    data=model.clone(assessment)
     data['waivers']=model.digest(project.get('waivers',[]))
     data['pdk_lock']=model.digest(project['pdk'].get('package_lock',{}))
     data['evidence']=[]
@@ -32,7 +42,7 @@ def snapshot(project, rows=(), baseline=None, *, reviewer='', decision='Open', n
     # Logs may include absolute paths and user-provided text. Keep them private.
     for item in scopes:
         item.pop('detail',None)
-    return dict(format='icstudio.review.v1',report=data,sha256=model.digest(data))
+    return data
 
 
 def read(path):

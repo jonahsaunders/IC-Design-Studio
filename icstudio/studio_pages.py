@@ -442,7 +442,7 @@ class Review(Page):
         from . import studio_api
         if not self.reference:
             raise ValueError('Choose an exported JSON review first.')
-        current=studio_api.snapshot(self.s.project,self.s.run_manager.rows,self.w.baseline)['report']
+        current=self.w.evidence.captured()
         differences=studio_api.reproduce(self.reference,current)
         self.w.note.setText('Changed or missing · '+', '.join(differences) if differences else
                             'Loaded design, outcomes and captured inputs and results match. Reviewer identity is unverified.')
@@ -452,9 +452,15 @@ class Review(Page):
         self.refresh()
 
     def refresh(self):
-        from . import studio_api,studio_graph
-        data=studio_graph.assess(self.s.project,self.s.run_manager.rows)
-        signature=model.digest([data, self.s.project.get('waivers',[])])
+        from . import studio_api
+        result=self.w.evidence.get()
+        if result is None:
+            self.summary.setText('Checking captured cases and result hashes…')
+            self.table.setRowCount(0)
+            self.comparison.clear()
+            return
+        data,captured=result
+        signature=model.digest(captured if captured else data)
         if self.key!=signature and self.decision.currentIndex()>0:
             self.decision.setCurrentIndex(0)
             self.w.note.setText('Design or evidence changed. Review the revised outcome before exporting.')
@@ -489,7 +495,7 @@ class Review(Page):
         self.refresh()
         if decision!=self.decision.currentText():
             return
-        packet=studio_api.snapshot(self.s.project,self.s.run_manager.rows,self.w.baseline,
+        packet=studio_api.annotate(self.w.evidence.captured(),
             reviewer=self.person.text(),decision=self.decision.currentText(),notes=self.notes.toPlainText())
         path,_=QFileDialog.getSaveFileName(self.w,'Export local review','review'+suffix,'Review (*'+suffix+')')
         if path:

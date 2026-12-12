@@ -125,6 +125,21 @@ with tempfile.TemporaryDirectory() as tmp:
         assert s.project['revision']>w.baseline['revision']
         assert s.project==dict(w.baseline,revision=s.project['revision'],modified=s.project['modified'])
         assert studio_graph.assess(s.project,s.run_manager.rows)['plans'][0]['status']=='Stale'
+        # Switch documents while a real nine-case review is pending.
+        from tests.test_studio import job,row
+        from icstudio.test_plans import prepare
+        wide,plan=circuit()
+        plan['temperatures']=list(range(9))
+        s.set_project(wide)
+        s.run_manager.rows.extend(row(j) for j in prepare(s.project,plan,job))
+        w.select_page('Verification')
+        assert w.evidence.worker and w.report is None
+        replacement,_=circuit()
+        s.set_project(replacement)
+        w.reload()
+        wait(lambda:w.evidence.worker is None)
+        assert w.report['project']==replacement['id']
+        assert w.report['plans'][0]['status']=='Not run'
         w.close()
         project=model.example('rc')
         layer=project['pdk']['layers'][0]['name']

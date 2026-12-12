@@ -41,6 +41,8 @@ class Overview(QDialog):
         self.setWindowTitle('Project overview')
         self.resize(1020,690)
         self.s,self.session=session.s,session
+        from .studio_evidence import Evidence
+        self.evidence=Evidence(self)
         self.identity=None
         self.baseline=None
         self.report=None
@@ -54,7 +56,7 @@ class Overview(QDialog):
         font.setBold(True)
         self.title.setFont(font)
         header.addWidget(self.title,1)
-        self.buttons(header,[('Refresh',self.reload),('Close',self.hide)])
+        self.buttons(header,[('Refresh',self.recheck),('Close',self.hide)])
         root.addLayout(header)
         split=QSplitter()
         root.addWidget(split,1)
@@ -167,6 +169,10 @@ class Overview(QDialog):
             self.extras[name]=build(self,name,self.widgets[name])
         self.reload()
 
+    def recheck(self):
+        self.evidence.invalidate()
+        self.reload()
+
     def update_key(self):
         s=self.s
         return (id(s.project),s.project['revision'],str(s.path),s.cid,s.mode_combo.currentIndex(),
@@ -221,7 +227,15 @@ class Overview(QDialog):
             self.diff.setText(f"From revision {self.baseline['revision']} · {len(impact['cells'])} affected cells · "
                 f"{len(impact['tests'])} benches · {len(impact['plans'])} plans · {len(impact['layout'])} layout reviews")
         elif page=='Verification':
-            self.report=graph.assess(p,s.run_manager.rows,self.baseline)
+            result=self.evidence.get()
+            if result is None:
+                self.progress.setText('Checking retained cases and their input and result hashes…')
+                self.report=None
+                self.scopes=[]
+                self.checks.setRowCount(0)
+                self.findings.setRowCount(0)
+                return
+            self.report=result[0]
             rows=self.report['plans']
             self.scopes=rows+self.report['comparisons']
             draw(self.checks,[(r['name']+(' · extracted' if r['extracted'] else ''),
@@ -352,7 +366,12 @@ class Overview(QDialog):
         w=getattr(s,'analog_workspace',None)
         if w and w.project_id==s.project['id']:
             w.require_saved_setup()
-        report=graph.assess(s.project,s.run_manager.rows,self.baseline)
+        result=self.evidence.get()
+        if result is None:
+            self.select_page('Verification')
+            self.note.setText('Wait for the saved evidence to finish loading before choosing a plan.')
+            return
+        report=result[0]
         i=self.checks.currentRow()
         if selected and (i<0 or not self.report or report['design']!=self.report['design']):
             raise ValueError('Refresh and select a current plan.')

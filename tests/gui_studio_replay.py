@@ -44,6 +44,20 @@ with tempfile.TemporaryDirectory() as tmp:
         s.show()
         w=s.session.open('Verification')
         assert w and not w.note.text(),errors
+        # The GUI must process independent timer events during the full read.
+        from PySide6.QtCore import QTimer
+        ticks=[]
+        timer=QTimer(w)
+        timer.timeout.connect(lambda:ticks.append(time.monotonic()))
+        timer.start(40)
+        start=time.monotonic()
+        assert w.evidence.worker is not None
+        while not w.report and not errors and not w.note.text() and time.monotonic()-start<420:
+            app.processEvents()
+            time.sleep(.01)
+        timer.stop()
+        assert w.report and len(ticks)>5,(w.note.text(),errors,len(ticks))
+        print('Evidence review seconds, UI timer ticks',round(time.monotonic()-start,2),len(ticks),flush=True)
         report=w.report
         assert len(report['comparisons'])==1,report
         comparison=report['comparisons'][0]
@@ -56,11 +70,11 @@ with tempfile.TemporaryDirectory() as tmp:
             point=saved[row['id']]
             assert row['state']=='Complete'
             assert model.file_digest(row['path']/'result.json')==point['checksum']
-            report=row['result']['silicon_report']
+            report=json.loads((row['path']/'result.json').read_bytes())['silicon_report']
             assert report['status']=='passed' and report['physical_extraction']['mode']=='rc'
             assert all(point['stages'][k]=='passed' for k in VERIFICATION_STAGES)
             assert report['comparison']==point['comparison']
-        packet=studio_api.snapshot(s.project,s.run_manager.rows)
+        packet=studio_api.annotate(w.evidence.captured())
         studio_api.write(out/'review.json',packet)
         studio_api.write(out/'review.html',packet)
         assert not studio_api.reproduce(studio_api.read(out/'review.json'),packet['report'])
