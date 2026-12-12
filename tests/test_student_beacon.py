@@ -96,6 +96,10 @@ class BeaconRunTests(unittest.TestCase):
                 status = main(inp,out)
             self.assertEqual(status,0,stdout.getvalue())
             row = dict(job=job,result=json.loads(out.read_text(encoding='utf-8')),state='Complete',path=root)
+            from icstudio import job_store
+            with self.assertRaisesRegex(ValueError, 'no completion record'):
+                evaluate(lesson['steps'][1],lesson,project,[row])
+            job_store.state(root,'complete')
             result = evaluate(lesson['steps'][1],lesson,project,[row])
             self.assertTrue(result['result_sha256'])
 

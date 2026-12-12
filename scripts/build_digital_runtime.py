@@ -66,7 +66,8 @@ def stage_context(context):
     shutil.copytree(ROOT/'packaging/digital', context, dirs_exist_ok=True,
                     ignore=shutil.ignore_patterns('__pycache__', '*.pyc', '*.pyo'))
     (context/'licenses').mkdir()
-    shutil.copy2(ROOT/'licenses/Apache-2.0.txt',context/'licenses/Apache-2.0.txt')
+    for name in ('Apache-2.0.txt','ECL-2.0.txt'):
+        shutil.copy2(ROOT/'licenses'/name,context/'licenses'/name)
     shutil.copy2(ROOT/'THIRD_PARTY_NOTICES.md',context/'licenses/THIRD_PARTY_NOTICES.md')
     from icstudio.digital_backend import stage_backend
     stage_backend(ROOT/'icstudio', context/'icstudio')

@@ -1,0 +1,39 @@
+name: Digital regression checks
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/digital-regression.yml'
+      - 'tests/gui_student_hub.py'
+      - 'tests/test_student_hub.py'
+      - 'tests/test_student_beacon.py'
+      - 'scripts/build_digital_runtime.py'
+      - 'tests/test_digital_build_cache.py'
+permissions:
+  contents: read
+jobs:
+  learning:
+    timeout-minutes: 20
+    runs-on: ubuntu-24.04
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONPATH: tests
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install digital engines and desktop dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ngspice iverilog verilator yosys libegl1 libopengl0
+          python -m pip install -r requirements.txt
+          iverilog -V
+          verilator --version
+          yosys -V
+      - name: Test the saved lesson workflows and independent experiment graders
+        run: |
+          python tests/gui_student_hub.py
+          python -m unittest tests.test_student_beacon tests.test_student_hub tests.test_student_instrument_labs -v
+          python -m unittest tests.test_student_extended_paths tests.test_student_system_paths tests.test_student_sequences -v
+          python scripts/verify_student_capstone.py --out build/student-capstone
+          python -m unittest tests.test_digital_build_cache tests.test_gf180_runtime_bundle -v
