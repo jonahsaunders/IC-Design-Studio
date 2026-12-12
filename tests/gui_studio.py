@@ -97,11 +97,20 @@ with tempfile.TemporaryDirectory() as tmp:
         assert studio_graph.assess(s.project,s.run_manager.rows)['plans'][0]['status']=='Stale'
         w.close()
         project=model.example('rc')
+        layer=project['pdk']['layers'][0]['name']
+        project['cells'][0]['shapes']=[dict(id=model.uid(),kind='rect',layer=layer,points=[[0,0],[800,800]],net='') for _ in range(2)]
         extra=dict(id=model.uid(),name='child',ports=[],devices=[],shapes=[])
         project['cells'].append(extra)
         s.set_project(project)
         nav=s.session
         nav.deliver()
+        nav.open('Layout')
+        view=w.extras['Layout']
+        view.scan()
+        wait(lambda:view.worker is None)
+        assert view.result and abs(view.result['area_um2']-.64)<1e-9,view.message.text()
+        assert len(view.result['windows'])==64 and all(v['density']==1 for v in view.result['windows'])
+        w.hide()
         assert nav.visit(extra['id'])
         nav.deliver()
         assert nav.tabs.count()==2 and s.cid==extra['id']

@@ -40,7 +40,8 @@ class Session(QObject):
         for name,page in [('Project overview…','Overview'),('What changed…','Changes'),
                         ('Verify changed design…','Verification'),('Experiment lab…','Experiments'),
                         ('Waveform dashboard…','Waveforms'),('Process readiness…','Technology'),
-                        ('Review and report…','Review'),('Learning portfolio…','Learning')]:
+                        ('Review and report…','Review'),('Learning portfolio…','Learning'),
+                        ('Layout density and routes…','Layout')]:
             action=s.action(s.task_menus['Window'],name,lambda p=page:self.open(p))
             self.commands[page]=action
         for name,action in [('Previous cell view',lambda:self.travel(False)),
@@ -148,6 +149,8 @@ class Session(QObject):
             if self.visit(*target):
                 other.append(self.current)
                 self.current=items.pop()
+                self.timer.stop()
+                self.deliver()
             return
         self.s.statusBar().showMessage('No more cell views in this direction.',3000)
 
@@ -175,6 +178,7 @@ class Session(QObject):
         app.studio_windows[key]=window
         window.destroyed.connect(lambda *_:app.studio_windows.pop(key,None))
         try:
+            window.finish_workspace_startup()
             window.set_project(project,Path(path))
             window.show()
             return window

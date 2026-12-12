@@ -8,7 +8,7 @@ from .studio_ui import grid,draw,label
 
 def build(w,name,box):
     return {'Experiments':Experiments,'Waveforms':Waveforms,'Technology':Technology,
-            'Review':Review,'Learning':Learning}[name](w,box)
+            'Review':Review,'Learning':Learning,'Layout':Layout}[name](w,box)
 
 
 def combo(title,choices=()):
@@ -228,7 +228,7 @@ class Waveforms(Page):
         self.info=label()
         box.addWidget(self.info)
         self.buttons(('Plot and link',self.plot),('Fit',self.fit),('Save PNG…',self.save),
-                     ('RF and signals…',self.signals))
+                     ('Inspect RF / logic A',self.signals))
         self.reset()
 
     def reset(self):
@@ -283,8 +283,48 @@ class Waveforms(Page):
             raise ValueError('Could not save plots.')
 
     def signals(self):
-        from .lab_inspection import signals
-        signals(self.s)
+        from PySide6.QtWidgets import QDialog
+        from . import studio_signals
+        from .lab_inspection import display
+        row=self.rows.get(self.panes[0][0].currentData())
+        result=(row.get('result') if row else None) or {}
+        if result.get('rf_network'):
+            headers=['Hz','S21 dB','K','µ','Delay (s)','VSWR in','Max power ratio','Power']
+            rows=studio_signals.rf(result)
+            detail=('Matched output, equal real port impedances. Peak power ratio is the largest squared '
+                    'singular value of S. A value above unity can be expected for active circuits.')
+        elif result.get('mixed_signal'):
+            headers=['Time (s)','Edge','Input','Node','Bit','Level (V)','Threshold (V)','Margin (V)']
+            rows=studio_signals.margins(row['job'],result)
+            detail=(f'Worst captured input margin {min(r[-1] for r in rows):.6g} V. '
+                    'Only enabled clock samples are included. Asynchronous setup and hold are unmeasured.')
+        else:
+            raise ValueError('Choose a two-port RF or mixed-signal run in A.')
+        self.diagnostics=dialog=QDialog(self.w)
+        dialog.setWindowTitle('Sample diagnostics')
+        dialog.resize(960,500)
+        box=QVBoxLayout(dialog)
+        table=grid(headers,'Measured samples')
+        box.addWidget(label(detail+f' Showing {min(10000,len(rows))} of {len(rows)} samples. Activate a row to mark A.'))
+        draw(table,[[display(v) for v in r] for r in rows[:10000]])
+        box.addWidget(table)
+        def inspect(i):
+            choose,expr,chart,caption=self.panes[0]
+            if choose.currentData()!=row['id'] or self.rows.get(row['id']) is not row:
+                raise ValueError('Run changed. Reopen the diagnostics.')
+            name='S21' if result.get('rf_network') else rows[i][3]
+            if name not in result['traces']:
+                raise ValueError('This input was not retained in the analog waveform.')
+            expr.setText(name)
+            for pane in self.panes:
+                pane[2].peer=None
+            chart.set_result(result,[name])
+            chart.add_marker('X',rows[i][0],0,name)
+            caption.setText(f'{name} · x={rows[i][0]:.7g}')
+            self.info.setText('Sample marked on A. Plot again to relink both panes.')
+            dialog.hide()
+        table.cellActivated.connect(lambda i,_:self.w.call(lambda:inspect(i)))
+        dialog.show()
 
 
 class Technology(Page):
@@ -498,3 +538,138 @@ class Learning(Page):
             model.atomic_write(path,json.dumps(dict(format='icstudio.progress.v1',paths=[
                 dict(path=name,completed=count,steps=steps,next_lesson=following)
                 for name,count,steps,following in self.records]),indent=2))
+
+
+class Layout(Page):
+    def __init__(self,w,box):
+        super().__init__(w,box)
+        from PySide6.QtWidgets import QTableWidget,QAbstractItemView
+        self.layer=combo('Process layer')
+        self.sheet=QLineEdit()
+        self.sheet.setPlaceholderText('Optional Ω/square')
+        self.cap=QLineEdit()
+        self.cap.setPlaceholderText('Optional fF/µm')
+        form=QFormLayout()
+        form.addRow('Layer',self.layer)
+        form.addRow('Sheet resistance',self.sheet)
+        form.addRow('Capacitance per length',self.cap)
+        box.addLayout(form)
+        self.buttons(('Calculate density',self.scan),('Locate window',self.locate),
+                     ('Run geometry DRC',lambda:self.s.check('drc')),('Placement…',self.place))
+        self.message=label()
+        box.addWidget(self.message)
+        self.map=QTableWidget()
+        self.map.setAccessibleName('Layer occupancy by window, high Y at top')
+        self.map.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.map.setSelectionMode(QAbstractItemView.SingleSelection)
+        self.map.cellActivated.connect(lambda *_:w.call(self.locate))
+        self.map.horizontalHeader().setVisible(False)
+        self.map.verticalHeader().setVisible(False)
+        box.addWidget(self.map,2)
+        self.paths=grid(['Net','µm','Squares','Σ R (Ω)','Σ C (fF)'],'Local path estimates')
+        self.paths.cellActivated.connect(lambda *_:w.call(self.net))
+        box.addWidget(self.paths,1)
+        box.addWidget(label('Density uses merged hierarchical polygons over the full cell bounds. '
+            'Estimates sum labeled local path segments only. They omit polygons, child paths, vias, '
+            'coupling and parallel effects. Use extracted results and process decks for verification.'))
+        self.worker=None
+        self.result=None
+        self.layer.activated.connect(self.invalidate)
+        self.sheet.textEdited.connect(self.invalidate)
+        self.cap.textEdited.connect(self.invalidate)
+
+    def invalidate(self,*_):
+        self.result=None
+        self.map.setRowCount(0)
+        self.paths.setRowCount(0)
+        self.message.setText('Choose a layer and calculate its occupied area.')
+
+    def reset(self):
+        super().reset()
+        self.sheet.clear()
+        self.cap.clear()
+        self.invalidate()
+
+    def refresh(self):
+        key=(self.s.cid,self.s.project['revision'])
+        if key!=self.key:
+            self.key=key
+            used={x['layer'] for x in self.s.cell['shapes']}
+            names=[l['name'] for l in self.s.project['pdk']['layers']]
+            replace(self.layer,[(l,l) for l in sorted(names,key=lambda l:l not in used)])
+            self.invalidate()
+
+    def signature(self):
+        return (self.s.project['id'],self.s.cid,self.s.project['revision'],self.layer.currentText(),
+                self.sheet.text().strip(),self.cap.text().strip())
+
+    def scan(self):
+        from .verification_center_ui import Task
+        from .studio_layout import survey
+        if self.worker:
+            return
+        if not self.s.flush_inspector():
+            return
+        self.refresh()
+        self.invalidate()
+        self.stamp=self.signature()
+        _,cid,_,layer,sheet,cap=self.stamp
+        p=model.clone(self.s.project)
+        self.message.setText('Merging geometry and clipping windows…')
+        task=self.worker=Task(lambda:survey(p,cid,layer,sheet=sheet or None,capacitance=cap or None),self.w)
+        def done():
+            self.worker=None
+            if self.signature()==self.stamp:
+                if task.error:
+                    self.message.setText(task.error)
+                else:
+                    self.w.call(lambda:self.show(task.value))
+            task.deleteLater()
+        task.finished.connect(done)
+        task.start()
+
+    def show(self,result):
+        from PySide6.QtWidgets import QTableWidgetItem,QHeaderView
+        from PySide6.QtGui import QColor
+        self.result=result
+        count=result['tiles']
+        self.map.setRowCount(count)
+        self.map.setColumnCount(count)
+        self.map.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.map.verticalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        for n,window in enumerate(result['windows']):
+            fraction=window['density']
+            item=QTableWidgetItem(f'{fraction:.1%}')
+            item.setToolTip('Bounds (nm) '+str(window['bounds']))
+            item.setBackground(QColor.fromHslF(.53,.55,.95-.76*fraction))
+            item.setForeground(QColor('white' if fraction>.64 else '#102131'))
+            self.map.setItem(n//count,n%count,item)
+        self.message.setText(f"{result['layer']} · {result['area_um2']:.4g} µm² · {result['density']:.2%} occupied. "
+                             "Activate a tile to center it or a local route to trace its net.")
+        def show(v):
+            return '—' if v is None else f'{v:.5g}'
+        draw(self.paths,[(row['net'],*[show(row[k]) for k in ('length','squares','ohms','ff')])
+                          for row in result['paths']])
+
+    def locate(self):
+        from PySide6.QtCore import QPointF
+        if not self.result or self.signature()!=self.stamp or self.map.currentRow()<0:
+            raise ValueError('Calculate the current cell and select a window first.')
+        index=self.map.currentRow()*self.result['tiles']+self.map.currentColumn()
+        x,y,r,t=self.result['windows'][index]['bounds']
+        s=self.s
+        if self.w.session.visit(s.cid,1):
+            self.w.hide()
+            canvas=s.layout
+            canvas.offset=QPointF(canvas.rect().center())-QPointF((x+r)/2,(y+t)/2)*canvas.scale
+            canvas.update()
+
+    def net(self):
+        if not self.result or self.signature()!=self.stamp or self.paths.currentRow()<0:
+            raise ValueError('Select a current local path.')
+        self.w.engineering().reveal(self.s.cid,'Net',self.result['paths'][self.paths.currentRow()]['net'])
+
+    def place(self):
+        dock=self.w.engineering()
+        dock.tabs.setCurrentIndex(2)
+        dock.scan()
