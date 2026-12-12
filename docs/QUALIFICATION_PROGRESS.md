@@ -1,5 +1,20 @@
 # Chunks 1–12: progress and forecast
 
+## December 12, 2026 — Parallel development plan
+
+The [task index](../TASKS.md) splits the next SKY130A work across six independent
+starting assignments. At experimental `f5a576757f3a019c4877f77e7a9cc32a943652e3`,
+the [source run](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/49017092698)
+passed its enabled desktop and contract jobs. The next release check is
+[H1](../tasks/H1.md), a complete seven-gate run on a selected corrected SHA
+and installed observations for the exact packages. Preserve SKY26e as a
+reference while [D4](../tasks/D4.md) checks the intended shuttle profile.
+
+Dates are planning targets subject to owner capacity, tools and external access.
+This assignment plan changes no acceptance gate or qualification result.
+Chunk 7 remains estimated at 74% with low confidence (55–82%). Chunks 8–12
+remain open. The integrator records new evidence as assignments land.
+
 ## December 12, 2026 — Studio Complete candidate qualification
 
 [Draft qualification run 48988743659](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48988743659)
