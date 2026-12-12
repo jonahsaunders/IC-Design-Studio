@@ -73,10 +73,14 @@ def main():
     h.select_lesson('f-first');h.start_selected();assert w.path==first_path
     # Practice can open later topics without granting progression credit.
     h.select_lesson('d-counter');h.start_selected();assert w._digital_window.isVisible()
-    g.answer.setCurrentIndex(1);g.call(g.check);assert 'prerequisites' in g.feedback.text()
+    g.steps.setCurrentIndex(0)
+    correct=g.answer.findData(g.active_step['answer']);assert correct>=0
+    g.answer.setCurrentIndex(correct);g.check()
+    assert 'prerequisites' in g.feedback.text(),g.feedback.text()
+    assert not complete(h.portfolio.state,h.by_id['d-counter'])
     g.steps.setCurrentIndex(2);g.controls['Run lesson'].click();wait()
     assert w.run_manager.rows[-1]['state']=='Complete',w.run_manager.rows[-1]['log']
-    g.steps.setCurrentIndex(2);g.call(g.check);assert 'prerequisites' in g.feedback.text()
+    g.steps.setCurrentIndex(2);g.check();assert 'prerequisites' in g.feedback.text(),g.feedback.text()
     # Capstone milestones share one editable project; no reset when advancing.
     h.select_lesson('c-filter');h.start_selected();pid=w.project['id'];w.commit(lambda p:p.update(name='My sensor system'),'Rename capstone');g.save_work()
     h.select_lesson('c-sar');h.start_selected();assert w.project['id']==pid and w.project['name']=='My sensor system'

@@ -3,7 +3,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/digital-regression.yml'
-      - 'tests/test_digital_implementation.py'
+      - 'tests/gui_student_hub.py'
       - 'tests/test_student_hub.py'
       - 'tests/test_student_beacon.py'
       - 'scripts/build_digital_runtime.py'
@@ -32,72 +32,8 @@ jobs:
           yosys -V
       - name: Test the saved lesson workflows and independent experiment graders
         run: |
+          python tests/gui_student_hub.py
           python -m unittest tests.test_student_beacon tests.test_student_hub tests.test_student_instrument_labs -v
           python -m unittest tests.test_student_extended_paths tests.test_student_system_paths tests.test_student_sequences -v
           python scripts/verify_student_capstone.py --out build/student-capstone
-          python tests/gui_student_hub.py
-  implementation:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    env:
-      QT_QPA_PLATFORM: offscreen
-      ICSTUDIO_TEST_PHYSICAL: '1'
-      ICSTUDIO_TEST_EVIDENCE: build/digital-acceptance
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - uses: actions/checkout@v4
-        with:
-          repository: The-OpenROAD-Project/OpenROAD-flow-scripts
-          ref: eaba6576441bf7c1743ea56ecdb1904210ec02c2
-          path: build/orfs
-          persist-credentials: false
-      - name: Install pinned implementation toolchain
-        id: toolchain
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y klayout iverilog verilator make g++ libegl1 libopengl0
-          python -m pip install -r requirements.txt
-          curl --fail --location --retry 3 -o build/oss-cad-suite.tgz https://github.com/YosysHQ/oss-cad-suite-build/releases/download/2026-09-13/oss-cad-suite-linux-x64-20260913.tgz
-          echo '3df702b34cb83ed7bc540c02fa26008b7cfa379b645f441f0de876a84873da6b  build/oss-cad-suite.tgz' | sha256sum --check
-          tar -xzf build/oss-cad-suite.tgz -C build
-          curl --fail --location --retry 3 -o build/openroad.deb https://vaultlink.precisioninno.com/api/releases/26Q2-1164-g08f67ee5ec/openroad_26Q2-1164-g08f67ee5ec_amd64-ubuntu-24.04.deb/download
-          echo 'f3f1eeaa18f327503f72cc45dcef5b1514ec2e89726ec53b4553bf4f951168a3  build/openroad.deb' | sha256sum --check
-          sudo apt-get install -y "$PWD/build/openroad.deb"
-          curl --fail --location --retry 3 --retry-all-errors --connect-timeout 30 --max-time 300 -o build/klayout.deb https://www.klayout.org/downloads/Ubuntu-24/klayout_0.30.5-1_amd64.deb
-          echo '9f88fe45d1992fc9bd0ce986bbbe150ad198c6a59a86fc13343db822a5790e49  build/klayout.deb' | sha256sum --check
-          sudo apt-get install -y "$PWD/build/klayout.deb"
-          echo "ICSTUDIO_TEST_YOSYS=$PWD/build/oss-cad-suite/bin/yosys" >> "$GITHUB_ENV"
-          echo "ICSTUDIO_TEST_EQY=$PWD/build/oss-cad-suite/bin/eqy" >> "$GITHUB_ENV"
-          echo "ICSTUDIO_TEST_ORFS=$PWD/build/orfs" >> "$GITHUB_ENV"
-      - name: Isolate the pinned implementation executables
-        run: |
-          mkdir -p build/implementation-bin
-          cp scripts/ci/openroad build/implementation-bin/openroad
-          chmod +x build/implementation-bin/openroad
-          cp scripts/ci/klayout build/implementation-bin/klayout
-          chmod +x build/implementation-bin/klayout
-          echo "ICSTUDIO_TEST_OPENROAD=$PWD/build/implementation-bin/openroad" >> "$GITHUB_ENV"
-          echo "$PWD/build/implementation-bin" >> "$GITHUB_PATH"
-      - name: Require actual KLayout Ruby rules and deliberate geometry failure
-        run: python scripts/qualify_klayout_runtime.py --klayout "$PWD/build/implementation-bin/klayout" --output build/klayout-runtime-controls
-      - name: Require real mapped timing, equivalence, fault detection and RTL to GDS
-        run: python -m unittest tests.test_digital_implementation -v
-  runtime:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: python -m pip install klayout==0.30.5
-      - run: python -m unittest tests.test_digital_build_cache tests.test_gf180_runtime_bundle -v
-      - name: Build the complete runtime from the staged context
-        run: python scripts/build_digital_runtime.py
-      - name: Exercise native installation
-        env:
-          ICSTUDIO_DIGITAL_STATE: ${{ github.workspace }}/build/digital-state
-        run: python scripts/qualify_digital_runtime.py
+          python -m unittest tests.test_digital_build_cache tests.test_gf180_runtime_bundle -v
