@@ -2,6 +2,8 @@
 
 **Studio Complete 0.24.0** is an engineering preview candidate. [Read the changes](UPDATE_0.24.0.md) · [Check capabilities](CAPABILITIES.md) · [Test a candidate](STUDIO_COMPLETE_RC.md) · [Watch the tour](studio-complete.mp4)
 
+[Design health, reusable templates and amplifier exploration](DESIGN_HEALTH.md)
+
 Desktop packages have their own source identities and acceptance records. Check [release status](RELEASE_STATUS.md) before applying source-only instructions to a downloaded build. Older versioned notes at the end are historical snapshots.
 
 **Quick links:** [First waveform](GETTING_STARTED.md) · [Examples](../examples/README.md) · [Feature tour](FEATURE_TOUR.md) · [Source setup](../README.md#start-in-three-steps) · [Simulation engines](../SIMULATION_SETUP.md)

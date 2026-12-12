@@ -17,6 +17,23 @@ def search_index(project):
     return choices
 
 
+class ProjectSearch:
+    """Narrow an existing result set as the query grows. Preserve object identities."""
+    def __init__(self, project):
+        self.items = [(label.casefold(), label, ref) for label,ref in search_index(project)]
+        self.previous = ''
+        self.hits = self.items
+
+    def find(self, query, limit=200):
+        query = query.casefold().strip()
+        if query != self.previous:
+            source = self.hits if query.startswith(self.previous) else self.items
+            terms = query.split()
+            self.hits = [row for row in source if all(word in row[0] for word in terms)]
+            self.previous = query
+        return [(label,ref) for _,label,ref in self.hits[:limit]], len(self.hits)
+
+
 def dut(project, preferred):
     references = [c for c in project['cells'] if c.get('opamp_reference')]
     if len(references)==1:

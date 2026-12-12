@@ -7,6 +7,12 @@ from .studio_ui import grid,draw,label
 
 
 def build(w,name,box):
+    if name == 'Design health':
+        from .design_health_ui import Health
+        return Health(w,box)
+    if name == 'Design library':
+        from .design_library_ui import Library
+        return Library(w,box)
     return {'Experiments':Experiments,'Waveforms':Waveforms,'Technology':Technology,
             'Review':Review,'Learning':Learning,'Layout':Layout}[name](w,box)
 

@@ -84,6 +84,8 @@ class Overview(QDialog):
         home.addWidget(self.summary)
         self.buttons(home,[('Engineering workspace',self.engineering),('Design workflow',self.s.design_workflow),
                            ('Simulation setup',self.s.open_simulation_setup)])
+        self.buttons(home,[('Design health',lambda:self.select_page('Design health')),
+                           ('Design library',lambda:self.select_page('Design library'))])
         self.preview=QLabel()
         self.preview.setAlignment(Qt.AlignCenter)
         self.preview.setAccessibleName('Preview of the current editor')
@@ -176,7 +178,7 @@ class Overview(QDialog):
     def update_key(self):
         s=self.s
         return (id(s.project),s.project['revision'],str(s.path),s.cid,s.mode_combo.currentIndex(),
-                s.check_revision,id(s.issues),id(self.baseline),self.stack.currentIndex(),
+                s.check_revision,s.saved_hash,id(getattr(s,'_uart_review_summary',None)),id(s.issues),id(self.baseline),self.stack.currentIndex(),
                 tuple((r['id'],r['state']) for r in s.run_manager.rows))
 
     def on_update(self):

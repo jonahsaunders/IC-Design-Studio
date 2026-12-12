@@ -2,6 +2,17 @@
 
 ## December 12, 2026 — Studio Complete 0.24.0 preparation
 
+The [design health and exploration branch](DESIGN_HEALTH.md) adds a separate
+engineering review to experimental `af8f3b7d9c4a60f72cae6287fa27f7afe6e3c7ef`.
+Local tests exercise independent project identity, four connected input benches,
+the process matrix, stale results and failed requirements. Check real solver
+outputs and replay the [archived amplifier](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48906192641)
+and [UART](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48894306733) evidence.
+The [selected release candidate](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48988743659)
+requires repairs and another complete qualification before a draft can be tested.
+Chunk 7 remains estimated at 74% with low confidence (55–82%). Chunk 12 and
+downstream acceptance remain pending.
+
 Baseline `7c1541a47e0fa3e5de292cac793a6d82ddfc3587` on experimental.
 The [candidate checklist](STUDIO_COMPLETE_RC.md) covers a single desktop
 edition. The [release guide](RELEASING.md) describes whole-package validation,

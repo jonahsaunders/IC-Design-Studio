@@ -40,7 +40,8 @@ class Session(QObject):
                         ('Verify changed design…','Verification'),('Experiment lab…','Experiments'),
                         ('Waveform dashboard…','Waveforms'),('Process readiness…','Technology'),
                         ('Review and report…','Review'),('Learning portfolio…','Learning'),
-                        ('Layout density and routes…','Layout')]:
+                        ('Layout density and routes…','Layout'),('Design health…','Design health'),
+                        ('Design library…','Design library')]:
             action=s.action(s.task_menus['Window'],name,lambda p=page:self.open(p))
             self.commands[page]=action
         for name,action in [('Previous cell view',lambda:self.travel(False)),
