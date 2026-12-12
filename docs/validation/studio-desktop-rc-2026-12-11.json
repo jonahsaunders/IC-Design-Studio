@@ -1,0 +1,119 @@
+{
+  "date": "2026-12-11",
+  "timezone": "America/New_York",
+  "project": "IC Design Studio",
+  "branch": "experimental",
+  "scope": "Reference two-stage SKY130A amplifier. Ubuntu desktop from source.",
+  "fixture": "icstudio.two_stage_opamp.reference",
+  "pdk": {
+    "id": "sky130A",
+    "revision": "9a491f0ebd51a0aa",
+    "manifest_sha256": "531c0a4263b839b693d171ad223d01f1484130113f0fcb9010bf99b4c2da9417",
+    "files": 441
+  },
+  "tools": {
+    "magic": "8.3.684",
+    "netgen": "1.5.300",
+    "ngspice": "42+ds-3build1"
+  },
+  "change": {
+    "devices": [
+      "M1",
+      "M2"
+    ],
+    "parameter": "channel length",
+    "candidate_um": 1.1
+  },
+  "nominal": {
+    "before_runs": 4,
+    "after_runs": 4,
+    "paired_measurements": 10
+  },
+  "verification": {
+    "mode": "rc",
+    "tests": [
+      "opamp_op",
+      "opamp_ac",
+      "opamp_noise",
+      "opamp_startup"
+    ],
+    "corners": [
+      "nominal",
+      "ss",
+      "ff"
+    ],
+    "temperatures_C": [
+      0,
+      27,
+      85
+    ],
+    "supply_V": [
+      1.62,
+      1.8,
+      1.98
+    ],
+    "required_stages": [
+      "preflight",
+      "schematic_simulation",
+      "drc",
+      "lvs_extraction",
+      "lvs",
+      "capacitance_extraction",
+      "post_layout_simulation",
+      "integrity"
+    ],
+    "expected": 108,
+    "distinct_passed": 108,
+    "reopened_result_hashes_checked": 108
+  },
+  "execution": {
+    "run": 48906192641,
+    "job": 150409625941,
+    "job_status": "success",
+    "workflow_status": "failure",
+    "unrelated_failure": "Concurrent archived UART review timed out. Repeated independently on a later commit.",
+    "commit": "c207e53fa455be9bf49455f9d942f14614f18a75",
+    "driver": "tests/gui_engineering_rc.py",
+    "artifact": {
+      "name": "desktop-rc",
+      "id": 16587711471,
+      "size_bytes": 1623213133,
+      "sha256": "465bacbc73da4ae9cfe4a236e14abd928f59d9f3105986a3c3c5c5d651ccfe1f",
+      "url": "https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48906192641/artifacts/16587711471"
+    }
+  },
+  "replays": [
+    {
+      "run": 48909556554,
+      "commit": "9ae2dd027590854e74b0221932d10e5477ccc6a0",
+      "driver": "tests/gui_studio_replay.py",
+      "desktop": "passed",
+      "cli_reproduction": "passed",
+      "artifact": {
+        "name": "desktop-review",
+        "id": 16587952857,
+        "size_bytes": 95359,
+        "sha256": "c89777d3bed170a8c707fa2cacfb0736cd67074c1b9402ec0450e4861a7acbc3",
+        "url": "https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48909556554/artifacts/16587952857"
+      }
+    },
+    {
+      "run": 48910532779,
+      "commit": "08b4286fe367bce04523437cb2a45e2851c00a5d",
+      "driver": "tests/gui_studio_replay.py",
+      "desktop": "passed",
+      "cli_reproduction": "passed",
+      "background_review_seconds": 59.67,
+      "qt_40ms_timer_events": 1368,
+      "artifact": {
+        "name": "desktop-review",
+        "id": 16588739344,
+        "size_bytes": 95381,
+        "sha256": "c03a54d979560185a898bfbd4319416d324f351cdafcae5ff678fc6dfda3e130",
+        "url": "https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48910532779/artifacts/16588739344"
+      }
+    }
+  ],
+  "installed_candidate": "not_run",
+  "shuttle_acceptance": "not_run"
+}

@@ -1,5 +1,133 @@
 # Chunks 1–12: progress and forecast
 
+## December 11, 2026 — Integrated project overview and desktop extraction
+
+The lead handoff remains the one-tile SKY 26e SKY130A HD UART.
+The [project overview](PROJECT_OVERVIEW.md) connects the active design,
+changes since a saved version, affected test plans, simulation history,
+layout windows, process assets and review. Related inventory items include
+PRJ-03/07, PDK-02/19, SCH-14, LAY-12, EXP-12, WAV-03/05, RF-05,
+STA-06/11 and TAP-17. These links identify the scope of this work.
+
+### Executed physical checks
+
+[Desktop job 150409625941](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48906192641/job/150409625941)
+on `c207e53fa455be9bf49455f9d942f14614f18a75` ran the SKY130A
+two-stage amplifier through Studio on Ubuntu. The matched M1/M2 edit
+at 1.1 µm followed eight nominal simulations and ten comparable readings.
+The ordinary desktop queue executed all **108** combinations of four
+testbenches, three process corners, three temperatures and three supplies.
+Every point passed the required physical stages with RC extraction and
+a schematic-to-extracted comparison. The saved project reopened with
+the same design digest. Each result retained its recorded file checksum.
+The [desktop-rc archive](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48906192641/artifacts/16587711471)
+has SHA-256 `465bacbc73da4ae9cfe4a236e14abd928f59d9f3105986a3c3c5c5d651ccfe1f`.
+
+The [machine-readable record](validation/studio-desktop-rc-2026-12-11.json)
+lists the unique test axes, exact PDK manifest, simulator and verification
+tool versions, and archive identities. The grid covers operating point,
+AC, noise and startup at nominal, SS and FF across 0, 27 and 85 °C and
+1.62, 1.8 and 1.98 V.
+
+This is a reference circuit in a source checkout. The separate UART
+review on that first workflow timed out. Yielding to the Python worker
+during UI polling kept the 40-second deadline and the original receipt
+checks. A later replay passed with the archived UART build from
+[48894306733](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48894306733).
+It exercised timing and power comparisons and the distinction between a
+port location and possible placements of a standard cell type.
+
+### Current source checks
+
+Source commit `08b4286fe367bce04523437cb2a45e2851c00a5d` builds on
+`a9a96653064747a14d9a66b0776bef16003f8895`. The
+[Windows and Ubuntu run](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48910532779)
+exercises nine overview pages, the real built-in RC experiment, two
+linked plots, one reversible edit, coverage and invalidation, two
+project windows, merged density, and JSON review round trips.
+The tests caught a deferred tab selection, a Qt signal collision when
+opening a second window and a history assertion that incorrectly
+expected undo to reuse a revision. The UI tests now check the full
+restored document except the two history fields.
+
+The Linux native checks use ngspice 42 and Icarus Verilog. They cover
+the 50 Ω two-port fixture, controlled SAR converter faults, sampled
+threshold margins and altered RF data. This ngspice build writes
+`v(s_1_1)` for an S parameter. The reader accepts that form and
+`s_1_1` while rejecting missing or ambiguous vectors. The
+[preceding integrated run](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48909025597)
+passed its Windows, Ubuntu, contract and archived UART jobs. Fourteen
+focused tests also passed in a partial Windows source checkout.
+
+The [initial independent replay](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48909556554)
+reopened the retained desktop job inputs and outputs, checked all 108
+result file hashes, evaluated the extracted group separately and exported
+an unsigned review. A separate CLI process reproduced the facts against
+the archive with `--require-extracted`. The UI replay step took about
+130 seconds including application launch, result inspection, rehashing
+and export. This prompted moving large group checks off the event loop.
+The overview now checks captured rows in a background worker for more than
+eight plan rows. Changes to the active project, queue states, pinned
+comparison or waivers invalidate the cached assessment. Small reviews
+still run inline.
+
+**Verified results on the current code commit.** The five enabled jobs
+passed. Each desktop ran eight overview service tests and the GUI
+scenarios, followed by a 145-test regression suite with no failures.
+Six were skipped on Windows and three on Ubuntu. Each reopened 2,000
+history entries with two waveform loads and passed six scheduler checks.
+Ubuntu also passed 12 native RF and mixed-signal tests, the repeated
+eight-run matched-pair experiment, the contract suite, the archived
+UART checks and the independent extraction replay.
+
+The background evidence check on the retained amplifier took 59.67 s
+while the Qt event loop handled 1,368 timer events at a requested 40 ms
+interval. The complete GUI replay step, including startup, receipt checks
+and export, took 80 s. A fresh CLI process read the run archive and
+reproduced the desktop review. The timing sample demonstrates concurrent
+event handling on this runner. It gives no bound on worst-case latency.
+A separate project-switch regression discards the previous project's
+pending review. The archived calculation used the earlier physical job,
+so this replay made no fresh extraction or manufacturing claim.
+
+| Current source artifact | Archive SHA-256 |
+| --- | --- |
+| [desktop-latency-ubuntu-24.04](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48910532779/artifacts/16587893949) | `bc17d9581ece214e2dfeeb32ae076a9abfef987af373ba075d863d8e80b3bd68` |
+| [desktop-latency-windows-2022](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48910532779/artifacts/16588318175) | `27d7c939c61e0f476dd8944908a33bcfc4856088da88725c0feffe22dc427718` |
+| [desktop-review](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48910532779/artifacts/16588739344) | `c03a54d979560185a898bfbd4319416d324f351cdafcae5ff678fc6dfda3e130` |
+| [experimental-contract-logs](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48910532779/artifacts/16588614726) | `e6b97e0b7eb6487e2c02c0b31e5c3848b77b2a52cc37430c67165f2ad8748292` |
+| [project-overview-ubuntu-24.04](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48910532779/artifacts/16588835777) | `3342ed98437b8cb8732e07814337833978d959b756284da6d151027b7f8dba28` |
+| [project-overview-windows-2022](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48910532779/artifacts/16588202940) | `20e1a17857ad3540d1d52be45ebbdd9957a6131fc5b5ef98c7277e57f7bc65e4` |
+
+### Remaining work and forecast
+
+The new application-wide roadmap is **about 50% implemented, with high
+uncertainty**. This engineering estimate reflects the connected desktop
+workflows and reproducible case checks. It does not measure commercial
+tool parity or the completion of chunks 1–12. The narrower engineering
+workspace increment is estimated **90% complete with high uncertainty**
+after closing the gap between preparing and executing the desktop
+extraction queue. **Chunk 7 remains 74% complete**, low confidence,
+**55–82%**. The process matrix and the other chunk estimates carry forward.
+Chunk 12 is pending. No target gained external acceptance.
+
+- Run the [installed Windows and Ubuntu checks](RELEASING.md) against
+  one clean candidate. Exercise view restoration, a real desktop edit,
+  physical queue, saved evidence and the retained GF180 replay on those
+  installed payloads.
+- Recheck live dispatch and download against an explicitly configured
+  UART repository. Submission, shuttle approval and silicon correlation
+  need separate authority and external evidence.
+- Extend measured coverage beyond the test fixtures. Open items include
+  asynchronous mixed-signal coupling, independent RF reference comparisons,
+  process-specific layout and extraction signoff, larger project performance,
+  and live multi-user and assistant-provider acceptance. The report hashes
+  support reproduction. They do not authenticate reviewers.
+
+The next acceptance decision depends on the installed candidate and exact
+downstream handoff. An external acceptance date cannot be forecast from
+these source checks.
+
 ## December 11, 2026 — Engineering workspace and SKY 26e timing review
 
 The lead target remains one Tiny Tapeout SKY 26e tile for the SKY130A HD
