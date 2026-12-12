@@ -50,6 +50,19 @@ def main():
     dlg.search.setText('nothing matches this phrase'); assert dlg.example_list.count() == 0; assert not dlg.open_button.isEnabled()
     dlg.search.setText('01 ·'); assert dlg.example_list.count() == 1
     dlg.open_button.click(); assert not dlg.isVisible(); assert w.path is None
+    w.saved_hash = digest(w.project)
+    previous = w.project['id']
+    dlg = w.start_here()
+    started = time.monotonic()
+    dlg.first_wave.click()
+    assert w.project['id'] != previous and not dlg.isVisible()
+    wait(lambda: w.run_manager.busy)
+    first = w.run_manager.rows[-1]
+    assert first['state'] == 'Complete' and max(first['result']['traces']['vout']) > 1
+    elapsed = time.monotonic() - started
+    (out / 'first-waveform.json').write_text(json.dumps(
+        dict(seconds=elapsed, scope='Gallery button through completed built-in RC worker',
+             version=__version__, samples=len(first['result']['x']))))
     outcomes = []
     for entry in examples():
         w.saved_hash = digest(w.project)

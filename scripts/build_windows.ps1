@@ -1,11 +1,29 @@
 # Run from an x64 Python 3.12 environment with requirements-build.txt installed.
-param([switch]$SkipBuild)
+param([switch]$SkipBuild, [string]$SigningThumbprint = $env:ICSTUDIO_SIGNING_THUMBPRINT,
+      [string]$TimestampServer = $env:ICSTUDIO_TIMESTAMP_SERVER)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
 function Run-Checked([string]$Program, [string[]]$Arguments) {
     & $Program @Arguments
     if ($LASTEXITCODE -ne 0) { throw "$Program exited with $LASTEXITCODE" }
+}
+function Protect-StudioBinary([string]$Path) {
+    if (-not $SigningThumbprint) {
+        Write-Warning "Unsigned engineering preview. $Path"
+        return
+    }
+    if ($SigningThumbprint -notmatch '^[0-9a-fA-F]{40}$' -or $TimestampServer -notmatch '^https://\S+$') {
+        throw 'Set a certificate thumbprint and HTTPS timestamp server before signing.'
+    }
+    $certificate = Get-Item -LiteralPath "Cert:\CurrentUser\My\$SigningThumbprint" -ErrorAction Stop
+    if (-not $certificate.HasPrivateKey) { throw 'The selected certificate has no accessible signing key.' }
+    $tool = Get-Command signtool.exe -ErrorAction Stop
+    Run-Checked $tool.Source @('sign','/sha1',$SigningThumbprint,'/fd','SHA256','/tr',$TimestampServer,'/td','SHA256',$Path)
+    Run-Checked $tool.Source @('verify','/pa','/all','/v',$Path)
+    $signature = Get-AuthenticodeSignature -LiteralPath $Path
+    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Thumbprint -ne $SigningThumbprint -or
+        -not $signature.TimeStamperCertificate) { throw "Invalid or untimestamped signature on $Path" }
 }
 if (-not $SkipBuild) {
     Run-Checked python @('scripts/stage_windows_ngspice.py','--ensure')
@@ -34,7 +52,9 @@ Copy-Item LICENSE,README.md,THIRD_PARTY_NOTICES.md 'dist/ICDesignStudio/' -Force
 $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
 if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
 if (-not (Test-Path $iscc)) { throw 'Install Inno Setup 6 from https://jrsoftware.org/isinfo.php, then rerun with -SkipBuild.' }
+Protect-StudioBinary 'dist/ICDesignStudio/ICDesignStudio.exe'
 Run-Checked $iscc @("/DAppVersion=$version",'packaging/windows/installer.iss')
+Protect-StudioBinary "dist/installers/IC-Design-Studio-$version-Windows-x64-Setup.exe"
 # The installer contains source. Portable users get the same source as a
 # separate download, keeping the executable archive under the release asset limit.
 Remove-Item -LiteralPath $embeddedSource

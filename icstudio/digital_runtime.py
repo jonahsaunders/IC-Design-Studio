@@ -58,6 +58,21 @@ def manifest():
     return data
 
 
+def setup_space():
+    # Inspect the destination volume even before the private runtime exists.
+    root = state_root()
+    try:
+        data = manifest() or {}
+        required = data.get('unpacked_bytes')
+        if type(required) is not int or required <= 0:
+            return None
+        folder = next(p for p in (root, *root.parents) if p.is_dir())
+        free = shutil.disk_usage(folder).free
+        return dict(target=str(root), unpacked=required, free=free)
+    except (OSError, ValueError, StopIteration, TypeError, KeyError):
+        return None
+
+
 def wsl(args, timeout=60, empty_list_ok=False):
     executable = shutil.which('wsl.exe')
     if not executable: raise ValueError('Windows Linux support is not enabled. Use Enable Windows Linux support, then restart Windows and retry setup.')

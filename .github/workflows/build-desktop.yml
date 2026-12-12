@@ -742,6 +742,9 @@ jobs:
         run: python scripts/package.py
       - name: Build Windows installer
         if: runner.os == 'Windows'
+        env:
+          ICSTUDIO_SIGNING_THUMBPRINT: ${{ vars.ICSTUDIO_SIGNING_THUMBPRINT }}
+          ICSTUDIO_TIMESTAMP_SERVER: ${{ vars.ICSTUDIO_TIMESTAMP_SERVER }}
         shell: pwsh
         run: |
           ./scripts/ci_windows_native.ps1 -VerifyOnly
