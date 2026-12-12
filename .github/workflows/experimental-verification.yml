@@ -79,7 +79,7 @@ jobs:
         run: |
           ngspice --version
           command -v iverilog vvp
-          python -m unittest -v tests.test_studio_signals tests.test_mixed_signal
+          python -m unittest -v tests.test_studio_signals tests.test_mixed_signal tests.test_advanced_simulation.AdvancedSimulationTests.test_series_resistor_scattering_and_undefined_impedance
       - run: python tests/gui_engineering_workspace.py
       - if: runner.os == 'Linux' && contains(github.event.head_commit.message, '[check-pair]')
         name: Run the real matched-pair desktop trial with ngspice

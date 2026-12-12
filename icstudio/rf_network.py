@@ -165,6 +165,23 @@ def run_fixture(job, directory, text, stem):
     return source, raw, log
 
 
+def scattering_columns(variables,size):
+    """ngspice writes raw vectors either as s_1_1 or as v(s_1_1)."""
+    positions={}
+    for index,raw in enumerate(variables):
+        match=re.fullmatch(r'(?:v\((s_[1-8]_[1-8])\)|(s_[1-8]_[1-8]))',raw.casefold())
+        if match:
+            name=match[1] or match[2]
+            if name in positions:
+                raise ValueError('Ambiguous scattering vector '+name+'. Rename colliding fixture nodes.')
+            positions[name]=index
+    names=parameter_names(size)
+    missing=[key for key in names if f's_{key[1]}_{key[2]}' not in positions]
+    if missing:
+        raise ValueError('Missing complex scattering data for '+', '.join(missing)+'. Check ngspice .sp support.')
+    return [positions[f's_{key[1]}_{key[2]}'] for key in names]
+
+
 def run(job, directory, progress):
     project, cell, settings, executable = (job[k] for k in ('project', 'cell', 'settings', 'executable'))
     validate_settings(project, cell, settings)
@@ -174,10 +191,9 @@ def run(job, directory, progress):
     variables, rows, complex_data = parse_raw(raw)
     variables = [v.casefold() for v in variables]
     names = parameter_names(len(settings['ports']))
-    columns = [f's_{name[1]}_{name[2]}' for name in names]
-    if not complex_data or not variables or variables[0] != 'frequency' or any(variables.count(v)!=1 for v in columns):
-        raise ValueError('ngspice did not return the requested full complex scattering matrix. '
-                         f'Complex={complex_data}, returned vectors {variables[:48]}.')
+    if not complex_data or not variables or variables[0]!='frequency':
+        raise ValueError('ngspice did not return a complex frequency sweep.')
+    indices=scattering_columns(variables,len(settings['ports']))
     frequencies = [row[0].real for row in rows]
     if (len(frequencies) != settings['points'] or
             not math.isclose(frequencies[0], scalar(settings['start']), rel_tol=1e-9) or
@@ -185,7 +201,6 @@ def run(job, directory, progress):
             any(not math.isfinite(f) or f <= 0 for f in frequencies) or
             any(a >= b for a, b in zip(frequencies, frequencies[1:]))):
         raise ValueError('The RF sweep did not return the requested frequency grid.')
-    indices = [variables.index(column) for column in columns]
     values = {name: [row[index] for row in rows] for name, index in zip(names, indices)}
     if any(not math.isfinite(abs(value)) for trace in values.values() for value in trace):
         raise ValueError('The RF result contains non-finite scattering parameters.')

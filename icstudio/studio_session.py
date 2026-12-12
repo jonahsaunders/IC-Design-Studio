@@ -18,7 +18,6 @@ class Session(QObject):
         self.forward=[]
         self.current=None
         self.notifications=[]
-        self.observed={}
         self.timer=QTimer(self)
         self.timer.setSingleShot(True)
         self.timer.timeout.connect(self.deliver)
@@ -62,11 +61,16 @@ class Session(QObject):
 
     def finished(self,row,result):
         status=row['state']
-        physical=(result or {}).get('silicon_report',{})
+        physical=(result or {}).get('silicon_report') or {}
         if physical and physical.get('status')!='passed':
             status='Physical '+str(physical.get('status','incomplete'))
-        elif any(r.get('status')=='FAIL' for r in (result or {}).get('specifications',[])):
-            status='Limit failed'
+        else:
+            measured=(result or {}).get('measurements') or []
+            if isinstance(measured,dict):
+                measured=measured.get('measurements',[])
+            if any(isinstance(r,dict) and str(r.get('status','')).upper() in ('FAIL','FAILED')
+                   for r in [*((result or {}).get('specifications') or []),*measured]):
+                status='Limit failed'
         self.notifications.insert(0,(status,row['name'],row['id']))
         del self.notifications[100:]
         self.changed()
@@ -194,6 +198,8 @@ class Session(QObject):
             if not self.window:
                 from .studio_ui import Overview
                 self.window=Overview(self)
+            if self.current is None or self.project_id!=self.s.project['id']:
+                self.deliver()
             self.window.select_page(page)
             self.window.show()
             self.window.raise_()

@@ -109,6 +109,7 @@ class StudioTests(unittest.TestCase):
             target=path.with_suffix('.icproj')
             model.save_project(p,target)
             self.assertEqual(api.main([str(target),'--out',str(path),'--require-pass']),1)
+            self.assertEqual(api.main([str(target),'--out',str(path),'--require-extracted']),1)
 
     def test_timing_reference_and_pin_scope(self):
         from icstudio.studio_timing import compare,resolve
@@ -142,3 +143,9 @@ class StudioTests(unittest.TestCase):
         self.assertNotEqual(scoped['comparisons'][0]['status'],'Passed')
         p['revision']+=1
         self.assertRaises(ValueError,graph.diagnosis,p,rows,report,report['plans'][0])
+
+    def test_complex_solver_vector_names(self):
+        from icstudio.rf_network import scattering_columns
+        self.assertEqual(scattering_columns(['frequency','v(s_1_1)','s_2_2','S_2_1','v(S_1_2)'],2),[1,4,3,2])
+        self.assertRaises(ValueError,scattering_columns,['frequency','S_1_1','v(s_1_1)'],1)
+        self.assertRaises(ValueError,scattering_columns,['frequency','v(in)','v(s_1_1)'],2)

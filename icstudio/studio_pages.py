@@ -473,6 +473,10 @@ class Review(Page):
             reviewer=self.person.text(),decision=self.decision.currentText(),notes=self.notes.toPlainText())
         path,_=QFileDialog.getSaveFileName(self.w,'Export local review','review'+suffix,'Review (*'+suffix+')')
         if path:
+            dest=Path(path).resolve()
+            if ((self.s.path and dest==Path(self.s.path).resolve()) or
+                    dest.is_relative_to((Path(self.s.jobs_dir)/self.s.project['id']).resolve())):
+                raise ValueError('Save the report outside the project and its captured runs.')
             studio_api.write(path,packet)
             self.w.note.setText('Saved review '+packet['sha256'][:16])
 

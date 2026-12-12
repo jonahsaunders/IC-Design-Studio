@@ -101,7 +101,9 @@ def main(argv=None):
     parser.add_argument('--baseline',type=Path)
     parser.add_argument('--runs',type=Path,help='Run root containing per-project directories')
     parser.add_argument('--out',type=Path)
-    parser.add_argument('--require-pass',action='store_true')
+    parser.add_argument('--require-pass',action='store_true',help='Require every saved plan in its saved mode')
+    parser.add_argument('--require-extracted',action='store_true',
+                        help='Require a passing extracted group for every saved plan, independent of schematic status')
     args=parser.parse_args(argv)
     project=model.load_project(args.project)
     rows,errors=run_archive.restore(args.runs,project['id']) if args.runs else ([],[])
@@ -109,11 +111,21 @@ def main(argv=None):
         parser.error('Unreadable history. '+errors[0])
     packet=snapshot(project,rows,model.load_project(args.baseline) if args.baseline else None)
     if args.out:
+        dest=args.out.resolve()
+        if (dest==args.project.resolve() or (args.baseline and dest==args.baseline.resolve()) or
+                (args.runs and dest.is_relative_to((args.runs/project['id']).resolve()))):
+            parser.error('Write a separate report outside the project and its captured runs.')
         write(args.out,packet)
     else:
         print(json.dumps(packet,indent=2,allow_nan=False))
     plans=packet['report']['plans']
-    return 1 if args.require_pass and (not plans or any(p['status']!='Passed' for p in plans)) else 0
+    if args.require_pass and (not plans or any(p['status']!='Passed' for p in plans)):
+        return 1
+    if args.require_extracted:
+        passed={p['id'] for p in plans+packet['report']['comparisons'] if p['extracted'] and p['status']=='Passed'}
+        if not plans or passed!={p['id'] for p in plans}:
+            return 1
+    return 0
 
 
 if __name__=='__main__':

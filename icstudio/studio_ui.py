@@ -167,13 +167,23 @@ class Overview(QDialog):
             self.extras[name]=build(self,name,self.widgets[name])
         self.reload()
 
+    def update_key(self):
+        s=self.s
+        return (id(s.project),s.project['revision'],str(s.path),s.cid,s.mode_combo.currentIndex(),
+                s.check_revision,id(s.issues),id(self.baseline),self.stack.currentIndex(),
+                tuple((r['id'],r['state']) for r in s.run_manager.rows))
+
     def on_update(self):
-        if self.isVisible():
-            self.call(self.reload)
+        if self.isVisible() and self.update_key()!=getattr(self,'last_update',None):
+            try:
+                self.reload()
+            except Exception as exc:
+                self.note.setText(str(exc) or type(exc).__name__)
 
     def reload(self):
         s=self.s
         p=s.project
+        self.last_update=self.update_key()
         identity=(p['id'],str(s.path))
         if self.identity!=identity:
             self.identity=identity
