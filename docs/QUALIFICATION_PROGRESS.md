@@ -8,9 +8,12 @@ selected experimental commit `af8f3b7d9c4a60f72cae6287fa27f7afe6e3c7ef` after
 The [source desktop and contract checks](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48987803332)
 passed on that merge. The release run found a [current probe mismatch](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48988743659/job/150678381965)
 in GF180 bandgap verification and [missing settings](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48988743659/job/150678429359)
-in the campaign GUI fixture. Test the six analyses against Xschem, repeat the
-GUI cases with an isolated settings file and run the 1,152-case campaign with
-coordinator recovery. Only a new, complete seven-gate run on a corrected
+in the campaign GUI fixture. [The targeted rerun](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48989161303)
+passed the Xschem comparisons and 1,152-case recovery campaign.
+The full candidate also stopped at saved-result integrity in the equivalence
+and Beacon Run fixtures, outdated Student Hub coverage and an omitted
+ECL-2.0 license in the Docker context. [PR #109](https://github.com/jonahsaunders/IC-Design-Studio/pull/109)
+tests these paths without granting release permissions. Only a new, complete seven-gate run on a corrected
 commit can qualify that candidate. No installation, process or downstream
 acceptance follows from a targeted rerun. Chunk 7 remains an engineering
 estimate of 74% with low confidence (55–82%). Chunk 12 remains pending.

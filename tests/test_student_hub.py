@@ -105,7 +105,7 @@ class StudentProgressTests(unittest.TestCase):
 
     def test_curriculum_has_executable_starters_and_valid_prerequisites(self):
         data=curriculum()
-        self.assertEqual([sum(l['path']==p['id'] for l in data['lessons']) for p in data['paths']],[8,30,107,34,33,2,53,21,19])
+        self.assertEqual([sum(l['path']==p['id'] for l in data['lessons']) for p in data['paths']],[8,30,109,35,35,2,53,21,19])
         self.assertEqual(sum(l['path']=='capstone' for l in data['lessons']),13)
         for l in data['lessons']:validate(create(l['starter']))
         bad=clone(data);bad['lessons'][0]['requires']=['c-qualify']
@@ -218,6 +218,10 @@ class StudentProgressTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             for lesson in curriculum()['lessons']:
                 if lesson['path'] not in ('foundations','analog') or lesson['starter']=='lc-bode' or lesson.get('signal_lab'):continue
+                # Design sequences use the experiment grader, not a device simulation.
+                if lesson.get('sequence_material'):
+                    self.assertIn('path_experiment', {s.get('rule',{}).get('type') for s in lesson['steps']})
+                    continue
                 p=repaired(lesson,create(lesson['starter']));root=Path(td)/lesson['id'];root.mkdir()
                 path=root/'project.icproj';save_project(p,path)
                 rows=[] if lesson['starter']=='layout' else [execute(p,root/'run')]
@@ -251,6 +255,10 @@ class StudentCapstoneTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             for l in curriculum()['lessons']:
                 if l['path']!='mixed' or l.get('signal_lab') or l.get('instrument_lab'):continue
+                if l.get('sequence_material'):
+                    rules={s.get('rule',{}).get('type') for s in l['steps']}
+                    self.assertTrue(rules & {'sequence_experiment','path_experiment'},l['id'])
+                    continue
                 p=repaired(l,create(l['starter']));row=execute(p,Path(td)/l['id'],engines())
                 evaluate(l['steps'][1],l,p);evaluate(l['steps'][2],l,p,[row])
 
