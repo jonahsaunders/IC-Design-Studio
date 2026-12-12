@@ -111,10 +111,14 @@ class WorkspaceProfiles:
             raise ValueError('The saved workspace cannot be restored.')
         s.mode_combo.setCurrentIndex(s.settings.value(key+'/mode',0,type=int))
         from PySide6.QtWidgets import QApplication,QDockWidget
+        from .window_geometry import keep_visible
         for dock in s.findChildren(QDockWidget):
-            if dock.isFloating() and not any(screen.availableGeometry().intersects(dock.frameGeometry())
-                                              for screen in QApplication.screens()):
+            if not dock.isFloating():
+                continue
+            if not any(screen.availableGeometry().intersects(dock.frameGeometry()) for screen in QApplication.screens()):
                 dock.setFloating(False)
+            else:
+                keep_visible(dock)
 
     def show_review(self):
         self.s.show_design_workspace()

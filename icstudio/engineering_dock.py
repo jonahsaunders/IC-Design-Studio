@@ -58,6 +58,8 @@ class EngineeringDock(QDockWidget):
         caption=QLabel('Match the input pair. Each trial runs four benches on the original and the candidate at 1.8 V, 27 °C, nominal. Apply only after comparing both.')
         caption.setWordWrap(True)
         pair.addWidget(caption)
+        from .amplifier_explore_ui import show as explore
+        buttons(pair, [('Explore length and bias…', lambda: explore(self))])
         line=QHBoxLayout()
         pair.addLayout(line)
         self.length=QLineEdit('1.1u')
@@ -270,7 +272,13 @@ class EngineeringDock(QDockWidget):
         fill(self.metrics,[(r['name']+' '+r['unit'], f"{v['baseline']:.5g}",f"{v['value']:.5g}",
                             f"{v['delta']:+.4g}",v['status']) for r,v in cases])
         self.metrics.selectRow(0)
-        self.note.setText('Nominal comparison ready · ' + self.trial['length'] + ' · Full plan still required')
+        self.note.setText('Nominal comparison ready · ' + self.trial_settings() + ' · Full plan still required')
+
+    def trial_settings(self):
+        settings = 'M1/M2 length ' + self.trial['length']
+        if 'bias' in self.trial:
+            settings += ' m and external IREF ' + self.trial['bias'] + ' A in all four benches'
+        return settings
 
     def selected(self):
         if not self.trial or not self.trial.get('cases') or self.metrics.currentRow()<0:
@@ -297,7 +305,7 @@ class EngineeringDock(QDockWidget):
         if panel:
             _,v=self.trial['cases'][self.metrics.currentRow()]
             panel.note.setText(f"Explain the measured change in {r['name']} from {v['baseline']:.6g} "
-                f"to {v['value']:.6g} {r['unit']} after matching M1/M2 at {self.trial['length']}. "
+                f"to {v['value']:.6g} {r['unit']} with {self.trial_settings()}. "
                 "Separate evidence from hypotheses and propose an isolated follow-up test.")
 
     def apply(self):
@@ -321,7 +329,7 @@ class EngineeringDock(QDockWidget):
         failed=sum(v['status']=='FAIL' for _,v in cases)
         label='schematic and extracted' if cfg['compare_layout'] else 'schematic'
         if QMessageBox.question(self,'Commit matched change?',
-                f"Apply M1/M2 length {trial['length']} in one undo step? {failed} failed candidate limits. "
+                f"Apply {self.trial_settings()} in one undo step? {failed} failed candidate limits. "
                 f"Queue {case_count(cfg)} {label} cases. Full verification may take hours.",
                 QMessageBox.Yes|QMessageBox.No,QMessageBox.No)!=QMessageBox.Yes:
             return
@@ -362,7 +370,7 @@ class EngineeringDock(QDockWidget):
         # The isolated candidate already includes the checked connectivity.
         # Generic schematic commits regenerate wire labels on unrelated cells.
         if not s.capture_commit(lambda p:design.install(p,trial['source'],trial['candidate'],trial['signature']),
-                                'Update matched M1/M2 and attached layout'):
+                                'Update ' + self.trial_settings()):
             raise ValueError('Resolve pending editor changes. No jobs started.')
         if design_digest(s.project)!=design_digest(future):
             raise ValueError('The editor differs from the prepared revision. No jobs started.')
@@ -441,19 +449,15 @@ class EngineeringDock(QDockWidget):
         box.addWidget(query)
         box.addWidget(results)
         box.addWidget(actions)
-        choices=design.search_index(s.project)
+        choices=design.ProjectSearch(s.project)
         matches=[]
         def update():
             matches.clear()
             results.clear()
-            terms=query.text().casefold().split()
-            for label,ref in choices:
-                name=label.casefold()
-                if all(term in name for term in terms):
-                    results.addItem(label)
-                    matches.append(ref)
-                    if len(matches)==200:
-                        break
+            items,total=choices.find(query.text())
+            results.addItems([label for label,_ in items])
+            matches.extend(ref for _,ref in items)
+            dialog.setWindowTitle(f'Find in project · {len(matches)} of {total} matches')
             results.setCurrentRow(0)
             actions.button(QDialogButtonBox.Open).setEnabled(bool(matches))
         actions.accepted.connect(dialog.accept)

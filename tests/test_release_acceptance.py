@@ -4,6 +4,18 @@ from icstudio.release_acceptance import TASKS,blockers
 
 
 class ConsumerAcceptanceTests(unittest.TestCase):
+    def test_optional_timing_cannot_reuse_another_package_or_incomplete_task(self):
+        report=self.report()
+        sample=dict(package_sha256='b'*64)
+        report['attempts']={'digital':[sample]}
+        self.assertTrue(blockers(report))
+        sample.update(seconds=1.5)
+        self.assertFalse(blockers(report))
+        sample.update(package_sha256='c'*64)
+        self.assertTrue(blockers(report))
+        sample.update(seconds=float('nan'),package_sha256='b'*64)
+        self.assertTrue(blockers(report))
+
     def report(self):
         return dict(acceptance_schema=1,build=dict(frozen=True,dirty=False,commit='a'*40),
             package=dict(name='installer.exe',sha256='b'*64),host_class='consumer',

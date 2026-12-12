@@ -704,6 +704,9 @@ class Studio(DigitalMixin,LiveCollaborationMixin,CollaborationMixin,Interoperabi
 
     def apply_theme(self):
         super().apply_theme()
+        for view in self.findChildren(WavePlot):
+            view.dark=self.dark
+            view.update()
         hub=getattr(self,'_student_hub',None)
         if hub:hub.apply_theme()
         assistant=getattr(self,'_ai_assistant',None)

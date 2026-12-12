@@ -20,6 +20,32 @@ estimate of 74% with low confidence (55–82%). Chunk 12 remains pending.
 
 ## December 12, 2026 — Studio Complete 0.24.0 preparation
 
+The [design health and exploration branch](DESIGN_HEALTH.md) adds a separate
+engineering review to experimental `af8f3b7d9c4a60f72cae6287fa27f7afe6e3c7ef`.
+Local tests exercise independent project identity, four connected input benches,
+the process matrix, stale results and failed requirements. Check real solver
+outputs and replay the [archived amplifier](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48906192641)
+and [UART](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48894306733) evidence.
+[Desktop and replay checks](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48990892063)
+passed at `b89b3a6a04541c9528d02ad7b9158b2b59ca934d`. Linux ran 16 actual
+nominal jobs and measured ten metrics per point. The separate 108-job queue
+test intercepted submission. Replay used the archived results. The next
+revision adds waveform cursor indexing and optional timing of beta sessions.
+The [selected release candidate](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48988743659)
+requires repairs and another complete qualification before a draft can be tested.
+The first failure in the release run arrived after 86 seconds including queue
+time. The first [inverter job](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48988743659/job/150678375430)
+passed. [Linux runtime installation](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48990022893/job/150682185320),
+[the equivalence fault test](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48990022893/job/150682185678),
+[student regressions](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48991232072)
+and [targeted Xschem and campaign checks](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48991232129)
+passed on revisions of [the repair branch](https://github.com/jonahsaunders/IC-Design-Studio/pull/109).
+These jobs did not produce a testable Studio Complete installer.
+Next, rerun the seven gates on a corrected frozen candidate, then use
+the native observation checklist. Keep SKY 26e origin and shuttle acceptance separate.
+Chunk 7 remains estimated at 74% with low confidence (55–82%). Chunk 12 and
+downstream acceptance remain pending.
+
 Baseline `7c1541a47e0fa3e5de292cac793a6d82ddfc3587` on experimental.
 The [candidate checklist](STUDIO_COMPLETE_RC.md) covers a single desktop
 edition. The [release guide](RELEASING.md) describes whole-package validation,

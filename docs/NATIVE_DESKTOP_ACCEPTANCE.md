@@ -14,6 +14,16 @@ From the extracted/installed application directory, run
 output directory for each OS/build/display configuration. Select the downloaded
 installer or archive in the acceptance window so its SHA-256 is retained.
 
+For an observed beta session, select the package, choose a task and start the
+optional timer before the first attempt. Stop it at success or the first
+blocker. Each attempt keeps the package digest and elapsed seconds. Record
+assistance, interruption, data loss and recovery in Notes. Save the report
+after each task. The timer never fills in the result. Capture the two window
+screenshots only with consent. The checkbox resets after each save.
+The automated probes also record images and may capture a screen on failure.
+Use a clean desktop and obtain permission before starting the probes. Keep all
+private data local and share a redacted reproduction separately.
+
 The automated part exercises the actual Qt platform. Then use the open app to
 observe the following tasks. Record OS edition/build, display setup and failures
 in the notes. Screenshots and a saved project make failures reproducible.

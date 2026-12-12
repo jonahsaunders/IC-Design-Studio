@@ -19,6 +19,7 @@ def document_paths(root):
     docs = root / 'docs'
     paths = {path for pattern in ('*.md', '*.json', '*.png') for path in docs.glob(pattern)}
     paths.add(docs / 'studio-complete.mp4')
+    paths.add(docs / 'qualification' / 'pdk-matrix.json')
     for folder in ('images', 'screenshots'):
         paths.update(path for path in (docs / folder).rglob('*') if path.is_file())
     catalog = json.loads((root / 'examples/qualification.json').read_text(encoding='utf-8'))

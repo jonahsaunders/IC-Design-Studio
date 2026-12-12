@@ -7,6 +7,12 @@ from .studio_ui import grid,draw,label
 
 
 def build(w,name,box):
+    if name == 'Design health':
+        from .design_health_ui import Health
+        return Health(w,box)
+    if name == 'Design library':
+        from .design_library_ui import Library
+        return Library(w,box)
     return {'Experiments':Experiments,'Waveforms':Waveforms,'Technology':Technology,
             'Review':Review,'Learning':Learning,'Layout':Layout}[name](w,box)
 
@@ -219,6 +225,7 @@ class Waveforms(Page):
             line.addWidget(expr,3)
             layout.addLayout(line)
             chart=LinkedPlot()
+            chart.dark=self.s.dark
             chart.setAccessibleName('Plot '+name)
             caption=label()
             chart.cursor_changed.connect(caption.setText)
@@ -227,7 +234,7 @@ class Waveforms(Page):
             self.panes.append((choose,expr,chart,caption))
         self.info=label()
         box.addWidget(self.info)
-        self.buttons(('Plot and link',self.plot),('Fit',self.fit),('Save PNG…',self.save),
+        self.buttons(('Plot and link',self.plot),('Find peak difference',self.peak),('Fit',self.fit),('Save PNG…',self.save),
                      ('Inspect RF / logic A',self.signals))
         self.reset()
 
@@ -272,6 +279,19 @@ class Waveforms(Page):
             chart.set_result(result,[name])
             caption.setText(name)
         self.info.setText(link(*(p[2] for p in self.panes)))
+
+    def peak(self):
+        self.plot()
+        a,b=[p[2] for p in self.panes]
+        k=a.peak_sample
+        if k is None:
+            raise ValueError('Peak difference requires identical sample grids and comparable units.')
+        self.fit()
+        for _,_,chart,caption in self.panes:
+            chart.a,chart.b=k,None
+            name=chart.names[0]
+            caption.setText(f"Peak difference at x={chart.result['x'][k]:.6g} · {name}={chart.result['traces'][name][k]:.6g}")
+            chart.update()
 
     def fit(self):
         for _,_,chart,_ in self.panes:
