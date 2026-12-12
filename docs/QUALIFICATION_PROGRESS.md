@@ -8,7 +8,11 @@ edition. The [release guide](RELEASING.md) describes whole-package validation,
 multipart delivery, review and promotion. The RC teaching example at 12 µs
 measured 1.14436 V with 10 kΩ and 0.71637 V after saving and reopening the
 20 kΩ variant in Windows Python 3.12. The original document digest was unchanged.
-These are source measurements. The candidate still needs all seven hosted gates,
+These are source measurements. Initial [PR feedback](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48984491053)
+identified two desktop acceptance modules still referenced by the original
+GF180 density record. The [updated historical manifest](validation/studio-complete-retained-source-2026-12-12/chunk4-manifest.json)
+preserves both original files with their recorded hashes and retains the previous snapshot.
+The candidate still needs all seven hosted gates,
 native Windows and Ubuntu observations, a signing decision, and retained
 post-upload digests. No production, physical LAN/VPN or shuttle acceptance
 was added. The SKY 26e UART remains the lead handoff. Chunk 7 remains estimated

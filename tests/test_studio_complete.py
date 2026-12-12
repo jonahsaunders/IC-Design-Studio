@@ -85,6 +85,8 @@ class PromotionTests(unittest.TestCase):
         from tests.test_release_acceptance import ConsumerAcceptanceTests
         report = ConsumerAcceptanceTests().report()
         report['status'] = 'passed'
+        publisher = next(item for item in report['observations'] if item['id'] == 'publisher')
+        publisher['notes'] = 'Fixture publisher verified'
         prefix = 'IC-Design-Studio-0.24.0-'
         candidate = dict(version='0.24.0', commit='a'*40, original={
             prefix + 'Windows-x64-Setup.exe': 'b'*64, prefix + 'Linux-x86_64.tar.gz': 'c'*64})
@@ -95,10 +97,50 @@ class PromotionTests(unittest.TestCase):
                           package=dict(name='linux.tar.gz', sha256='c'*64))
             linux.write_text(json.dumps(ubuntu))
             release.check_sessions(candidate, win, linux)
+            publisher['notes'] = ''
+            win.write_text(json.dumps(report))
+            with self.assertRaisesRegex(ValueError, 'publisher'):
+                release.check_sessions(candidate, win, linux)
+            publisher['notes'] = 'Fixture publisher verified'
+            win.write_text(json.dumps(report))
             for change in (dict(status='pending'), dict(observations=[]), dict(package=report['package'])):
                 linux.write_text(json.dumps(dict(ubuntu, **change)))
                 with self.assertRaisesRegex(ValueError, 'ubuntu blocked'):
                     release.check_sessions(candidate, win, linux)
+
+    def test_promotion_checks_hosted_receipt_and_never_rebuilds(self):
+        from types import SimpleNamespace
+        args = SimpleNamespace(repository='owner/repo', run='4321', commit='b'*40,
+                               windows='windows.json', ubuntu='ubuntu.json')
+        info = dict(head_branch='main', head_sha=args.commit, event='workflow_dispatch',
+                    path='.github/workflows/release-preview.yml', conclusion='success', run_attempt=2)
+        tag = release.preview_tag(release.__version__, 'main', args.commit, args.run, '2')
+        data = dict(tag=tag, repo=args.repository, commit=args.commit, version=release.__version__,
+                    branch='main', release_id=123, inventory={'a': {}})
+
+        def download(command, check):
+            self.assertEqual(command[:3], ['gh', 'run', 'download'])
+            self.assertIn('complete-receipt-2', command)
+            self.assertTrue(check)
+            (Path(command[-1]) / 'candidate.json').write_text(json.dumps(data))
+
+        with patch.object(release, 'gh_json', return_value=info), \
+             patch.object(release.subprocess, 'run', side_effect=download), \
+             patch.object(release, 'check_sessions') as sessions, \
+             patch.object(release, 'verify_draft', return_value=123) as verify, \
+             patch.object(release, 'promote_draft') as promote:
+            for field, bad in [('head_branch', 'experimental'), ('head_sha', 'c'*40),
+                               ('conclusion', 'failure'), ('event', 'pull_request'), ('path', 'another.yml')]:
+                with patch.dict(info, {field: bad}), self.assertRaises(ValueError):
+                    release.promote(args)
+            sessions.assert_not_called()
+            with patch.dict(data, {'release_id': 321}), self.assertRaisesRegex(ValueError, 'Replaced draft'):
+                release.promote(args)
+            promote.assert_not_called()
+            release.promote(args)
+            sessions.assert_called_with(data, args.windows, args.ubuntu)
+            verify.assert_called_with(args.repository, tag, args.commit, data['inventory'])
+            promote.assert_called_once()
 
     def test_workflow_stages_only_and_installs_reader_before_validation(self):
         workflow = (Path(__file__).resolve().parents[1] / '.github/workflows/release-preview.yml').read_text()

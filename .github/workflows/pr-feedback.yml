@@ -49,6 +49,11 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: python -m unittest tests.gui_package_download tests.gui_schematic_fit tests.test_example_schematics
+      - name: Launch the offline Studio Complete gallery and run the RC worker
+        if: matrix.group == 'gui'
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python tests/gui_getting_started.py --first-wave-only
       - name: Check AI provider contracts and desktop assistant workflows
         if: matrix.group == 'gui'
         env:
@@ -62,6 +67,7 @@ jobs:
           name: source-feedback-${{ runner.os }}-${{ matrix.group }}-${{ github.sha }}
           path: |
             build/ci-feedback
+            build/getting-started-evidence
             build/menu-audit
             build/project-hub-evidence
           if-no-files-found: ignore

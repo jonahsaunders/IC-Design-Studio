@@ -120,6 +120,8 @@ class DownloadDialog(QDialog):
         callback, self.json_callback = self.json_callback, None
         try:
             if reply.error() != QNetworkReply.NoError:
+                if reply.attribute(QNetworkRequest.HttpStatusCodeAttribute) == 404 and reply.url().toString() == METADATA:
+                    raise ValueError(f'No public download for {__version__} yet. Use Release page to see published versions.')
                 raise ValueError(reply.errorString())
             self.json_data.extend(bytes(reply.readAll()))
             if self.json_digest and 'sha256:'+hashlib.sha256(self.json_data).hexdigest() != self.json_digest:

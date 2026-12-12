@@ -147,6 +147,9 @@ def check_sessions(candidate, windows, ubuntu):
         report = json.loads(source.read_text(encoding='utf-8'))
         reasons = blockers(report, candidate['commit'], candidate['original'][prefix + filename], platform)
         require(report.get('status') == 'passed' and not reasons, platform + ' blocked: ' + ', '.join(reasons))
+        if platform == 'windows':
+            row = next(item for item in report['observations'] if item['id'] == 'publisher')
+            require(str(row.get('notes') or '').strip(), 'Record the Windows publisher or unsigned-preview decision')
 
 
 def promote(args):

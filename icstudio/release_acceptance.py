@@ -3,6 +3,7 @@ import re
 
 TASKS = {
     'install': 'Clean install and launch without a preinstalled EDA toolchain; use a path containing spaces',
+    'publisher': 'Verify the package hash against the release record. On Windows, record the installer publisher or unsigned warning and the signing decision in Notes.',
     'first_design': 'Place components, obtain a waveform, save, close and reopen the project',
     'waveform_compare': 'Run my first waveform offline. Change R1 from 10k to 20k. Compare vout at 12 us, save and reopen. Check both run identities.',
     'analog': 'Use the SKY130 two-stage amplifier. Compare M1/M2, run the extracted plan and reopen the evidence. Check that an edit invalidates the old pass.',
