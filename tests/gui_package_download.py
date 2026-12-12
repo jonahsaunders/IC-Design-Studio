@@ -86,6 +86,21 @@ class DownloadTests(unittest.TestCase):
         incomplete = [a for a in assets if not a['name'].endswith('part002')]
         self.assertFalse(download.packages({'assets':incomplete}, False))
 
+    def test_windows_installer_and_portable_are_separate_ordered_downloads(self):
+        rows = []
+        for suffix in ('Windows-x64-Setup.exe', 'Windows-x64-Portable.zip'):
+            for index in (2, 1):
+                name = f'IC-Design-Studio-{download.__version__}-{suffix}.part{index:03d}'
+                url = download.RELEASE + '/download/v' + download.__version__ + '/' + name
+                rows.append(dict(name=name, browser_download_url=url))
+        options = download.packages({'assets': rows}, True)
+        self.assertEqual(len(options), 2)
+        for name, group in options.items():
+            self.assertEqual([a['name'] for a in group], [name + '.part001', name + '.part002'])
+        self.assertFalse(download.packages({'assets': rows}, False))
+        with self.assertRaises(ValueError):
+            download.packages({'assets': rows + rows[:1]}, True)
+
     def test_split_transfer_matches_assembled_manifest(self):
         with patch.object(download, 'sys', SimpleNamespace(platform='linux')):
             dialog = self.dialog()
