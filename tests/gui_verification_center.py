@@ -27,7 +27,9 @@ def run(package, root, project):
     dialog.show()
     start = time.monotonic()
     while dialog.pending and time.monotonic()-start<40:
-        QTest.qWait(25)
+        # Yield to the Python report worker even on a busy shared runner.
+        QApplication.processEvents()
+        time.sleep(.01)
     assert dialog.report and dialog.report['status']=='reviewed', dialog.note.text()
     assert dialog.summary.rowCount()>=15 and dialog.bundle.isEnabled()
     for title in ('Setup','Hold'):

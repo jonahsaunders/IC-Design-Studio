@@ -43,6 +43,9 @@ class EngineeringDock(QDockWidget):
         search=QPushButton('Find cell, device or net…')
         search.clicked.connect(lambda:self.call(self.find))
         controls.addWidget(search)
+        project=QPushButton('Project overview and impact…')
+        project.clicked.connect(lambda:s.session.open('Changes'))
+        controls.addWidget(project)
         buttons(controls,[('New two-stage OTA',lambda:s.new_analog('two_stage_opamp')),
                          ('Show DUT',self.focus_dut),('Split views',self.split),
                          ('Float results',self.float_results),('Optimize',self.optimize),
@@ -89,9 +92,7 @@ class EngineeringDock(QDockWidget):
         self.history=table(['Run','State','Engine'],'Recent simulations')
         self.history.cellActivated.connect(lambda *_:self.call(self.choose_run))
         tools.addWidget(self.history)
-        self.timer=QTimer(self)
-        self.timer.setInterval(400)
-        self.timer.timeout.connect(self.refresh)
+        s.session.updated.connect(self.on_change)
         self.visibilityChanged.connect(self.visible)
         self.refresh()
 
@@ -103,12 +104,13 @@ class EngineeringDock(QDockWidget):
         except (OSError,KeyError,ValueError,RuntimeError,TypeError,StopIteration) as exc:
             self.note.setText(str(exc) or 'This task needs a different design or result.')
 
+    def on_change(self):
+        if self.isVisible() or self.trial:
+            self.refresh()
+
     def visible(self,on):
         if on:
             self.refresh()
-            self.timer.start()
-        else:
-            self.timer.stop()
 
     def refresh(self):
         s=self.s
@@ -146,7 +148,7 @@ class EngineeringDock(QDockWidget):
             if any(r['state'] in ('Failed','Cancelled','Interrupted') for r in rows):
                 self.note.setText('Trial incomplete. Inspect the affected run in Evidence.')
                 self.trial=None
-            elif count==8:
+            elif count==8 and not self.busy:
                 self.trial['cases']=[]
                 self.call(self.finish)
             else:

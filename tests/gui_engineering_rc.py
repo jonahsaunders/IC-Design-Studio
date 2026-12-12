@@ -58,7 +58,8 @@ with tempfile.TemporaryDirectory() as tmp:
         while not test():
             if errors or time.monotonic()>limit:
                 raise RuntimeError((errors,dock.note.text(),[(r['state'],r['log'][-250:]) for r in s.run_manager.rows[-3:]]))
-            QTest.qWait(100)
+            app.processEvents()
+            time.sleep(.02)
     try:
         dock.focus_dut()
         before=model.design_digest(s.project)

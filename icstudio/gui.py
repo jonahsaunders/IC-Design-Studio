@@ -681,6 +681,16 @@ class Studio(DigitalMixin,LiveCollaborationMixin,CollaborationMixin,Interoperabi
         tabs = getattr(self, 'app_workspaces', None)
         if tabs: tabs.setCurrentIndex(0)
 
+    def refresh(self,fit=False):
+        super().refresh(fit)
+        if hasattr(self,'session'):
+            self.session.changed()
+
+    def persist_history(self):
+        super().persist_history()
+        if hasattr(self,'session'):
+            self.session.changed()
+
     def activate_circuit_view(self,index):
         if not self.leave_digital_workspace():return False
         self.mode_combo.setCurrentIndex(index)

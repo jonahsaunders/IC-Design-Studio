@@ -13,6 +13,10 @@ on:
       - 'icstudio/*review*.py'
       - 'icstudio/ai_entry_points.py'
       - 'icstudio/design_workflow.py'
+      - 'icstudio/gui.py'
+      - 'icstudio/studio_*.py'
+      - 'tests/test_studio*.py'
+      - 'tests/gui_studio*.py'
       - 'icstudio/engineering_workspace.py'
       - 'icstudio/workspace_profiles.py'
       - 'icstudio/verification_center_ui.py'
@@ -67,6 +71,8 @@ jobs:
           fi
           sudo apt-get install -y libegl1 libopengl0 iverilog ngspice
       - run: python -m pip install -r requirements.txt -r requirements-qualification.txt
+      - run: python -m unittest tests.test_studio
+      - run: python tests/gui_studio.py
       - run: python tests/gui_engineering_workspace.py
       - if: runner.os == 'Linux' && contains(github.event.head_commit.message, '[check-pair]')
         name: Run the real matched-pair desktop trial with ngspice

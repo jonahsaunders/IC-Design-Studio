@@ -255,7 +255,8 @@ class DesignWorkflow(QWidget):
         self.tabs.setTabText(1,f'Findings ({len(self.finding_rows)})')
         self.section_picker.setItemText(1,self.tabs.tabText(1))
         current_hash=data.get('inventory',{}).get('design_hash')
-        from .workflow_status import bench_status,plan_status,state
+        from .workflow_status import state
+        from .studio_graph import bench_status,plan_status
         unknown_state=state('Running','Checking current design') if pending else state('Blocked',error) if error else None
         electrical=unknown_state or bench_status(p,bench,s.run_manager.rows,current_hash)
         physical=unknown_state or bench_status(p,bench,s.run_manager.rows,current_hash,physical=True)

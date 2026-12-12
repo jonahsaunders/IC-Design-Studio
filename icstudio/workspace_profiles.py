@@ -65,6 +65,8 @@ class WorkspaceProfiles:
         s.action(menu, 'Save project workspace', self.save_project_view)
         s.action(menu, 'Restore project workspace', self.restore_project_view)
         s.action(menu, 'Shortcuts and schematic labels…', self.preferences)
+        from .studio_session import Session
+        s.session = Session(s)
         s.reindex_commands()
         self.actions = commands(s)
         self.defaults = {k: a.shortcuts() for k, a in self.actions.items()}
