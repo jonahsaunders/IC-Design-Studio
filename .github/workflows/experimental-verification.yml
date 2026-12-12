@@ -111,6 +111,40 @@ jobs:
         with:
           name: experimental-contract-logs
           path: build/ci-feedback
+  desktop-rc:
+    if: contains(github.event.head_commit.message, '[desktop-rc]')
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONPATH: tests
+      PYTHONUTF8: '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install physical engines and Python dependencies
+        run: |
+          # Only the Ubuntu repositories supply these dependencies.
+          if test -s /etc/apt/sources.list.d/ubuntu.sources; then
+            sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update
+          else
+            sudo apt-get update
+          fi
+          sudo apt-get install -y build-essential pkg-config m4 tcl-dev tk-dev libx11-dev libxrender-dev libxpm-dev libcairo2-dev libglu1-mesa-dev ngspice klayout xschem libegl1 libopengl0
+          python -m pip install -r requirements.txt -r requirements-qualification.txt
+      - run: python scripts/build_physical_engines.py --output build/physical-engines
+      - run: python scripts/fetch_sky130_reference.py --physical-only --output build/qualification-pdk
+      - run: python scripts/prepare_sky130_qualification.py --input build/qualification-pdk/sky130A --output build/physical-adapter/sky130A
+      - name: Apply the matched edit and run the full physical matrix in Studio
+        run: python -u tests/gui_engineering_rc.py build/physical-adapter/sky130A build/physical-engines/installed/bin build/desktop-rc
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-rc
+          path: build/desktop-rc
+          if-no-files-found: warn
   amplifier:
     # The full before/after ECO run takes much longer than desktop checks.
     if: (github.event_name == 'workflow_dispatch' && !inputs.amplifier_run) || contains(github.event.head_commit.message, '[verify-rc]')
