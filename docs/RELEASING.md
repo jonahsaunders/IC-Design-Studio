@@ -112,7 +112,7 @@ distribution execution, corresponding-source/evidence packaging and hashes.
 
 Create a **draft prerelease** for the matching preview tag. Use [UPDATE_0.24.0.md](UPDATE_0.24.0.md) as the current notes. Retain the actual hosted run and exact asset identities in the validation records. Upload application packages, matching source, optional PDK adapters, the validation record and checksums.
 
-Check the rendered README, release links and download instructions in the destination repository. Only then publish the draft. Keep the engineering-preview designation until the documented platform and process gates justify a stronger status. Do not attach an archive from another version to fill an unbuilt platform slot.
+Check the rendered README, release links and download instructions in the destination repository. Follow the [promotion procedure](#public-release-preparation) after native acceptance. Keep the engineering-preview designation until the documented platform and process gates justify a stronger status. Do not attach an archive from another version to fill an unbuilt platform slot.
 
 ## Automated draft preparation
 

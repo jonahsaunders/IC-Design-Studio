@@ -60,6 +60,39 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(checksum(reassemble(self.output / (setup + '.parts.json'), self.output / 'joined')),
                          values['installer']['installer_sha256'])
 
+    def test_stage_matches_receipt_to_exact_draft_and_original_desktops(self):
+        from functools import partial
+        f = self.f
+        env = dict(GITHUB_REF_NAME='experimental', GITHUB_SHA=f.commit, GITHUB_REPOSITORY='owner/repo',
+                   GITHUB_RUN_ID='72', GITHUB_RUN_ATTEMPT='3')
+        receipt = f.root / 'candidate.json'
+        draft = {}
+        rows = []
+
+        def create(command, check):
+            self.assertTrue(check)
+            self.assertEqual(command[:3], ['gh', 'release', 'create'])
+            self.assertIn('--draft', command)
+            self.assertIn('--prerelease', command)
+            self.assertIn('Studio Complete', Path(command[command.index('--notes-file')+1]).read_text())
+            draft.update(databaseId=17, isDraft=True, tagName=command[3],
+                         targetCommitish=command[command.index('--target')+1])
+            for path in map(Path, command[4:command.index('--repo')]):
+                rows.append(dict(name=path.name, state='uploaded', size=path.stat().st_size,
+                                 digest='sha256:' + checksum(path)))
+
+        with patch.dict(release.os.environ, env), patch.object(release, '__version__', '0.23.0'), \
+             patch.object(release, 'publish', partial(release.publish, root=f.root, run=create)), \
+             patch.object(release, 'gh_json', side_effect=[draft, [rows]]):
+            release.stage(f.assets, self.output, receipt)
+        data = json.loads(receipt.read_text())
+        self.assertEqual(data['release_id'], 17)
+        self.assertEqual(data['commit'], f.commit)
+        self.assertEqual(data['tag'], release.preview_tag('0.23.0', 'experimental', f.commit, '72', '3'))
+        self.assertEqual(set(data['inventory']), {p.name for p in f.assets.iterdir()})
+        self.assertEqual(data['original'], {f.prefix + suffix: checksum(f.assets / (f.prefix + suffix))
+                         for suffix in ('Windows-x64-Setup.exe', 'Windows-x64-Portable.zip', 'Linux-x86_64.tar.gz')})
+
     def test_invalid_original_cannot_be_staged(self):
         (self.f.assets / (self.f.prefix + 'Linux-x86_64.tar.gz')).write_bytes(b'tampered')
         with self.assertRaises(ValueError):

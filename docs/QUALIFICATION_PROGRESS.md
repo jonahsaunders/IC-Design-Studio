@@ -12,6 +12,17 @@ These are source measurements. Initial [PR feedback](https://github.com/jonahsau
 identified two desktop acceptance modules still referenced by the original
 GF180 density record. The [updated historical manifest](validation/studio-complete-retained-source-2026-12-12/chunk4-manifest.json)
 preserves both original files with their recorded hashes and retains the previous snapshot.
+
+At `4064af797ecc6f9304d90c21bbda84fb3fc0e6bf`, the offscreen source
+gallery ran the built-in RC worker in [0.27 s on Windows Server](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48984999804/job/150666420072)
+and [0.21 s on Ubuntu](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48984999804/job/150666420285).
+Timing starts with the gallery action and excludes launch, installation and human interaction.
+The [Windows and Ubuntu source checks](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48984999804)
+passed after retaining the historical modules. A separate local transport check
+reconstructed a synthetic 2,163,544,137-byte file from three pieces with the
+original SHA-256. Corrupt and missing pieces were rejected. This checks the
+previous Linux archive size, without claiming a new package was built.
+
 The candidate still needs all seven hosted gates,
 native Windows and Ubuntu observations, a signing decision, and retained
 post-upload digests. No production, physical LAN/VPN or shuttle acceptance

@@ -139,12 +139,19 @@ class DownloadDialog(QDialog):
             raise ValueError('No desktop package for this system in the release.')
         self.pending_manifests = []
         for name, assets in self.options.items():
+            for asset in assets:
+                if not re.fullmatch(r'sha256:[0-9a-f]{64}', asset.get('digest') or ''):
+                    raise ValueError('Missing or invalid package checksum for ' + asset['name'])
+                if type(asset.get('size')) is not int or asset['size'] <= 0:
+                    raise ValueError('Missing or invalid package size for ' + asset['name'])
             if len(assets) > 1:
                 url = RELEASE + '/download/v' + __version__ + '/' + name + '.parts.json'
                 manifest = next((a for a in release['assets'] if a['browser_download_url'] == url), None)
                 if not manifest:
                     raise ValueError('The split archive manifest is missing.')
-                self.pending_manifests.append((name, url, manifest.get('digest')))
+                if not re.fullmatch(r'sha256:[0-9a-f]{64}', manifest.get('digest') or ''):
+                    raise ValueError('Missing or invalid release manifest checksum.')
+                self.pending_manifests.append((name, url, manifest['digest']))
         self.next_manifest()
 
     def next_manifest(self):
@@ -266,7 +273,7 @@ class DownloadDialog(QDialog):
             self.fail(reply.errorString())
         elif self.received - self.part_start != self.asset['size']:
             self.fail('The package transfer was incomplete.')
-        elif self.asset.get('digest') and self.asset['digest'] != 'sha256:' + self.part_hash.hexdigest():
+        elif self.asset['digest'] != 'sha256:' + self.part_hash.hexdigest():
             self.fail('The package checksum does not match the release.')
         else:
             self.next_part()

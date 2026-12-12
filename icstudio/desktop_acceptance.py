@@ -60,7 +60,8 @@ def main(output):
         report['status']='passed' if complete else 'failed' if 'Failed' in statuses or report.get('automated',{}).get('status')=='failed' else 'pending'
         atomic_write(out/'desktop-acceptance.json',json.dumps(report,indent=2))
         w.grab().save(str(out/'native-desktop.png'));dialog.grab().save(str(out/'observations.png'))
-        note.setText('Evidence saved to '+str(out)+'. Overall status: '+report['status'])
+        hint = ' ' + report['blockers'][0] if report['blockers'] else ''
+        note.setText('Evidence saved to '+str(out)+'. Overall status: '+report['status']+hint)
     save.clicked.connect(save_report)
     def automated():
         try:

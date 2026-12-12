@@ -48,6 +48,29 @@ def main():
     dlg = w.start_here(); QTest.qWait(80)
     assert dlg.example_list.count() == len(examples())
     dlg.grab().save(str(out / 'start-here.png'))
+    from PySide6.QtCore import QTimer
+    from icstudio.studio_tour import SCENES
+    visited = []
+    def check_tour():
+        tour = app.activeModalWidget()
+        try:
+            assert tour and tour.timer.isActive()
+            tour.play.click()
+            assert not tour.timer.isActive()
+            for index, (_, title, caption, _) in enumerate(SCENES):
+                assert title in tour.heading.text() and caption == tour.caption.text()
+                assert not tour.preview.pixmap().isNull()
+                visited.append(index)
+                tour.forward.click()
+            assert tour.index == 0 and tour.timer.isActive()
+        except Exception as exc:
+            errors.append('Tour check failed ' + repr(exc))
+        finally:
+            if tour:
+                tour.accept()
+    QTimer.singleShot(50, check_tour)
+    dlg.tour.click()
+    assert not errors and visited == list(range(len(SCENES))), (errors, visited)
     dlg.search.setText('nothing matches this phrase'); assert dlg.example_list.count() == 0; assert not dlg.open_button.isEnabled()
     dlg.search.setText('01 ·'); assert dlg.example_list.count() == 1
     dlg.open_button.click(); assert not dlg.isVisible(); assert w.path is None

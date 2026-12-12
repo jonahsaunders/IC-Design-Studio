@@ -133,10 +133,10 @@ class OnboardingMixin:
                 self.quick_run()
         dlg.first_wave.clicked.connect(lambda: self.guard(first_wave))
         quick.addWidget(dlg.first_wave)
-        tour = QPushButton('75-second tour')
+        dlg.tour = QPushButton('75-second tour')
         from .studio_tour import show_tour
-        tour.clicked.connect(lambda: self.guard(lambda: show_tour(dlg)))
-        quick.addWidget(tour)
+        dlg.tour.clicked.connect(lambda: self.guard(lambda: show_tour(dlg)))
+        quick.addWidget(dlg.tour)
         limits = QPushButton('Included tools and limits')
         limits.clicked.connect(lambda: self.open_editor_doc('CAPABILITIES.md'))
         quick.addWidget(limits)

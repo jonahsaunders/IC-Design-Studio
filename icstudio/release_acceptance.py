@@ -50,6 +50,9 @@ def blockers(report, commit=None, package_sha256=None, platform=None):
     if len(rows) != len(TASKS) or {r.get('id') for r in rows} != set(TASKS):
         reasons.append('All required observations must be retained exactly once.')
     for row in rows:
+        if (row.get('id') == 'publisher' and report.get('consumer_platform') == 'windows'
+                and not str(row.get('notes') or '').strip()):
+            reasons.append('Record the Windows publisher or unsigned-preview decision in Notes.')
         if row.get('status') != 'Passed':
             reasons.append(str(row.get('id', 'Unknown observation'))+': '+str(row.get('status', 'Not run')))
     return reasons

@@ -101,6 +101,18 @@ class DownloadTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             download.packages({'assets': rows + rows[:1]}, True)
 
+    def test_missing_digest_stops_before_prompting_for_a_destination(self):
+        for platform, suffix in (('win32', '.exe'), ('linux', '.part002'), ('linux', '.parts.json')):
+            assets = Handler.assets(self.base, False)
+            next(row for row in assets if row['name'].endswith(suffix)).pop('digest')
+            with self.subTest(suffix=suffix), patch.object(download, 'sys', SimpleNamespace(platform=platform)), \
+                 patch.object(download.DownloadDialog, 'lookup'):
+                dialog = download.DownloadDialog(None)
+                self.addCleanup(dialog.close)
+                with self.assertRaisesRegex(ValueError, 'checksum'):
+                    dialog.found_release({'assets': assets})
+                self.assertEqual(self.path.read_bytes(), b'previous download')
+
     def test_split_transfer_matches_assembled_manifest(self):
         with patch.object(download, 'sys', SimpleNamespace(platform='linux')):
             dialog = self.dialog()
@@ -139,8 +151,18 @@ class Handler(BaseHTTPRequestHandler):
                                browser_download_url=base+'/download/v'+download.__version__+'/'+name,
                                digest='sha256:'+('0'*64 if bad_digest else hashlib.sha256(DownloadTests.payload).hexdigest())))
         filename=result[-1]['name'][:-len('.part002')]+'.parts.json'
-        result.append(dict(name=filename,browser_download_url=base+'/download/v'+download.__version__+'/'+filename))
+        manifest_digest = hashlib.sha256(Handler.manifest(result)).hexdigest()
+        result.append(dict(name=filename,browser_download_url=base+'/download/v'+download.__version__+'/'+filename,
+                           digest='sha256:' + manifest_digest))
         return result
+
+    @staticmethod
+    def manifest(assets):
+        part_assets = [a for a in assets if a['name'].endswith(('part001','part002'))]
+        name = part_assets[0]['name'][:-len('.part001')]
+        return json.dumps(dict(format='split-tar-gz', schema=1,
+            archive=dict(name=name, bytes=len(DownloadTests.payload)*2, sha256=hashlib.sha256(DownloadTests.payload*2).hexdigest()),
+            parts=[dict(name=a['name'], bytes=a['size'], sha256=a['digest'][7:]) for a in part_assets])).encode()
 
     def do_GET(self):
         metadata = self.path=='/metadata'
@@ -148,11 +170,7 @@ class Handler(BaseHTTPRequestHandler):
         if metadata:
             body=json.dumps({'assets':assets}).encode()
         elif self.path.endswith('.parts.json'):
-            part_assets=[a for a in assets if a['name'].endswith(('part001','part002'))]
-            name=part_assets[0]['name'][:-len('.part001')]
-            body=json.dumps(dict(format='split-tar-gz',schema=1,
-                archive=dict(name=name,bytes=len(DownloadTests.payload)*2,sha256=hashlib.sha256(DownloadTests.payload*2).hexdigest()),
-                parts=[dict(name=a['name'],bytes=a['size'],sha256=a['digest'][7:]) for a in part_assets])).encode()
+            body = self.manifest(assets)
         else:
             body=DownloadTests.payload
         self.send_response(200)

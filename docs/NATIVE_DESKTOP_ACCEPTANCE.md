@@ -21,6 +21,7 @@ in the notes. Screenshots and a saved project make failures reproducible.
 | Observation | Required behavior |
 |---|---|
 | Fresh install and paths with spaces | Launch and run the bundled example without preinstalled Python/EDA tools. |
+| Publisher | Check the package hash. Windows requires a note describing the publisher or the unsigned-preview decision. |
 | First design workflow | Find components, place a circuit, get a waveform, save, close and reopen. |
 | 100%, 150%, 200% scaling | Controls, labels, focus indicators and symbol previews remain usable. Restart between OS scale configurations where required. |
 | Mixed display scaling | Move the main and floating windows between differently scaled monitors; resize all edges and four corners. |

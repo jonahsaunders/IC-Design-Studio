@@ -64,14 +64,14 @@ Save and back up projects first. Close Studio and rerun Setup in the same locati
 
 ## First launch
 
-1. Launch Studio. To try a circuit immediately, open **File → Start here /
-   example gallery → Your first waveform → Open a copy**, then press **F5**.
-   That RC circuit uses the teaching solver.
+1. Open **File → Start here / example gallery**. In Studio Complete 0.24.0
+   choose **Run my first waveform**. In 0.23.1 choose **Your first waveform →
+   Open a copy** and press **F5**. The RC circuit uses the built-in solver.
 2. For digital work, let **Included tools (recommended)** setup complete.
    In the 0.24.0 candidate, **Get the desktop package** opens a download
    window with transferred bytes, percentage and estimated time left. Cancel
-   keeps the previous destination file. Linux package parts are checked and
-   joined automatically when using this window.
+   keeps the previous destination file. The window checks and joins numbered
+   parts automatically on both systems.
    First-run setup has its own progress bar. It counts setup steps, shows bytes
    during package checks and unpacking, and counts completed verification runs.
    Time estimates appear once enough work has completed. Windows manages its
@@ -117,9 +117,11 @@ explicitly to use your installation; switching modes preserves those paths and
 existing project platform selections. The [digital guide](DIGITAL_FLOW.md) covers
 platform locks and headless setup.
 
-The current Windows build recipe has no signing step. Consumer-machine,
-signing-policy and physical-network acceptance remain tracked in
-[release follow-ups](RELEASE_FOLLOWUPS.md).
+The 0.24.0 build supports signing the Windows app and installer. Check the
+publisher on the exact download. If Windows shows an unknown publisher,
+compare the warning with the release notes and verify the package checksum
+before proceeding. See [release follow-ups](RELEASE_FOLLOWUPS.md) for the
+signing decision and consumer and physical-network checks.
 
 ## Verify a download
 

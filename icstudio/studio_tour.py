@@ -110,4 +110,9 @@ def show_tour(parent):
             if hasattr(self, 'original'):
                 self.fit()
 
-    return Tour().exec()
+    dialog = Tour()
+    try:
+        return dialog.exec()
+    finally:
+        dialog.timer.stop()
+        dialog.deleteLater()
