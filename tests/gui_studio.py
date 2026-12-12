@@ -85,6 +85,9 @@ with tempfile.TemporaryDirectory() as tmp:
         wave=w.extras['Waveforms']
         a,b=[x[2] for x in wave.panes]
         assert a.peer is b and 'RMS' in wave.info.text(),wave.info.text()
+        wave.peak()
+        assert a.a==b.a==a.peak_sample and a.a is not None
+        assert a.dark==b.dark==s.dark
         a.a=2
         a.sync()
         assert b.a==2

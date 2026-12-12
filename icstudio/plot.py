@@ -37,8 +37,17 @@ class WavePlot(QWidget):
         changed=self.result is not result
         self.result=result;self.names=list(names if names is not None else result['traces'] if result else []);self.compare=compare;self.overlays=list(overlays or []);self._bounds=None
         if changed:
+            self._sample_axis=None
             self.a=None;self.b=None;self.markers=[];self.selected_marker=None;self._view_bounds=None;self.result_changed.emit()
         self.update()
+    def sample_axis(self):
+        from .sample_axis import SampleAxis
+        xs=self.result['x']
+        axis=getattr(self,'_sample_axis',None)
+        if axis is None or axis.xs is not xs or axis.size!=len(xs):
+            self._sample_axis=axis=SampleAxis(xs)
+        return axis
+
     def bounds(self):
         if self._view_bounds is not None:return self._view_bounds
         if self._bounds is not None:return self._bounds
@@ -166,7 +175,8 @@ class WavePlot(QWidget):
                 x,y=self.data_point(e.position());m=self.add_marker(self.marker_mode,x,y)
                 if m:self._drag_marker=(m,dict(m),m['kind'],(x,y))
                 return
-        index=min(range(len(self.result['x'])),key=lambda i:abs(self.screen(self.result['x'][i],0).x()-e.position().x()))
+        x,_=self.data_point(e.position())
+        index=self.sample_axis().nearest(x,lambda i:abs(self.screen(self.result['x'][i],0).x()-e.position().x()))
         if e.button()==Qt.RightButton:self.b=index
         else:self.a=index
         pieces=[]

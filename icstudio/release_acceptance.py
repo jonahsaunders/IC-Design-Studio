@@ -1,4 +1,5 @@
 """Fail-closed review of consumer desktop observations and exact package bytes."""
+import math
 import re
 
 TASKS = {
@@ -46,6 +47,20 @@ def blockers(report, commit=None, package_sha256=None, platform=None):
         reasons.append('The native platform must match the declared consumer operating system.')
     if report.get('automated', {}).get('status') != 'passed':
         reasons.append('Automatic desktop checks have not passed.')
+    attempts = report.get('attempts', {})
+    if not isinstance(attempts,dict):
+        reasons.append('Invalid task timing record.')
+    else:
+        for key, samples in attempts.items():
+            if key not in TASKS or not isinstance(samples,list):
+                reasons.append('Unknown task or invalid timing history.')
+                continue
+            for sample in samples:
+                seconds = sample.get('seconds') if isinstance(sample,dict) else None
+                if (type(seconds) not in (int,float) or seconds<0 or
+                        (isinstance(seconds,float) and not math.isfinite(seconds)) or
+                        sample.get('package_sha256')!=package.get('sha256')):
+                    reasons.append(key + ' has unfinished or mismatched task timing.')
     rows = report.get('observations', [])
     if len(rows) != len(TASKS) or {r.get('id') for r in rows} != set(TASKS):
         reasons.append('All required observations must be retained exactly once.')

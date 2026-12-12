@@ -8,6 +8,11 @@ Local tests exercise independent project identity, four connected input benches,
 the process matrix, stale results and failed requirements. Check real solver
 outputs and replay the [archived amplifier](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48906192641)
 and [UART](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48894306733) evidence.
+[Desktop and replay checks](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48990892063)
+passed at `b89b3a6a04541c9528d02ad7b9158b2b59ca934d`. Linux ran 16 actual
+nominal jobs and measured ten metrics per point. The separate 108-job queue
+test intercepted submission. Replay used the archived results. The next
+revision adds waveform cursor indexing and optional timing of beta sessions.
 The [selected release candidate](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48988743659)
 requires repairs and another complete qualification before a draft can be tested.
 Chunk 7 remains estimated at 74% with low confidence (55–82%). Chunk 12 and

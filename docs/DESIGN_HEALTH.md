@@ -23,6 +23,10 @@ Open **Explore amplifier** with the two-stage reference and its saved four-bench
 
 The screen uses nominal 1.8 V and 27 °C. It ranks complete points meeting all limits by lower static power or higher unity frequency. Review the full metric deltas. A Pareto point has no other feasible point with equal or better results in both objectives and a strict improvement in one. Review sends a trial to the existing comparison view. Applying it is a separate, undoable step. The external current source excludes bias-generator area, power and startup. Do not infer extracted, statistical or corner performance from this screen.
 
+## Compare waveforms
+
+Use **Waveforms → Find peak difference** with matching units and sample grids. Both cursors move to the first largest absolute difference, excluding gaps. Nonmonotonic sweeps use direct lookup to preserve acquisition order. For a repeatable synthetic workload, run `python scripts/benchmark_studio_interactions.py`. Times exclude rendering and simulation.
+
 ## Reuse a design
 
 Save a project as a local `.icblock` template. Inspect its interfaces, model names, process revision, plan names and source digest before opening it. Each copy starts with a new project ID and no inherited waivers or run credit. The template contains the full design and can contain proprietary source and local paths. Only open trusted files. Verify the external process files before running a copy.
