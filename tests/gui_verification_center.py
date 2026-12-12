@@ -39,6 +39,13 @@ def run(package, root, project):
     dialog.pins.selectRow(0)
     assert dialog.marker is not None and dialog.pins.rowCount()>=45
     assert dialog.checks.rowCount()==17
+    dialog.compare(dialog.report)
+    assert dialog.delta.rowCount()==9
+    assert all(float(dialog.delta.item(i,j).text())==0 for i in range(9) for j in (1,2,3))
+    dialog.open_corner(0,2)
+    dialog.steps.selectRow(0)
+    dialog.probe_stage()
+    assert dialog.bundle.isEnabled()
     with tempfile.TemporaryDirectory() as tmp:
         record=build(project,package,root,studio.cid,Path(tmp)/'demo.zip',dialog.report)
         assert record['shuttle_acceptance']=='not_run'

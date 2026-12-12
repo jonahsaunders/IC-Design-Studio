@@ -91,9 +91,33 @@ with tempfile.TemporaryDirectory() as tmp:
         assert w.report['plans'][0]['status']=='Passed',w.report
         print('PASS · Isolated experiments, linked plots, one edit and exact verification',flush=True)
         s.undo()
-        assert model.design_digest(s.project)==model.design_digest(w.baseline)
+        # Undo creates a new revision. Every field except the history metadata must round-trip.
+        assert s.project['revision']>w.baseline['revision']
+        assert s.project==dict(w.baseline,revision=s.project['revision'],modified=s.project['modified'])
         assert studio_graph.assess(s.project,s.run_manager.rows)['plans'][0]['status']=='Stale'
         w.close()
+        project=model.example('rc')
+        extra=dict(id=model.uid(),name='child',ports=[],devices=[],shapes=[])
+        project['cells'].append(extra)
+        s.set_project(project)
+        nav=s.session
+        nav.deliver()
+        assert nav.visit(extra['id'])
+        nav.deliver()
+        assert nav.tabs.count()==2 and s.cid==extra['id']
+        nav.travel(False)
+        assert s.cid==project['top']
+        nav.travel(True)
+        assert s.cid==extra['id']
+        nav.close_tab(nav.tabs.currentIndex())
+        assert nav.tabs.count()==1 and s.cid==project['top']
+        other=Path(tmp)/'other.icproj'
+        model.save_project(model.example('rc'),other)
+        child=nav.new_window(other)
+        assert child is nav.new_window(other) and child.project['id']!=s.project['id']
+        child.maybe_save=lambda:True
+        child.close()
+        app.processEvents()
         assert not errors,errors
     finally:
         s.saved_hash=model.digest(s.project)

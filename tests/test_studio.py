@@ -109,3 +109,20 @@ class StudioTests(unittest.TestCase):
             target=path.with_suffix('.icproj')
             model.save_project(p,target)
             self.assertEqual(api.main([str(target),'--out',str(path),'--require-pass']),1)
+
+    def test_timing_reference_and_pin_scope(self):
+        from icstudio.studio_timing import compare,resolve
+        ref=dict(kind='sky26e-uart-review',schema=1,profile='test',checks=dict(source=dict(top='uart'),
+                 hardening=dict(pdk='a'),paths=dict(ff=dict(setup=dict(slack_ns=.02),hold=dict(slack_ns=.01),
+                 power=dict(total_w=.0001)))))
+        now=model.clone(ref)
+        now['checks']['paths']['ff']['hold']['slack_ns']=.009
+        change=compare(ref,now,['ff','ss'])
+        self.assertAlmostEqual(change[0][2],-1.)
+        self.assertEqual(change[0][-1],'Hold')
+        self.assertEqual(change[1][-1],'Incomplete')
+        now['checks']['hardening']['pdk']='b'
+        self.assertRaises(ValueError,compare,ref,now,['ff'])
+        stage=dict(pin='clk',cell='inv')
+        self.assertEqual(resolve(stage,[['clk',0,0]],[]),(0,[]))
+        self.assertEqual(resolve(stage,[],[['inv',1,2,3,4]]),(None,[[1,2,3,4]]))

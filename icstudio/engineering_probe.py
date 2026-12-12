@@ -30,6 +30,17 @@ def run(studio, out):
         assert studio.restoreState(state)
     assert digest(studio.project) == before
 
+    overview=studio.session.open('Verification')
+    try:
+        assert overview and not overview.note.text()
+        from .model import design_digest
+        assert overview.report['design']==design_digest(studio.project)
+        assert overview.grab().save(str(Path(out) / 'studio-verification.png'))
+    finally:
+        if overview:
+            overview.hide()
+    assert digest(studio.project)==before
+
     # An isolated project exercises the actual exporter and the offline review
     # dialog. Missing hardware evidence must never enable a handoff.
     owner = QWidget()
@@ -53,5 +64,6 @@ def run(studio, out):
             review.close()
             owner.close()
     return dict(checks=['Engineering workspace, split views and unchanged design',
+                        'Revision-bound project verification overview',
                         'SKY 26e source identity and blocked incomplete review'],
                 top=top, manifest=identity, shuttle_acceptance='not_run')

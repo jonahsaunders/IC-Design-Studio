@@ -107,6 +107,15 @@ class ReviewWindow(QDialog):
         self.details = QPlainTextEdit()
         self.details.setReadOnly(True)
         self.tabs.addTab(self.details,'Details')
+        self.steps.cellActivated.connect(lambda *_:studio.guard(self.probe_stage))
+        self.steps.setToolTip('Activate a row to find a stream label or show matching cell types')
+        self.delta = table(['Corner','Δ setup (ps)','Δ hold (ps)','Δ power (µW)','Declines'],'Changes from reference review')
+        self.delta.cellActivated.connect(self.open_corner)
+        self.tabs.addTab(self.delta,'Changes')
+        self.compare_button=QPushButton('Compare review…')
+        self.compare_button.setAutoDefault(False)
+        self.compare_button.clicked.connect(lambda:studio.guard(self.compare_file))
+        pane.addWidget(self.compare_button)
         tools = QHBoxLayout()
         box.addLayout(tools)
         self.save = QPushButton('Save review…')
@@ -123,6 +132,7 @@ class ReviewWindow(QDialog):
 
     def update_buttons(self):
         self.save.setEnabled(not self.pending and bool(self.report))
+        self.compare_button.setEnabled(self.save.isEnabled())
         self.bundle.setEnabled(self.save.isEnabled() and self.report['status']=='reviewed')
         self.refresh.setEnabled(not self.pending and hasattr(self,'folder'))
 
@@ -187,6 +197,7 @@ class ReviewWindow(QDialog):
 
     def present(self, result):
         self.report = result
+        self.delta.setRowCount(0)
         self.tabs.setEnabled(True)
         self.update_buttons()
         self.rows = handoff_bundle.dashboard(result)
@@ -243,8 +254,63 @@ class ReviewWindow(QDialog):
         fill(self.steps,[(s['pin'],s['cell'],s.get('net',''),f"{s['delay_ns']:.6f}",f"{s['arrival_ns']:.6f}")
                          for s in path['steps']])
 
+    def compare_file(self):
+        path,_=QFileDialog.getOpenFileName(self,'Compare UART review','','Review (*.json)')
+        if path:
+            if Path(path).stat().st_size>16_000_000:
+                raise ValueError('Reference exceeds 16 MB.')
+            self.compare(json.loads(Path(path).read_text(encoding='utf-8')))
+
+    def compare(self,previous):
+        from .studio_timing import compare
+        rows=compare(previous,self.report,tapeout_review.CORNERS)
+        def value(x):
+            return 'Missing' if x is None else f'{x:+.5g}'
+        fill(self.delta,[(corner,value(a),value(b),value(power),flags)
+                         for corner,a,b,power,flags in rows])
+        self.tabs.setCurrentWidget(self.delta)
+        self.note.setText('Current minus reference · '+str(previous.get('commit',''))[:12]+
+            ' · Comparison is diagnostic. Reference origin and constraints require independent review. '
+            'Activate a corner to inspect the current path. No acceptance granted.')
+
+    def open_corner(self,i,column):
+        self.corners.selectRow(i)
+        if column in (1,2):
+            self.kind.setCurrentIndex(column-1)
+        self.tabs.setCurrentIndex(1)
+
+    def probe_stage(self):
+        from .studio_timing import resolve
+        i=self.steps.currentRow()
+        if i<0:
+            return
+        stage=dict(pin=self.steps.item(i,0).text(),cell=self.steps.item(i,1).text())
+        stream=self.report['checks'].get('stream',{})
+        pin,boxes=resolve(stage,self.labels,stream.get('placements_um',[]))
+        for rect in self.highlights:
+            self.scene.removeItem(rect)
+        self.highlights.clear()
+        if self.marker is not None:
+            self.scene.removeItem(self.marker)
+            self.marker=None
+        self.pins.clearSelection()
+        if pin is not None:
+            self.tabs.setCurrentIndex(2)
+            self.pins.selectRow(pin)
+            self.note.setText('Exact stream pin · '+stage['pin'])
+        elif boxes:
+            for l,b,r,t in boxes:
+                self.highlights.append(self.scene.addRect(l,-t,r-l,t-b,
+                    QPen(QColor('#ed8721'),.15),QColor('#aaee932b')))
+            self.tabs.setCurrentIndex(2)
+            self.note.setText(f"{len(boxes)} placement(s) of {stage['cell']}. "
+                              'Cell type only. This GDS inventory cannot identify the logical instance.')
+        else:
+            self.note.setText('No exact top pin or placed cell type in the captured GDS inventory.')
+
     def draw_stream(self, stream):
         self.scene.clear()
+        self.highlights=[]
         self.marker = None
         self.scene.setSceneRect(-3,-115,167,118)
         self.scene.addRect(0,-111.52,161,111.52,QPen(QColor('#6e8595'),0))
