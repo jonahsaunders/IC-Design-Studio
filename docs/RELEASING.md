@@ -15,11 +15,7 @@ including the MiM, metal-resistor and parallel-array input hashes.
 
 The [IC Design Studio repository](https://github.com/jonahsaunders/IC-Design-Studio)
 uses separate desktop, qualification and draft-release workflows. Desktop and
-qualification jobs have read-only repository permissions. The draft workflow,
-triggered by selected source changes or manual dispatch, grants contents write
-only to its final job after all seven qualification jobs succeed. Ordinary
-automatic branch previews create draft prereleases. An explicit public release
-request uses the separate publication path described below.
+qualification jobs have read-only repository permissions. The manually dispatched release workflow grants contents write only to its final job after all seven qualification jobs succeed. It stages a draft and records GitHub's reported digests. Promotion uses the same reviewed assets.
 
 ## Source and build identity
 
@@ -43,19 +39,7 @@ Use `docs/images/banner.svg` as the editable artwork source. The README screensh
 4. Build packages, inspect their contents and launch them on their target platforms. Static PE checks do not replace Windows execution. Sign Windows binaries only through the maintainer's signing infrastructure.
 5. Generate checksums over the final files. Attach validation records that match those files. Run the README link check after screenshots and docs are copied into the tree.
 
-The desktop workflow runs on manual dispatch, every pull request,
-main/experimental pushes and `v*` tags. It builds Linux and Windows artifacts and
-runs their defined acceptance tests. Review the actual workflow run before
-promoting a release. Historical embedded-Python Windows archives used a different
-route; their records do not qualify a current PyInstaller/installer asset.
-
-Desktop branch and pull-request acceptance preserves an active run and queues
-the newest update. Other branch and pull-request checks cancel obsolete runs for
-the same workflow and ref. Each reusable workflow has its own concurrency
-prefix so it cannot cancel its caller. Manual runs, version
-tags and children of **Prepare desktop release** have unique run groups; the
-release-preparation workflow keeps its existing non-cancelling policy. These
-controls reduce redundant queued work; a cancelled old run is not a pass.
+Pull requests run focused source feedback. A version bump or a commit message does not prepare a release. The desktop workflow can run by manual dispatch, as a reusable workflow or on a version tag. For release acceptance use **Prepare desktop release** with the full candidate SHA. Keep the source clean throughout the run.
 
 ## Desktop build prerequisites
 
@@ -126,9 +110,9 @@ distribution execution, corresponding-source/evidence packaging and hashes.
 
 ## Publish a reviewable release
 
-Create a **draft prerelease** for the matching preview tag. Use [UPDATE_0.23.1.md](UPDATE_0.23.1.md) as the current notes. Retain the actual hosted run and exact asset identities in the validation records. Upload application packages, matching source, optional PDK adapters, the validation record and checksums.
+Create a **draft prerelease** for the matching preview tag. Use [UPDATE_0.24.0.md](UPDATE_0.24.0.md) as the current notes. Retain the actual hosted run and exact asset identities in the validation records. Upload application packages, matching source, optional PDK adapters, the validation record and checksums.
 
-Check the rendered README, release links and download instructions in the destination repository. Only then publish the draft. Keep the engineering-preview designation until the documented platform and process gates justify a stronger status. Do not attach an archive from another version to fill an unbuilt platform slot.
+Check the rendered README, release links and download instructions in the destination repository. Follow the [promotion procedure](#public-release-preparation) after native acceptance. Keep the engineering-preview designation until the documented platform and process gates justify a stronger status. Do not attach an archive from another version to fill an unbuilt platform slot.
 
 ## Automated draft preparation
 
@@ -165,13 +149,7 @@ included in the installer byte for byte when the portable archive omits it.
 Distribution archives are hashed before extraction and checked again after the
 desktop and VGA probes; replacing an archive during execution fails acceptance.
 
-A version-file change pushed to `experimental` or `main` automatically starts
-**Prepare desktop release**. Selected probe, packaging and workflow files
-also trigger it; ordinary source edits outside the exact
-[push path list](../.github/workflows/release-preview.yml) do not. Manual dispatch
-remains available. The workflow reruns all seven qualifications for the selected
-commit. Ordinary previews create only a draft prerelease; public publication
-requires the explicit release intent below.
+Dispatch the workflow manually and select the branch whose head matches the lowercase 40-character `candidate_sha`. The immutable checkout check stops a moved ref. Follow the [candidate checklist](STUDIO_COMPLETE_RC.md) and [native acceptance](NATIVE_DESKTOP_ACCEPTANCE.md).
 
 The statistical gate must complete its 1,152-case ngspice workload, coordinator
 crash recovery and trial classifications. Draft assembly checks its commit and
@@ -182,32 +160,19 @@ one-host gate does not satisfy [two-host worker acceptance](CAMPAIGN_WORKER_ACCE
 
 ## Public release preparation
 
-For 0.23.1, publish the Windows Setup EXE and portable ZIP, Linux archive,
-corresponding platform source, validation/evidence records and final checksums
-under the canonical **`v0.23.1`** release. Use newly built 0.23.1 assets; changing
-a filename cannot qualify an older binary.
+The 0.24.0 Studio Complete workflow always leaves a draft. Rehearse on experimental. After reviewing and merging, use a new **main** candidate for publication. Preserve the original GitHub run ID and the `complete-receipt-ATTEMPT` artifact. Complete native checks before that artifact expires.
 
-Public mode requires `main` and a plain three-part version such as `0.23.1`.
-Request it through either of these paths:
+1. Configure Windows signing on a trusted build host with SignTool on PATH, an available CurrentUser code-signing certificate, `ICSTUDIO_SIGNING_THUMBPRINT` and `ICSTUDIO_TIMESTAMP_SERVER`. The workflow can pass these two non-secret repository variables to the Windows build. A hosted runner needs a separately provisioned signing identity. Never commit or upload a private key. The build verifies both the application and Setup signatures before hashing. Without configuration the build warns and remains unsigned. Document the maintainer's unsigned-preview decision and actual installation behavior before proceeding.
+2. Verify the staged Setup EXE and reconstructed Linux archive on consumer machines. Run `scripts/check_consumer_acceptance.py` as described in [native acceptance](NATIVE_DESKTOP_ACCEPTANCE.md). Check portable execution separately. Keep the evidence private as needed.
+3. From a checkout of the selected main revision, use authenticated GitHub CLI and the command below. Replace the run and commit placeholders. This command **publishes** the existing draft. It checks the retained workflow receipt, both reports, the release ID, original commit, complete upload inventory and hashes, and refuses an occupied version tag.
 
-1. Push the release commit to `main` with the exact first commit-message line
-   **`Release 0.23.1`**, matching `icstudio.__version__`. An ordinary version bump
-   or merge message does not request public publication.
-2. Manually dispatch **Prepare desktop release** on `main` with the boolean
-   **`publish_release`** input enabled. Its default is false, preserving private
-   previews for ordinary dispatches and branch pushes.
+```sh
+python scripts/studio_complete.py promote \
+  --repository jonahsaunders/IC-Design-Studio --run RUN_ID --commit FULL_MAIN_COMMIT \
+  --windows windows/desktop-acceptance.json --ubuntu ubuntu/desktop-acceptance.json
+```
 
-The workflow runs all seven same-commit gates and assembles the complete verified
-assets. `scripts/publish_prerelease.py --public` uploads them to a new
-attempt-specific draft first. After upload succeeds, it promotes that draft to
-the canonical version tag as a public, non-prerelease, latest GitHub release.
-An upload failure prevents promotion. An existing canonical release or tag is
-rejected rather than overwritten; older releases remain intact.
-
-The matching notes for this version are `docs/UPDATE_0.23.1.md`.
-Publishing a regular GitHub release does not expand the application's process or
-platform qualification: its **engineering preview** designation and remaining
-[consumer acceptance](RELEASE_FOLLOWUPS.md) limits still apply.
+If an uploaded asset changed, keep the draft private and prepare a new candidate. If tag reservation succeeded but the final edit failed, inspect the existing tag and draft before any further action. Never replace a published release.
 
 ## Large evidence archives
 
@@ -230,8 +195,7 @@ verifies every part and the entire reconstructed ZIP, fails on missing or corrup
 parts and refuses to overwrite an existing archive. The release includes full
 instructions in `EVIDENCE-REASSEMBLY.md`. Final `SHA256SUMS` cover the ordered
 manifests, parts, helper and instructions as well as the other release assets.
-An oversized application/source asset still fails preflight; only qualification
-evidence ZIPs are split, so existing package validation records stay unchanged.
+The three executed desktop files remain whole during qualification. The [delivery script](../scripts/studio_complete.py) checks the original files and their evidence, then creates a separate delivery directory. When necessary it splits each desktop at byte boundaries and re-reads the ordered parts against the tested SHA-256. Source archives and unrelated oversize files fail preflight. The final checksum list covers the actual upload set. See [multipart installation](DOWNLOADS.md#multipart-downloads-for-0240).
 
 ## VGA package evidence
 

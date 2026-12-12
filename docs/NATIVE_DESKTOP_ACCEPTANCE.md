@@ -9,8 +9,8 @@ Launch without a preinstalled
 Python or EDA toolchain. Keep the complete application directory together.
 
 From the extracted/installed application directory, run
-`.\ICDesignStudio.exe --desktop-acceptance acceptance-dev25` in PowerShell, or
-`./ICDesignStudio --desktop-acceptance acceptance-dev25` on Ubuntu. Use a fresh
+`.\ICDesignStudio.exe --desktop-acceptance acceptance-0.24.0` in PowerShell, or
+`./ICDesignStudio --desktop-acceptance acceptance-0.24.0` on Ubuntu. Use a fresh
 output directory for each OS/build/display configuration. Select the downloaded
 installer or archive in the acceptance window so its SHA-256 is retained.
 
@@ -21,6 +21,7 @@ in the notes. Screenshots and a saved project make failures reproducible.
 | Observation | Required behavior |
 |---|---|
 | Fresh install and paths with spaces | Launch and run the bundled example without preinstalled Python/EDA tools. |
+| Publisher | Check the package hash. Windows requires a note describing the publisher or the unsigned-preview decision. |
 | First design workflow | Find components, place a circuit, get a waveform, save, close and reopen. |
 | 100%, 150%, 200% scaling | Controls, labels, focus indicators and symbol previews remain usable. Restart between OS scale configurations where required. |
 | Mixed display scaling | Move the main and floating windows between differently scaled monitors; resize all edges and four corners. |
@@ -29,7 +30,7 @@ in the notes. Screenshots and a saved project make failures reproducible.
 | Interrupted work | Cancel a long simulation, run another, restart after interruption, and inspect the last durable design and unsent review draft. |
 | Upgrade and accessibility | Upgrade from the prior candidate, preserve projects/settings, and use keyboard navigation and a screen reader on principal controls. |
 
-Click **Save acceptance evidence**. The JSON distinguishes the automatic result
+Run the [five Studio Complete journeys](STUDIO_COMPLETE_RC.md#five-acceptance-tasks) on both platforms. Select the reconstructed Windows Setup EXE or Linux tar archive. Test the portable archive in its own session. Record any signing or installation warning. Click **Save acceptance evidence**. The JSON distinguishes the automatic result
 from each operator observation. Overall success requires an identified package,
 a frozen build with an exact clean source commit, passing automatic checks and
 all observations marked passed. `Not run`, `Blocked`, source-only execution and
@@ -55,5 +56,5 @@ and physical-network acceptance requirements.
 Automated hosted runs cannot supply physical Windows/Ubuntu or mixed-monitor
 observations. The corresponding [Windows](https://github.com/jonahsaunders/IC-Design-Studio/issues/8)
 and [Ubuntu](https://github.com/jonahsaunders/IC-Design-Studio/issues/9) acceptance
-issues remain open until actual records are attached. A hosted Windows Server
+issues are historical references. Only matching observations qualify a candidate. A hosted Windows Server
 probe and Linux offscreen/Xvfb execution remain distinct evidence.

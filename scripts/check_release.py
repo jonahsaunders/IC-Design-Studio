@@ -46,6 +46,10 @@ def main():
         require_release_notes(__version__)
     except ValueError as exc:
         errors.append(str(exc))
+    for name in ('docs/INDEX.md', 'docs/DOWNLOADS.md', 'docs/RELEASE_STATUS.md', 'docs/CAPABILITIES.md'):
+        content = (ROOT / name).read_text(encoding='utf-8')
+        if __version__ not in content or 'Studio Complete' not in content:
+            errors.append(name + ': update the Studio Complete candidate version.')
     tag = os.environ.get('GITHUB_REF', '')
     if tag.startswith('refs/tags/v') and tag != 'refs/tags/v' + __version__:
         errors.append('Release tag differs from application version: ' + tag)

@@ -26067,8 +26067,8 @@
       "path": "docs/validation/gf180-fill-closure-2026-10-09.json",
       "sha256": "e11e1a23ccaa8c9c7ec1133587da95375286b2f2536f939572ef4b786f5a7be7",
       "historical_source_snapshot": {
-        "path": "docs/validation/desktop-review-retained-source-2026-12-11/chunk4-manifest.json",
-        "sha256": "12524196b2f454ef977fb3cd742925c68605e5dee26289c1c15e7d709369367e"
+        "path": "docs/validation/studio-complete-retained-source-2026-12-12/chunk4-manifest.json",
+        "sha256": "129ef96478883f3eaec1b747942d36e595fcb3d6ccf03e13dbba6ccf8feb14ed"
       }
     },
     "5": {

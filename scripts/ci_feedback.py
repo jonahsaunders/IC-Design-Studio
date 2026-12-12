@@ -25,7 +25,7 @@ UNIT_MODULES = (
     'test_analog.AnalogTests.test_capabilities_do_not_trust_catalog_or_metadata',
     'test_digital_bundle', 'test_digital_runtime', 'test_digital_rc', 'test_tapeout', 'test_tapeout_review',
     'test_desktop_resources', 'test_sky130_retained_catalog', 'test_digital_platforms',
-    'test_release_acceptance', 'test_release_evidence', 'test_release_intent',
+    'test_release_acceptance', 'test_studio_complete', 'test_complete_desktop', 'test_release_evidence', 'test_release_intent',
     'test_pdk_qualification_matrix', 'test_ihp_hv_mos_layouts', 'test_mos_grouping', 'test_sky130_li_linked', 'test_sky130_li_array_dynamic',
     'test_ihp_resistor_via_class', 'test_ihp_resistor_via_auditor', 'test_ihp_resistor_editor', 'test_ihp_guard_vias',
     'test_ihp_pmos_measured_reference', 'test_ihp_pmos_measured_reference_v2', 'test_ihp_pmos_measured_v3_readback', 'test_ihp_tap_linked', 'test_ihp_guard_corner_safe',

@@ -6,10 +6,6 @@ on:
         description: Full 40-character commit of the selected main or experimental branch
         type: string
         required: true
-      publish_release:
-        description: Publish the qualified main version with Windows and Linux downloads
-        type: boolean
-        default: false
 permissions:
   contents: read
 concurrency:
@@ -18,8 +14,6 @@ concurrency:
 jobs:
   mode:
     runs-on: ubuntu-24.04
-    outputs:
-      public: ${{ steps.intent.outputs.public }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -27,8 +21,7 @@ jobs:
           python-version: '3.12'
       - name: Verify immutable acceptance candidate
         run: python scripts/ci_candidate.py
-      - name: Select draft or explicitly requested public release
-        id: intent
+      - name: Confirm draft-only preparation
         run: python scripts/release_intent.py
   desktop:
     needs: mode
@@ -68,6 +61,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Install the pinned evidence reader before assembling either platform
+        run: |
+          python -m pip install klayout==0.30.5
+          python -c "import klayout.db"
       - uses: actions/download-artifact@v4
         with:
           pattern: release-*
@@ -110,20 +107,15 @@ jobs:
           RELEASE_COMMIT: ${{ github.sha }}
           RELEASE_RUN: ${{ github.run_id }}
         run: python scripts/release_evidence.py package --commit "$RELEASE_COMMIT" --run-id "$RELEASE_RUN"
-      - name: Create a reviewable draft prerelease
-        if: needs.mode.outputs.public != 'true'
+      - name: Stage Studio Complete and compare every uploaded digest
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_COMMIT: ${{ github.sha }}
-          RELEASE_BRANCH: ${{ github.ref_name }}
-        run: python scripts/publish_prerelease.py --directory release
-      - name: Publish verified Windows and Linux release downloads
-        if: needs.mode.outputs.public == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_COMMIT: ${{ github.sha }}
-          RELEASE_BRANCH: ${{ github.ref_name }}
-        run: python scripts/publish_prerelease.py --directory release --public
+        run: python scripts/studio_complete.py stage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: complete-receipt-${{ github.run_attempt }}
+          path: candidate.json
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:

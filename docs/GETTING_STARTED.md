@@ -1,19 +1,20 @@
 # Your first circuit
 
-## Bring your own open design
-
-For a larger example after the gallery, follow [real-project import](OPEN_PROJECTS.md).
-It covers a hierarchical SKY130 detector, layout attachment, saved native files,
-reproducible simulation and explicit LVS findings. Start with the included
-examples below if you are still configuring your simulator.
-
-Open IC Design Studio and choose **Your first waveform** from the startup gallery. Choose **Open a copy**, then press **F5**. This small RC circuit uses the included educational solver; it needs no external engine or PDK.
+Open **File → Start here / example gallery**. In Studio Complete 0.24.0 choose **Run my first waveform**. You can also select **Your first waveform → Open a copy** and press **F5**. This circuit uses the built-in solver. No PDK, network or WSL setup is needed. The gallery includes a 75-second offline tour.
 
 ## Read the result
 
 The Results window opens after the run. Select **Waveforms**, enable the output trace and use the plot's marker controls to inspect time and voltage. **Markers…** lets you edit exact coordinates and threshold comparisons. Use **Fit plot** if you lose the trace while zooming.
 
 Press **Ctrl+S** and choose a project filename. Opening from the gallery gives your copy a new project identity so its saved results stay separate from other copies.
+
+## Double the resistance
+
+1. In Waveforms, place a marker at 12 µs on **vout**. The 1.8 V input rises at 2 µs. The 10 kΩ resistor and 1 nF capacitor have a 10 µs time constant. The output should be near **1.14 V**.
+2. Select **R1**, change its value to **20k**, apply and press **F5**. The same marker should now read about **0.72 V**. A larger resistance slows charging.
+3. Compare both traces in [Project overview](PROJECT_OVERVIEW.md). Check that the earlier run retains its original values. Save, close and reopen the file. Confirm that R1 is still 20k.
+
+For a larger example, [import a hierarchical SKY130 design](OPEN_PROJECTS.md) and inspect its layout and LVS findings.
 
 ## Make the workspace comfortable
 

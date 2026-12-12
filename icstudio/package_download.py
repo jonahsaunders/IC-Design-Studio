@@ -1,4 +1,4 @@
-"""Download a desktop release into a user-selected file, including split Linux packages."""
+"""Download a desktop release into a user-selected file, including multipart Windows and Linux packages."""
 import hashlib
 import json
 from pathlib import Path
@@ -21,31 +21,35 @@ METADATA = f'https://api.github.com/repos/{REPO}/releases/tags/v{__version__}'
 
 def packages(release, windows):
     prefix = 'IC-Design-Studio-' + __version__ + '-'
-    choices = {}
-    parts = {}
+    choices, groups = {}, {}
+    allowed = ('Windows-x64-Setup.exe', 'Windows-x64-Portable.zip') if windows else ('Linux-x86_64.tar.gz',)
     for asset in release.get('assets', []):
         name = asset['name']
-        if not name.startswith(prefix) or not name.isascii():
+        if asset.get('browser_download_url') != RELEASE + '/download/v' + __version__ + '/' + name:
+            continue
+        if not name.startswith(prefix):
             continue
         suffix = name[len(prefix):]
-        url = RELEASE + '/download/v' + __version__ + '/' + name
-        if asset.get('browser_download_url') != url:
+        if suffix in allowed:
+            choices[name] = [asset]
             continue
-        if windows and suffix in ('Windows-x64-Setup.exe', 'Windows-x64-Portable.zip'):
-            choices[name] = [asset]
-        elif not windows and suffix == 'Linux-x86_64.tar.gz':
-            choices[name] = [asset]
-        elif not windows and re.fullmatch(r'Linux-x86_64\.tar\.gz\.part[0-9]{3}', suffix):
-            parts[int(suffix[-3:])] = asset
-    if len(parts) >= 2 and sorted(parts) == list(range(1, max(parts) + 1)):
-        choices.setdefault(prefix+'Linux-x86_64.tar.gz', [parts[i] for i in sorted(parts)])
+        match = re.fullmatch(r'(.+)\.part([0-9]{3})', suffix)
+        if match and match[1] in allowed:
+            parts = groups.setdefault(prefix + match[1], {})
+            index = int(match[2])
+            if index in parts:
+                raise ValueError('Duplicate desktop part.')
+            parts[index] = asset
+    for name, parts in groups.items():
+        if len(parts) >= 2 and sorted(parts) == list(range(1, len(parts) + 1)):
+            choices.setdefault(name, [parts[i] for i in sorted(parts)])
     return choices
 
 
 class DownloadDialog(QDialog):
     def __init__(self, parent):
         super().__init__(parent)
-        self.setWindowTitle('Download desktop tools')
+        self.setWindowTitle('Download Studio Complete')
         self.resize(520, 180)
         self.network = QNetworkAccessManager(self)
         self.reply = self.output = None
@@ -88,7 +92,7 @@ class DownloadDialog(QDialog):
         self.action.setEnabled(False)
         self.bar.setRange(0, 0)
         self.status.setText('Finding desktop packages…')
-        self.archive_digest = None
+        self.archive_digests = {}
         self.read_json(METADATA, self.found_release)
 
     def read_json(self, url, callback, digest=None):
@@ -116,12 +120,14 @@ class DownloadDialog(QDialog):
         callback, self.json_callback = self.json_callback, None
         try:
             if reply.error() != QNetworkReply.NoError:
+                if reply.attribute(QNetworkRequest.HttpStatusCodeAttribute) == 404 and reply.url().toString() == METADATA:
+                    raise ValueError(f'No public download for {__version__} yet. Use Release page to see published versions.')
                 raise ValueError(reply.errorString())
             self.json_data.extend(bytes(reply.readAll()))
             if self.json_digest and 'sha256:'+hashlib.sha256(self.json_data).hexdigest() != self.json_digest:
                 raise ValueError('The release manifest checksum does not match.')
             callback(json.loads(self.json_data))
-        except (ValueError, TypeError, KeyError) as exc:
+        except (ValueError, TypeError, KeyError, AttributeError) as exc:
             self.options = {}
             self.fail('Could not load the release. ' + str(exc))
 
@@ -131,26 +137,42 @@ class DownloadDialog(QDialog):
         self.options = packages(release, sys.platform == 'win32')
         if not self.options:
             raise ValueError('No desktop package for this system in the release.')
+        self.pending_manifests = []
         for name, assets in self.options.items():
+            for asset in assets:
+                if not re.fullmatch(r'sha256:[0-9a-f]{64}', asset.get('digest') or ''):
+                    raise ValueError('Missing or invalid package checksum for ' + asset['name'])
+                if type(asset.get('size')) is not int or asset['size'] <= 0:
+                    raise ValueError('Missing or invalid package size for ' + asset['name'])
             if len(assets) > 1:
-                url = RELEASE+'/download/v'+__version__+'/'+name+'.parts.json'
-                manifest = next((a for a in release['assets'] if a['browser_download_url']==url), None)
+                url = RELEASE + '/download/v' + __version__ + '/' + name + '.parts.json'
+                manifest = next((a for a in release['assets'] if a['browser_download_url'] == url), None)
                 if not manifest:
                     raise ValueError('The split archive manifest is missing.')
-                self.read_json(url, self.check_manifest, manifest.get('digest'))
-                return
-        self.show_choices()
+                if not re.fullmatch(r'sha256:[0-9a-f]{64}', manifest.get('digest') or ''):
+                    raise ValueError('Missing or invalid release manifest checksum.')
+                self.pending_manifests.append((name, url, manifest['digest']))
+        self.next_manifest()
+
+    def next_manifest(self):
+        if not self.pending_manifests:
+            self.show_choices()
+            return
+        self.manifest_name, url, digest = self.pending_manifests.pop()
+        self.read_json(url, self.check_manifest, digest)
 
     def check_manifest(self, manifest):
-        name, assets = next(iter(self.options.items()))
+        name = self.manifest_name
+        assets = self.options[name]
         parts = [dict(name=a['name'], bytes=a['size'], sha256=a['digest'].removeprefix('sha256:')) for a in assets]
         archive = manifest['archive']
-        if (manifest['format']!='split-tar-gz' or manifest['schema']!=1 or manifest['parts']!=parts
-                or archive['name']!=name or archive['bytes']!=sum(a['size'] for a in assets)
-                or not re.fullmatch('[0-9a-f]{64}',archive['sha256'])):
+        expected = 'split-tar-gz' if name.endswith('.tar.gz') else 'split-desktop'
+        if (manifest['format'] != expected or manifest['schema'] != 1 or manifest['parts'] != parts
+                or archive['name'] != name or archive['bytes'] != sum(a['size'] for a in assets)
+                or not re.fullmatch('[0-9a-f]{64}', archive['sha256'])):
             raise ValueError('The release archive and its parts do not match.')
-        self.archive_digest = archive['sha256']
-        self.show_choices()
+        self.archive_digests[name] = archive['sha256']
+        self.next_manifest()
 
     def show_choices(self):
         self.choice.clear()
@@ -187,6 +209,7 @@ class DownloadDialog(QDialog):
         self.total = sum(a['size'] for a in self.options[name])
         self.received = 0
         self.rate = ProgressRate()
+        self.archive_digest = self.archive_digests.get(name)
         self.archive_hash = hashlib.sha256() if self.archive_digest else None
         self.choice.setEnabled(False)
         self.action.setEnabled(False)
@@ -250,7 +273,7 @@ class DownloadDialog(QDialog):
             self.fail(reply.errorString())
         elif self.received - self.part_start != self.asset['size']:
             self.fail('The package transfer was incomplete.')
-        elif self.asset.get('digest') and self.asset['digest'] != 'sha256:' + self.part_hash.hexdigest():
+        elif self.asset['digest'] != 'sha256:' + self.part_hash.hexdigest():
             self.fail('The package checksum does not match the release.')
         else:
             self.next_part()

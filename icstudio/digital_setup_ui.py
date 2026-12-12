@@ -32,6 +32,10 @@ class DigitalSetupDialog(QDialog):
         note=QLabel('Studio includes tools for simulation, synthesis and chip layout, with digital platforms listed in the package. '
                     'First setup takes several minutes and several GB of disk space. You can keep editing while it runs.')
         note.setWordWrap(True); layout.addWidget(note)
+        self.storage = QLabel()
+        self.storage.setWordWrap(True)
+        self.storage.setAccessibleName('Included tools disk space and system requirements')
+        layout.addWidget(self.storage)
         if physical:
             title.setText('Physical verification tools')
             note.setText('Set up the included Magic, Netgen and ngspice tools. Windows uses Studio’s private Linux environment. Your project must provide matching, locked PDK files. Setup is shared with the digital tools.')
@@ -94,6 +98,16 @@ class DigitalSetupDialog(QDialog):
                 info={'state':'error','reason':'package_missing','message':'This tool package has no physical engines. Install the current complete desktop package.'}
             elif info['state']=='ready':
                 info={**info,'message':'Ready · Magic, Netgen and ngspice passed positive and negative installation checks.'}
+        space = digital_runtime.setup_space() if not custom and info['state'] != 'ready' else None
+        detail = []
+        if not custom and os.name == 'nt' and info['state'] != 'ready':
+            detail.append('Digital and physical tools use a private WSL 2 distribution. Windows may require a restart. The RC example runs without WSL.')
+        if space:
+            detail.append(f"Runtime files occupy {space['unpacked']/2**30:.1f} GiB before filesystem overhead. "
+                          f"{space['free']/2**30:.1f} GiB free on the setup drive. Allow extra space for projects and results.")
+            self.storage.setToolTip(space['target'])
+        self.storage.setText(' '.join(detail))
+        self.storage.setVisible(bool(detail))
         if not self.process:
             self.status.setText('Using custom tools. Configure your executable paths below; other tools are discovered on PATH.' if custom else info['message'])
         available=info['state']!='unavailable' and info.get('reason')!='package_missing'
@@ -112,6 +126,18 @@ class DigitalSetupDialog(QDialog):
         manager=getattr(self.parent(),'run_manager',None)
         if manager and manager.busy:
             self.status.setText('Finish or stop the active jobs before verifying the runtime.'); return
+        space = digital_runtime.setup_space()
+        if space and space['free'] < space['unpacked'] and digital_runtime.status()['state'] == 'setup':
+            # Re-use an existing runtime when merely checking or repairing it.
+            try:
+                data = digital_runtime.manifest()
+                existing = Path(digital_runtime.location(data)['root']) / 'opt/icstudio/runtime.json'
+            except (OSError, KeyError, TypeError, ValueError):
+                existing = None
+            if existing is not None and not existing.is_file():
+                self.refresh()
+                self.status.setText('Free space on the setup drive and retry. You can keep using the built-in RC solver.')
+                return
         self.cancel_requested=False
         self.buffer=''; self.log.clear(); self.status.setText('Preparing the included tools…'); self.progress.show()
         self.setup_event={}; self.started=time.monotonic(); self.progress.setRange(0,0)

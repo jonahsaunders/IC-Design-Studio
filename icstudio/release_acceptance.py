@@ -3,7 +3,13 @@ import re
 
 TASKS = {
     'install': 'Clean install and launch without a preinstalled EDA toolchain; use a path containing spaces',
+    'publisher': 'Verify the package hash against the release record. On Windows, record the installer publisher or unsigned warning and the signing decision in Notes.',
     'first_design': 'Place components, obtain a waveform, save, close and reopen the project',
+    'waveform_compare': 'Run my first waveform offline. Change R1 from 10k to 20k. Compare vout at 12 us, save and reopen. Check both run identities.',
+    'analog': 'Use the SKY130 two-stage amplifier. Compare M1/M2, run the extracted plan and reopen the evidence. Check that an edit invalidates the old pass.',
+    'digital': 'Run the UART example, implement it on SKY130 HD and inspect routed layout, setup and hold. Confirm missing handoff evidence blocks export.',
+    'physical': 'In a copy of the inverter layout, introduce a spacing error. Locate the violation, undo, rerun the same deck and confirm the error clears.',
+    'student': 'Finish a Student Hub lesson. Quit, relaunch, and confirm that progress and the project are preserved.',
     'scaling': 'Check 100%, 150% and 200% display scaling, keyboard focus and control readability',
     'mixed_monitors': 'Move floating windows between differently scaled monitors; resize every edge and corner',
     'monitor_recovery': 'Save the window arrangement, disconnect a monitor, restart and recover reachable windows',
@@ -44,6 +50,9 @@ def blockers(report, commit=None, package_sha256=None, platform=None):
     if len(rows) != len(TASKS) or {r.get('id') for r in rows} != set(TASKS):
         reasons.append('All required observations must be retained exactly once.')
     for row in rows:
+        if (row.get('id') == 'publisher' and report.get('consumer_platform') == 'windows'
+                and not str(row.get('notes') or '').strip()):
+            reasons.append('Record the Windows publisher or unsigned-preview decision in Notes.')
         if row.get('status') != 'Passed':
             reasons.append(str(row.get('id', 'Unknown observation'))+': '+str(row.get('status', 'Not run')))
     return reasons

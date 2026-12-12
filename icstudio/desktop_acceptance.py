@@ -48,7 +48,7 @@ def main(output):
     for i,task in enumerate(tasks):
         item=QTableWidgetItem(task);item.setFlags(item.flags()&~Qt.ItemIsEditable);table.setItem(i,0,item)
         status=QComboBox();status.addItems(['Not run','Passed','Failed','Blocked']);status.setAccessibleName(task+' result');table.setCellWidget(i,1,status)
-        notes=QLineEdit();notes.setAccessibleName(task+' notes');table.setCellWidget(i,2,notes);table.setRowHeight(i,62);fields.append((status,notes))
+        notes=QLineEdit();notes.setAccessibleName(task+' notes');table.setCellWidget(i,2,notes);table.setRowHeight(i,96);fields.append((status,notes))
     save=QPushButton('Save acceptance evidence');layout.addWidget(save)
     def save_report():
         report['observations']=[dict(id=key,task=task,status=status.currentText(),notes=notes.text()) for (key,task),(status,notes) in zip(TASKS.items(),fields)]
@@ -60,10 +60,16 @@ def main(output):
         report['status']='passed' if complete else 'failed' if 'Failed' in statuses or report.get('automated',{}).get('status')=='failed' else 'pending'
         atomic_write(out/'desktop-acceptance.json',json.dumps(report,indent=2))
         w.grab().save(str(out/'native-desktop.png'));dialog.grab().save(str(out/'observations.png'))
-        note.setText('Evidence saved to '+str(out)+'. Overall status: '+report['status'])
+        hint = ' ' + report['blockers'][0] if report['blockers'] else ''
+        note.setText('Evidence saved to '+str(out)+'. Overall status: '+report['status']+hint)
     save.clicked.connect(save_report)
     def automated():
-        try:report['automated']={**run(w,out),'status':'passed'}
+        try:
+            from .first_waveform import exercise
+            from .getting_started import resource_root
+            from .model import load_project
+            rc = exercise(load_project(resource_root() / 'examples' / 'rc.icproj'))
+            report['automated'] = {**run(w, out), 'first_waveform': rc, 'status': 'passed'}
         except Exception:report['automated']=dict(status='failed',error=traceback.format_exc())
         save_report();dialog.show();dialog.raise_()
     QTimer.singleShot(150,automated)

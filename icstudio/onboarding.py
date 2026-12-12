@@ -120,8 +120,27 @@ class OnboardingMixin:
             return existing
         dlg = QDialog(self); dlg.setWindowTitle('Start here · IC Design Studio'); dlg.resize(1080, 740)
         outer = QVBoxLayout(dlg); outer.setContentsMargins(24, 20, 24, 20)
-        outer.addWidget(label('From first circuit to a reusable design.', True))
-        outer.addWidget(label('Choose a short example. Each opens as an independent copy with its analysis already configured.'))
+        outer.addWidget(label('Studio Complete  ·  Start with a waveform', True))
+        outer.addWidget(label('Run the RC example offline with the built-in solver. Each example opens as a separate copy.'))
+        quick = QHBoxLayout()
+        outer.addLayout(quick)
+        dlg.first_wave = QPushButton('Run my first waveform')
+        dlg.first_wave.setProperty('role', 'primary')
+        dlg.first_wave.setToolTip('Open a fresh RC circuit and run its saved transient analysis')
+        def first_wave():
+            entry = next(record for record in examples() if record['id'] == 'rc')
+            if self.open_gallery_example(entry):
+                self.quick_run()
+        dlg.first_wave.clicked.connect(lambda: self.guard(first_wave))
+        quick.addWidget(dlg.first_wave)
+        dlg.tour = QPushButton('75-second tour')
+        from .studio_tour import show_tour
+        dlg.tour.clicked.connect(lambda: self.guard(lambda: show_tour(dlg)))
+        quick.addWidget(dlg.tour)
+        limits = QPushButton('Included tools and limits')
+        limits.clicked.connect(lambda: self.open_editor_doc('CAPABILITIES.md'))
+        quick.addWidget(limits)
+        quick.addStretch()
         actions = QHBoxLayout(); outer.addLayout(actions)
         for title, fn in [('New project…', self.new_project), ('Open project…', self.open_project),
                           ('Import Xschem…', self.migrate_xschem_file), ('Set up a PDK…', self.pdk_manager)]:
@@ -150,7 +169,7 @@ class OnboardingMixin:
                                 '\n\n**Try it**\n\n' + '\n'.join(f'{i}. {s}' for i, s in enumerate(entry['steps'], 1))+
                                 '\n\n'+markdown(entry.get('qualification')))
             needs = entry['engine'] == 'ngspice'
-            available = find_ngspice(self.settings.value('engine/ngspice', ''))
+            available = needs and find_ngspice(self.settings.value('engine/ngspice', ''))
             engine_status.setText('Requires local ngspice, iverilog and vvp · opens Mixed-signal experiment' if entry['engine']=='mixed_signal' else ('ngspice found · no external PDK needed' if available else 'ngspice needed · open Engine setup to select it') if needs else
                                   ('Ready to explore · no simulator needed' if entry['engine'] == 'none' else 'Ready to run · included educational solver'))
         def fill(text=''):

@@ -1,5 +1,35 @@
 # Chunks 1–12: progress and forecast
 
+## December 12, 2026 — Studio Complete 0.24.0 preparation
+
+Baseline `7c1541a47e0fa3e5de292cac793a6d82ddfc3587` on experimental.
+The [candidate checklist](STUDIO_COMPLETE_RC.md) covers a single desktop
+edition. The [release guide](RELEASING.md) describes whole-package validation,
+multipart delivery, review and promotion. The RC teaching example at 12 µs
+measured 1.14436 V with 10 kΩ and 0.71637 V after saving and reopening the
+20 kΩ variant in Windows Python 3.12. The original document digest was unchanged.
+These are source measurements. Initial [PR feedback](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48984491053)
+identified two desktop acceptance modules still referenced by the original
+GF180 density record. The [updated historical manifest](validation/studio-complete-retained-source-2026-12-12/chunk4-manifest.json)
+preserves both original files with their recorded hashes and retains the previous snapshot.
+
+At `4064af797ecc6f9304d90c21bbda84fb3fc0e6bf`, the offscreen source
+gallery ran the built-in RC worker in [0.27 s on Windows Server](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48984999804/job/150666420072)
+and [0.21 s on Ubuntu](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48984999804/job/150666420285).
+Timing starts with the gallery action and excludes launch, installation and human interaction.
+The [Windows and Ubuntu source checks](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48984999804)
+passed after retaining the historical modules. A separate local transport check
+reconstructed a synthetic 2,163,544,137-byte file from three pieces with the
+original SHA-256. Corrupt and missing pieces were rejected. This checks the
+previous Linux archive size, without claiming a new package was built.
+
+The candidate still needs all seven hosted gates,
+native Windows and Ubuntu observations, a signing decision, and retained
+post-upload digests. No production, physical LAN/VPN or shuttle acceptance
+was added. The SKY 26e UART remains the lead handoff. Chunk 7 remains estimated
+at 74% with low confidence (55–82%). All other chunk estimates and the process
+matrix carry forward unchanged. Chunk 12 is pending.
+
 ## December 11, 2026 — Integrated project overview and desktop extraction
 
 The lead handoff remains the one-tile SKY 26e SKY130A HD UART.

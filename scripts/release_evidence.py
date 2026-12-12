@@ -73,7 +73,19 @@ def checksum(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
+def qualified_files(directory, version):
+    # Qualification addresses whole files. Only the transport layer can split
+    # the three executed desktops. All other files must already fit.
+    desktop = {f'IC-Design-Studio-{version}-' + suffix for suffix in
+               ('Windows-x64-Setup.exe', 'Windows-x64-Portable.zip', 'Linux-x86_64.tar.gz')}
+    return _files(directory, GITHUB_ASSET_LIMIT, desktop)
+
+
 def preflight_assets(directory, limit=GITHUB_ASSET_LIMIT):
+    return _files(directory, limit, set())
+
+
+def _files(directory, limit, deferred):
     """Return the upload files, refusing an empty set or any oversized asset."""
     directory = Path(directory)
     if not directory.is_dir():
@@ -85,7 +97,7 @@ def preflight_assets(directory, limit=GITHUB_ASSET_LIMIT):
         if not path.is_file() or path.is_symlink():
             raise ValueError(f'Release assets must be regular files: {path.name}')
         size = path.stat().st_size
-        if size >= limit:
+        if size >= limit and path.name not in deferred:
             raise ValueError(f'Release asset {path.name} is {size} bytes; must be less than {limit} bytes')
     return files
 
@@ -139,15 +151,24 @@ def _validate_record(record, name):
 
 
 def reassemble(manifest_path, output_directory):
-    """Verify every ordered part and whole ZIP before making the result available."""
+    """Verify every ordered part and the whole file before making the result available."""
     manifest_path, output_directory = Path(manifest_path), Path(output_directory)
     manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
-    if not isinstance(manifest, dict) or manifest.get('schema') != 1 or manifest.get('format') != 'split-zip':
+    if not isinstance(manifest, dict) or manifest.get('schema') != 1:
         raise ValueError('Unsupported evidence manifest')
     archive, parts = manifest.get('archive'), manifest.get('parts')
     name = archive.get('name') if isinstance(archive, dict) else None
-    if not isinstance(name, str) or '/' in name or '\\' in name or not name.endswith('.zip'):
+    if not isinstance(name, str) or '/' in name or '\\' in name or ':' in name:
         raise ValueError('Invalid archive filename in evidence manifest')
+    if manifest.get('format') == 'split-zip':
+        if not name.endswith('.zip'):
+            raise ValueError('Unsupported evidence manifest')
+    else:
+        if not re.fullmatch(r'IC-Design-Studio-[0-9][A-Za-z0-9.-]*-(Linux-x86_64\.tar\.gz|Windows-x64-(Setup\.exe|Portable\.zip))', name):
+            raise ValueError('Unsupported package name')
+        expected = 'split-tar-gz' if name.endswith('.tar.gz') else 'split-desktop'
+        if manifest.get('format') != expected or manifest_path.name != name + '.parts.json':
+            raise ValueError('Unsupported desktop manifest')
     _validate_record(archive, name)
     if not isinstance(parts, list) or len(parts) < 2:
         raise ValueError('Evidence manifest must contain at least two ordered parts')
@@ -224,10 +245,10 @@ def complete_evidence(build, release, commit, run_id, part_bytes=PART_BYTES):
         'the parts, manifests, these instructions and the reassembly helper. '
         'Verify these downloaded assets against that checksum file before reassembly.\n', encoding='utf-8')
     sums_path = release / f'SHA256SUMS-{__version__}.txt'
-    files = preflight_assets(release)
+    files = qualified_files(release, __version__)
     sums_path.write_text(''.join(checksum(path) + '  ' + path.name + '\n'
                                 for path in files if path != sums_path), encoding='utf-8')
-    return preflight_assets(release)
+    return qualified_files(release, __version__)
 
 
 def main():
@@ -238,7 +259,7 @@ def main():
     package.add_argument('--release', type=Path, default=Path('release'))
     package.add_argument('--commit', required=True)
     package.add_argument('--run-id', required=True)
-    restore = commands.add_parser('reassemble', help='Verify and reassemble a split evidence ZIP')
+    restore = commands.add_parser('reassemble', help='Verify and reassemble a split desktop or evidence file')
     restore.add_argument('manifest', type=Path)
     restore.add_argument('--output', type=Path, default=Path('.'))
     args = parser.parse_args()
