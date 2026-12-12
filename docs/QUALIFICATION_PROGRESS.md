@@ -1,5 +1,20 @@
 # Chunks 1–12: progress and forecast
 
+## December 12, 2026 — Studio Complete candidate qualification
+
+[Draft qualification run 48988743659](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48988743659)
+selected experimental commit `af8f3b7d9c4a60f72cae6287fa27f7afe6e3c7ef` after
+[PR #108](https://github.com/jonahsaunders/IC-Design-Studio/pull/108).
+The [source desktop and contract checks](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48987803332)
+passed on that merge. The release run found a [current probe mismatch](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48988743659/job/150678381965)
+in GF180 bandgap verification and [missing settings](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48988743659/job/150678429359)
+in the campaign GUI fixture. Test the six analyses against Xschem, repeat the
+GUI cases with an isolated settings file and run the 1,152-case campaign with
+coordinator recovery. Only a new, complete seven-gate run on a corrected
+commit can qualify that candidate. No installation, process or downstream
+acceptance follows from a targeted rerun. Chunk 7 remains an engineering
+estimate of 74% with low confidence (55–82%). Chunk 12 remains pending.
+
 ## December 12, 2026 — Studio Complete 0.24.0 preparation
 
 Baseline `7c1541a47e0fa3e5de292cac793a6d82ddfc3587` on experimental.

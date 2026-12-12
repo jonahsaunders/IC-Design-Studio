@@ -59,11 +59,31 @@ class BandgapCompatibilityTests(unittest.TestCase):
             override=next(x for c in edited['candidate']['cells'] for x in c['devices'] if x['id']==d['id'])
             self.assertEqual(parameter_values(binding,override)['ad'],9e-12)
 
+    def test_raw_probe_names_and_current_units(self):
+        from array import array
+        from scripts.verify_bandgap_compatibility import CASES, case_plots, summary
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name, kind, n in CASES:
+                title = {'tran':'Transient', 'ac':'AC', 'dc':'DC'}[kind]
+                variables = ['time','v(vref)','v(avdd)','v(v1)','v(v2)','i(vsense)','vdd#branch']
+                header = (f'Plotname: {title} Analysis\nFlags: real\nNo. Variables: 7\nNo. Points: {n}\nVariables:\n'
+                          + ''.join(f'{i} {var} voltage\n' for i, var in enumerate(variables))+'Binary:\n')
+                values = array('d', (v for i in range(n) for v in (float(i),1.2,5.,.5,.7,-2e-9,-3e-6)))
+                (root / f'quick-{name}.raw').write_bytes(header.encode()+values.tobytes())
+            result = summary(case_plots(root))
+            self.assertAlmostEqual(result['startup_iref_na'],2.)
+            self.assertAlmostEqual(result['startup_idd_ua'],3.)
+            first = root/'quick-startup.raw'
+            first.write_bytes(first.read_bytes().replace(b'i(vsense)', b'i(vother)'))
+            with self.assertRaisesRegex(AssertionError, 'unexpected probes'):
+                case_plots(root)
+
     def test_comparison_rejects_voltage_current_and_phase_changes(self):
         from scripts.verify_bandgap_compatibility import compare,CASES
-        reference={name:{'x':[1.,2.],'traces':{'vref':[1.,1.]},'currents':{'i(vdd)':[1e-5,1e-5]},
-                          'phase':{'vref':[0.,0.]},'current_phase':{'i(vdd)':[0.,0.]}} for name,_,_ in CASES}
+        reference={name:{'x':[1.,2.],'traces':{'vref':[1.,1.]},'currents':{'vdd':[1e-5,1e-5]},
+                          'phase':{'vref':[0.,0.]},'current_phase':{'vdd':[0.,0.]}} for name,_,_ in CASES}
         self.assertTrue(compare(reference,clone(reference))['passed'])
-        for case,group,signal,value in [('startup','traces','vref',1.1),('dc-25C','currents','i(vdd)',2e-5),('psrr','phase','vref',15.)]:
+        for case,group,signal,value in [('startup','traces','vref',1.1),('dc-25C','currents','vdd',2e-5),('psrr','phase','vref',15.)]:
             changed=clone(reference);changed[case][group][signal][1]=value
             self.assertFalse(compare(reference,changed)['passed'])

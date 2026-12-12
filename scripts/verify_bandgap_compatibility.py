@@ -43,8 +43,9 @@ def case_plots(directory):
         if plot['plot_kind']!=kind:raise AssertionError(name+': wrong analysis type')
         if (len(plot['x'])<points if kind=='tran' else len(plot['x'])!=points):
             raise AssertionError(name+': incomplete waveform')
-        if set(plot['traces'])!={'vref','avdd','v1','v2'} or set(plot['currents'])!={'i(vsense)','i(vdd)'}:
-            raise AssertionError(name+': missing voltage or current probes: '+str(list(plot['currents'])))
+        # read_plot indexes both i(source) and source#branch by the source name.
+        if set(plot['traces'])!={'vref','avdd','v1','v2'} or set(plot['currents'])!={'vsense','vdd'}:
+            raise AssertionError(f"{name}: unexpected probes {list(plot['traces'])}, {list(plot['currents'])}")
         result[name]=plot
     return result
 
@@ -120,8 +121,8 @@ def summary(plots):
     startup=plots['startup'];psrr=plots['psrr'];zout=plots['zout']
     return {'startup_vref_v':startup['traces']['vref'][-1],
             'startup_vdd_v':startup['traces']['avdd'][-1],
-            'startup_iref_na':abs(startup['currents']['i(vsense)'][-1])*1e9,
-            'startup_idd_ua':-startup['currents']['i(vdd)'][-1]*1e6,
+            'startup_iref_na':abs(startup['currents']['vsense'][-1])*1e9,
+            'startup_idd_ua':-startup['currents']['vdd'][-1]*1e6,
             'dc_vref_at_3v_and_5v':{name:[plots[name]['traces']['vref'][0],plots[name]['traces']['vref'][-1]] for name in ('dc--40C','dc-25C','dc-125C')},
             'psrr_1hz_db':-20*math.log10(psrr['traces']['vref'][0]),
             'zout_1hz_ohm':zout['traces']['vref'][0]}
