@@ -15,6 +15,8 @@ on:
       - 'icstudio/design_workflow.py'
       - 'icstudio/gui.py'
       - 'icstudio/studio_*.py'
+      - 'icstudio/rf_network.py'
+      - 'icstudio/advanced_simulation_ui.py'
       - 'tests/test_studio*.py'
       - 'tests/gui_studio*.py'
       - 'icstudio/engineering_workspace.py'
@@ -72,9 +74,12 @@ jobs:
           sudo apt-get install -y libegl1 libopengl0 iverilog ngspice
       - run: python -m pip install -r requirements.txt -r requirements-qualification.txt
       - run: python -m unittest tests.test_studio
-      - if: runner.os == 'Linux'
-        run: python -m unittest tests.test_studio_signals tests.test_mixed_signal
       - run: python tests/gui_studio.py
+      - if: runner.os == 'Linux'
+        run: |
+          ngspice --version
+          command -v iverilog vvp
+          python -m unittest -v tests.test_studio_signals tests.test_mixed_signal
       - run: python tests/gui_engineering_workspace.py
       - if: runner.os == 'Linux' && contains(github.event.head_commit.message, '[check-pair]')
         name: Run the real matched-pair desktop trial with ngspice

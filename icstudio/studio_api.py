@@ -19,7 +19,8 @@ def snapshot(project, rows=(), baseline=None, *, reviewer='', decision='Open', n
     data['waivers']=model.digest(project.get('waivers',[]))
     data['pdk_lock']=model.digest(project['pdk'].get('package_lock',{}))
     data['evidence']=[]
-    groups={plan.get('group') for plan in data['plans']}-{None}
+    scopes=data['plans']+data['comparisons']
+    groups={plan.get('group') for plan in scopes}-{None}
     for row in rows:
         case=run_archive.case_index(row) or {}
         if case.get('group') in groups:
@@ -28,7 +29,7 @@ def snapshot(project, rows=(), baseline=None, *, reviewer='', decision='Open', n
             data['evidence'].append(dict(id=row['id'],group=case['group'],state=row['state'],
                 input=model.digest(job),result=model.digest(result) if result else None))
     # Logs may include absolute paths and user-provided text. Keep them private.
-    for item in data['plans']:
+    for item in scopes:
         item.pop('detail',None)
     return dict(format='icstudio.review.v1',report=data,sha256=model.digest(data))
 
@@ -79,6 +80,9 @@ def render(packet):
             '<p>Local review only. External acceptance is required. Checksums do not authenticate authors.</p>'
             +table(['Plan','Cases','State','Run group'],[(p['name'],p['cases'],p['status'],p.get('group','—'))
                                                          for p in data['plans']])
+            +('<h2>Additional runs</h2>'+table(['Plan','Mode','State','Run group'],
+                [(p['name'],'Extracted' if p['extracted'] else 'Schematic',p['status'],p.get('group','—'))
+                for p in data['comparisons']]) if data['comparisons'] else '')
             +'<h2>Retained evidence</h2>'+table(['Run','State','Input SHA-256','Output SHA-256'],
                 [(e['id'],e['state'],e['input'],e['result'] or 'Missing') for e in data['evidence']])
             +'<p><small>Review SHA-256 '+html(packet['sha256'])+'</small></p>')

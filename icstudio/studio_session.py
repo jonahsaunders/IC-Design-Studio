@@ -176,7 +176,7 @@ class Session(QObject):
             app.studio_windows={}
         key=id(window)
         app.studio_windows[key]=window
-        window.destroyed.connect(lambda *_:app.studio_windows.pop(key,None))
+        window.session.destroyed.connect(lambda *_:app.studio_windows.pop(key,None))
         try:
             window.finish_workspace_startup()
             window.set_project(project,Path(path))

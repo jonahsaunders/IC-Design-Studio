@@ -175,8 +175,9 @@ def run(job, directory, progress):
     variables = [v.casefold() for v in variables]
     names = parameter_names(len(settings['ports']))
     columns = [f's_{name[1]}_{name[2]}' for name in names]
-    if not complex_data or not variables or variables[0] != 'frequency' or any(v not in variables for v in columns):
-        raise ValueError('ngspice did not return the requested full complex scattering matrix.')
+    if not complex_data or not variables or variables[0] != 'frequency' or any(variables.count(v)!=1 for v in columns):
+        raise ValueError('ngspice did not return the requested full complex scattering matrix. '
+                         f'Complex={complex_data}, returned vectors {variables[:48]}.')
     frequencies = [row[0].real for row in rows]
     if (len(frequencies) != settings['points'] or
             not math.isclose(frequencies[0], scalar(settings['start']), rel_tol=1e-9) or

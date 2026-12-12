@@ -126,3 +126,19 @@ class StudioTests(unittest.TestCase):
         stage=dict(pin='clk',cell='inv')
         self.assertEqual(resolve(stage,[['clk',0,0]],[]),(0,[]))
         self.assertEqual(resolve(stage,[],[['inv',1,2,3,4]]),(None,[[1,2,3,4]]))
+
+    def test_separate_scopes_and_measured_diagnosis(self):
+        p,plan=circuit()
+        rows=[row(j) for j in test_plans.prepare(p,plan,job)]
+        report=graph.assess(p,rows)
+        selected,question=graph.diagnosis(p,rows,report,report['plans'][0])
+        self.assertIn(selected['id'],question)
+        self.assertIn('Output',question)
+        bad=model.clone(rows[0])
+        bad['job']['settings']['type']='silicon'
+        bad['job']['case']['group']='other'
+        scoped=graph.assess(p,rows+[bad])
+        self.assertEqual(scoped['plans'][0]['status'],'Passed')
+        self.assertNotEqual(scoped['comparisons'][0]['status'],'Passed')
+        p['revision']+=1
+        self.assertRaises(ValueError,graph.diagnosis,p,rows,report,report['plans'][0])

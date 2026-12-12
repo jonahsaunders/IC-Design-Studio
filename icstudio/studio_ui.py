@@ -120,6 +120,8 @@ class Overview(QDialog):
         checks.addWidget(self.checks,2)
         self.buttons(checks,[('Verify changed…',self.verify),('Run selected…',lambda:self.verify(True)),
                              ('Inspect result',self.inspect_plan)])
+        self.buttons(checks,[('Explain result…',self.explain),('Compare revisions…',lambda:self.select_page('Review')),
+                             ('Team review…',lambda:self.s.collaboration_dashboard(3))])
         self.buttons(checks,[('Run ERC',lambda:self.s.check('erc')),('Run DRC',lambda:self.s.check('drc')),
                              ('Check links',self.s.check_linked_layout),('Plans…',self.open_plans)])
         self.findings=grid(['Severity','Rule','Finding'],'Local findings for active revision')
@@ -211,8 +213,10 @@ class Overview(QDialog):
         elif page=='Verification':
             self.report=graph.assess(p,s.run_manager.rows,self.baseline)
             rows=self.report['plans']
-            draw(self.checks,[(r['name'],'Affected' if r['affected'] else 'Outside change',
-                              r['cases'],r['status'],r['detail']) for r in rows])
+            self.scopes=rows+self.report['comparisons']
+            draw(self.checks,[(r['name']+(' · extracted' if r['extracted'] else ''),
+                              'Additional run' if r.get('alternate') else 'Affected' if r['affected'] else 'Outside change',
+                              r['cases'],r['status'],r['detail']) for r in self.scopes])
             self.progress.setText(f"{sum(r['status']=='Passed' for r in rows)}/{len(rows)} saved plans passed. "
                 "Activate a plan for its evidence. Unchanged scope does not transfer a pass. External acceptance is separate."
                 if rows else 'No saved plans. Create a test plan before verifying changes.')
@@ -302,11 +306,22 @@ class Overview(QDialog):
         view.tabs.setCurrentIndex(1)
         return view
 
+    def explain(self):
+        from .studio_graph import diagnosis
+        i=self.checks.currentRow()
+        if i<0:
+            raise ValueError('Select a plan or additional result.')
+        row,question=diagnosis(self.s.project,self.s.run_manager.rows,self.report,self.scopes[i])
+        panel=self.s.ask_about(row=row)
+        if panel:
+            panel.note.setText(question)
+            self.hide()
+
     def inspect_plan(self):
         i=self.checks.currentRow()
         if i<0:
             return self.open_plans()
-        r=self.report['plans'][i]
+        r=self.scopes[i]
         self.hide()
         w=self.open_plans()
         w.refresh_plans(r['id'])
@@ -329,7 +344,9 @@ class Overview(QDialog):
         i=self.checks.currentRow()
         if selected and (i<0 or not self.report or report['design']!=self.report['design']):
             raise ValueError('Refresh and select a current plan.')
-        ids=[self.report['plans'][i]['id']] if selected else None
+        if selected and self.scopes[i].get('alternate'):
+            raise ValueError('Additional evidence is read-only. Choose the saved plan or use the Engineering workspace to rerun a different mode.')
+        ids=[self.scopes[i]['id']] if selected else None
         targets=[r for r in report['plans'] if (r['id'] in ids if selected else r['affected'])
                  and r['status'] not in ('Passed','Running')]
         if not targets:

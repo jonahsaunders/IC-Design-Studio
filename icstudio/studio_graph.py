@@ -87,6 +87,17 @@ def grouped(rows):
     return groups
 
 
+def scope(groups,physical):
+    """A schematic group and a layout comparison may share the same saved plan ID."""
+    def extracted(row):
+        header=row.get('summary')
+        if header and header.get('analysis'):
+            return header['analysis']=='silicon'
+        return (row.get('job') or {}).get('settings',{}).get('type')=='silicon'
+    # Never split a mixed or damaged group into two apparently complete cases.
+    return {group:items for group,items in groups.items() if extracted(items[0])==physical}
+
+
 def coverage(project,plan,groups,current_hash=None):
     if not plan:
         return state('Not run','Choose a saved verification plan')
@@ -97,6 +108,7 @@ def coverage(project,plan,groups,current_hash=None):
             return state('Blocked','Duplicate or ambiguous operating points. Review the plan.')
     except (ValueError,KeyError,TypeError) as exc:
         return state('Blocked',str(exc))
+    groups=scope(groups,bool(plan.get('compare_layout')))
     if not groups:
         return state('Not run',f'{len(expected)} cases have no saved run')
     group=next(reversed(groups))
@@ -104,6 +116,10 @@ def coverage(project,plan,groups,current_hash=None):
     stamp=current_hash or design_digest(project)
     signature=digest(plan)
     latest={}
+    for row in groups[group]:
+        if row['state'] in ('Queued','Running','Stopping'):
+            return state('Running',f"{sum(r['state']=='Complete' for r in groups[group])} of {len(expected)} finished",
+                         run_id=row['id'],**meta)
     for row in groups[group]:
         job=row.get('job') or {}
         case=job.get('case',{})
@@ -113,9 +129,15 @@ def coverage(project,plan,groups,current_hash=None):
             return state('Blocked','Saved job identity is missing or inconsistent',**meta)
         saved=next((p for p in doc.get('test_plans',[]) if p['id']==plan['id']),None)
         recorded=case.get('plan_hash') or (digest(saved) if saved else None)
+        if bool(job.get('settings',{}).get('type')=='silicon')!=bool(plan.get('compare_layout')):
+            return state('Blocked','Inconsistent verification scope in this group',**meta)
         if case.get('base_design_hash')!=stamp or recorded!=signature:
             return state('Stale','Design, plan or extraction settings changed',**meta)
-        key=(case['entry_id'],condition_key(case['labels']))
+        try:
+            key=(case['entry_id'],condition_key(case['labels']))
+            hash(key)
+        except (KeyError,AttributeError,TypeError):
+            return state('Blocked','Missing or malformed operating conditions',**meta)
         latest[key]=row
     if set(latest)-set(expected):
         return state('Blocked','Unexpected operating conditions in this group',**meta)
@@ -160,12 +182,21 @@ def assess(project,rows,baseline=None):
     stamp=design_digest(project)
     changes=impact(baseline,project) if baseline else None
     checks=[]
+    comparisons=[]
     for p in project.get('test_plans',[]):
-        result=coverage(project,p,groups.get(p['id'],{}),stamp)
+        history=groups.get(p['id'],{})
+        result=coverage(project,p,history,stamp)
         affected=changes is None or p['id'] in changes['plans']
-        checks.append(dict(result,id=p['id'],name=p['name'],cases=case_count(p),affected=affected))
+        checks.append(dict(result,id=p['id'],name=p['name'],cases=case_count(p),affected=affected,
+                           extracted=bool(p.get('compare_layout'))))
+        alternate=not p.get('compare_layout')
+        if scope(history,alternate):
+            variant=dict(p,compare_layout=alternate)
+            check=coverage(project,variant,history,stamp)
+            comparisons.append(dict(check,id=p['id'],name=p['name'],cases=case_count(p),affected=affected,
+                                    extracted=alternate,alternate=True))
     return dict(schema=1,project=project['id'],name=project['name'],revision=project['revision'],
-                design=stamp,process=project['pdk']['name'],changes=changes,plans=checks,
+                design=stamp,process=project['pdk']['name'],changes=changes,plans=checks,comparisons=comparisons,
                 manufacturing='External acceptance required')
 
 
@@ -188,3 +219,36 @@ def prepare_changed(project,report,prepare,ids=None):
                 raise ValueError(message)
             jobs.append(job)
     return jobs
+
+
+def diagnosis(project,rows,report,selected):
+    """Build a local draft only for measured results in the selected revision and group."""
+    from .test_plans import requirements,recorded_requirement
+    if report['design']!=design_digest(project):
+        raise ValueError('Refresh this revision before requesting an explanation.')
+    group=selected.get('group')
+    if selected['status'] not in ('Passed','Failed') or not group:
+        raise ValueError('Choose a current, measured result.')
+    ident=selected.get('run_id')
+    matches=grouped(rows).get(selected['id'],{}).get(group,[])
+    row=next((r for r in matches if r['id']==ident),None) if ident else next(iter(matches),None)
+    if not row or run_state(row):
+        raise ValueError('Open the run log to resolve the execution error before interpreting measurements.')
+    job,result=row['job'],row['result']
+    case=job['case']
+    if (case['base_design_hash']!=report['design'] or result.get('project_id')!=project['id'] or
+            result.get('design_hash')!=design_digest(job['project'])):
+        raise ValueError('Evidence identity changed.')
+    values=[]
+    for rule in requirements(job):
+        if selected.get('requirement') and rule['name']!=selected['requirement']:
+            continue
+        actual=recorded_requirement(rule,result) or {}
+        if actual.get('status') in ('PASS','FAIL','failed','passed'):
+            values.append(f"{rule['name']} = {actual.get('value','')} {rule.get('unit','')} ({actual['status']})")
+    if not values:
+        raise ValueError('No measured evidence for this selection.')
+    return row,(f"Explain run {row['id']} from revision {project['revision']}, group {group}, "
+        f"test {case['test_name']}, conditions {case['labels']}. Captured outcomes: "+', '.join(values[:8])+
+        '. Cite the measured values. Distinguish observations from hypotheses and propose one controlled follow-up. '
+        'Do not infer signoff or change the design.')
