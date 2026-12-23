@@ -1,5 +1,22 @@
 # Chunks 1–12: progress and forecast
 
+## December 23, 2026 — D3 source work: exact cells in the timing review
+
+This branch follows the D2 work below and is separate from the candidate.
+
+- **Generated fixture.** The review window separates two flip-flops of one type once a routed DEF
+  or saved map of the same run is loaded. A renamed block stays a list of possible cells. Edited maps,
+  another run's DEF and missing files are refused, and any earlier map is dropped.
+- **Review unchanged.** The map never enters the review. The report stays byte-identical, and a map cannot
+  unlock a blocked handoff. Rechecking drops the map.
+- **Archive.** All nine corners and 350 stages of the recorded 10 ns run open without an exact cell, because
+  that archive holds no placements.
+- **Separate repair.** Selecting a stage after a pin left the pin marker on the layout. It now clears.
+- **Not run.** No real routed UART has been located, there is no second routed design, and the time comparison with
+  OpenROAD has not started. All three need the `GDS_logs` artifact described below or a new build.
+
+Chunk 7 remains estimated at 74% with low confidence (55–82%). Other chunk estimates carry forward.
+
 ## December 23, 2026 — D2 source work: placements from a routed DEF
 
 This branch follows the A3 work below and is separate from the candidate.

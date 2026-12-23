@@ -137,6 +137,22 @@ ZIP, evidence and review independently.
    ZIP, the evidence, the local review and a checksum inventory. A changed
    input or missing check blocks export. The external decision stays pending.
 
+To see where a timing stage sits, open **Corners**, select a corner and
+activate a stage. **Location** says what is known about each one:
+
+- **Exact pin** is a labelled pin of the top layout.
+- **Exact cell** is one proven cell. It needs a placement map.
+- **3 possible** counts every placed cell of the same type.
+- **Not found** means the layout has no matching cell or pin.
+
+To get exact cells, download `GDS_logs` from the same Actions run and extract
+it. Choose **Load placements…** and select
+`runs/wokwi/final/def/<top>.def`. Studio uses it only if the final layout,
+netlist and commit record beside it are identical to the reviewed files and
+every cell appears at its routed position. **Save placement map…** keeps the
+result for later. The map only helps you look. It never changes a check,
+the review status or the handoff ZIP.
+
 New builds retain max-delay, min-delay and power reports for each of the
 nine RC and process combinations. The reader compares the reported path
 slacks to the corresponding metrics. A verified earlier workflow can still
