@@ -79,6 +79,7 @@ def restore_view(guide, context):
             return
         for key,canvas in (('schematic',studio.schematic),('layout',studio.layout)):
             _restore_canvas(canvas, context.get('view',{}).get(key))
+        studio.keep_view()
         plot = studio.plot
         signal = context.get('signal')
         if signal:
