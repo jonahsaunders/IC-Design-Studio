@@ -128,6 +128,20 @@ class GeometryGraph:
         return groups
 
 
+class ContactSession:
+    """One contact graph for several checks of a cell and its edited copies.
+
+    A review checks the same cell before and after one edit. Only shapes that
+    differ between two calls are tested again. The caller must not change a
+    shape in place, and must read each graph before asking for the next one.
+    """
+    def __init__(self):self.graph=GeometryGraph()
+
+    def at(self,p,cid):
+        from .inductor import contact_shapes
+        return self.graph.sync(contact_shapes(p,cid),p['pdk'],trusted=True)
+
+
 class IncrementalDRC:
     """Cache flat-cell findings by complete rule-influence component.
 

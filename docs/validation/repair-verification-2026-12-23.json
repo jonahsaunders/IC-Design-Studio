@@ -1,0 +1,104 @@
+{
+ "schema": 1,
+ "kind": "studio-repair-verification-result",
+ "recorded": "2026-12-23",
+ "host": "Ubuntu 24.04, one source checkout",
+ "engines": {
+  "magic": "8.3.684",
+  "netgen": "1.5.300"
+ },
+ "manifest_sha256": "9ae6627079f0a5126cda8279d1a090b8e5a59f73cdf04cc6ea1e1dd7fd3e89d1",
+ "cases": [
+  {
+   "case": "inverter-spacing",
+   "devices": 2,
+   "findings": 4,
+   "tools": {
+    "magic": "28a2eb60f1f19d40d49ab5e0f6745172be951945535b31679da55798425cca2f",
+    "netgen": "8c2bc75fd19b34a4668d11bb7a7ef7f1ef0a342a7ede5c166313a72a41c63be2",
+    "style": "drc(full)"
+   },
+   "repair": [
+    "Spacing 70 \u2192 140 nm   \u00b7   Minimum 140 nm",
+    "Move X +0 nm, Y +70 nm."
+   ],
+   "stream_sha256": {
+    "clean": "58534245e11e8e04c192c78228307108be9790ed99266061ac118be10a9732f2",
+    "fault": "bf046be04b40999df48a46e7f1741c1ad667c4089149c4192ebf96d2c06ed183",
+    "repaired": "53311177f49f683567b8cde7cb1a33c4c3a8c7fa3ddf2194139a6c8b4f3c34dc",
+    "undone": "dad4ef07a7bfc039a4de8b24050a88dab84329379e5b80ad065a5a835f77237b",
+    "redone": "7b23cd36cfb55e74a0235016d03af73422b1a5f83776ed7626a22512cd4342bd"
+   }
+  },
+  {
+   "case": "inverter-open",
+   "devices": 2,
+   "findings": 0,
+   "tools": {
+    "magic": "28a2eb60f1f19d40d49ab5e0f6745172be951945535b31679da55798425cca2f",
+    "netgen": "8c2bc75fd19b34a4668d11bb7a7ef7f1ef0a342a7ede5c166313a72a41c63be2",
+    "style": "drc(full)"
+   },
+   "repair": [
+    "Disconnected groups 2 \u2192 1",
+    "Add a 340 nm wide route of 0.94 \u00b5m on met1.drawing."
+   ],
+   "stream_sha256": {
+    "clean": "f83210dcf450fe5b3d654d93026d1f02907c449123fb4f4f9b7ccc918cc96895",
+    "fault": "eeedf9123c3b9dda716582c8737d5a5a9810d40165dbb9af3bf7aec6ea953cb6",
+    "repaired": "c2e16ba27c6daee99d79e2679e956209d1b1a493b9978edbc3c605c340910469",
+    "undone": "34d8969668abfabf7a2153dc87162735534acfa8a8ffb1f2b67f354bd7284064",
+    "redone": "d070cd85d0388b5611337a68cd9ac8bcbcca19109f1c9ecf0c583d44afdd9a8b"
+   }
+  },
+  {
+   "case": "amplifier-spacing",
+   "devices": 15,
+   "findings": 4,
+   "tools": {
+    "magic": "28a2eb60f1f19d40d49ab5e0f6745172be951945535b31679da55798425cca2f",
+    "netgen": "8c2bc75fd19b34a4668d11bb7a7ef7f1ef0a342a7ede5c166313a72a41c63be2",
+    "style": "drc(full)"
+   },
+   "repair": [
+    "Spacing 70 \u2192 140 nm   \u00b7   Minimum 140 nm",
+    "Move X +70 nm, Y +0 nm."
+   ],
+   "stream_sha256": {
+    "clean": "c7ddae20699e344d71679617102035fc3ba2f1410c3a896ec7d1c79da78ff5b7",
+    "fault": "c9a61663afec7725f37d83a55a418280ac55de0ff10d7d3f3d221cfbcfd6b911",
+    "repaired": "78bd2db9b02f758243a0b5d7eb0f0f291de049bb7fc3418db47df8c68f988921",
+    "undone": "e407bf28a94e0c98241339fc93f5ff253e190284d057b5245dc6eedac7c1322a",
+    "redone": "1ea7279f2bffcd45db8aa7949cdd2d9bf795c65e1d9ec367ccde5e57d58d5650"
+   }
+  },
+  {
+   "case": "amplifier-open",
+   "devices": 15,
+   "findings": 0,
+   "tools": {
+    "magic": "28a2eb60f1f19d40d49ab5e0f6745172be951945535b31679da55798425cca2f",
+    "netgen": "8c2bc75fd19b34a4668d11bb7a7ef7f1ef0a342a7ede5c166313a72a41c63be2",
+    "style": "drc(full)"
+   },
+   "repair": [
+    "Disconnected groups 2 \u2192 1",
+    "Add a 400 nm wide route of 1 \u00b5m on met2.drawing."
+   ],
+   "stream_sha256": {
+    "clean": "e30e087cbe6380c864f59e18aefcb01953ae56a6d09107677dbe937d9b830244",
+    "fault": "b301418b2678b14f37877da5ba88e5357b0fddd6e991e0b161ec6226f93ddcf8",
+    "repaired": "db2133c38ab06fe2d773210e1079815d704848eaaa17665ec950f7863e79b454",
+    "undone": "fde5137a9cd729d80dbc0936d9bdf1c49ed4f0a738ab0a23df670c4ef20d24f5",
+    "redone": "6066dad9fd7df2bd7b06113c5e84b443382ed2736e8b152806b007e3094cb858"
+   }
+  }
+ ],
+ "refused_challenges": {
+  "removed report": "Missing repaired/report.json",
+  "changed input": "repaired/input.icproj is not the file that was verified.",
+  "clean result in place of the fault": "inverter-spacing/fault gave DRC passed and LVS passed."
+ },
+ "scope": "SKY130A layout DRC and LVS of generated layouts with one seeded fault each. No density, antenna, simulation, installed-app or fabrication acceptance.",
+ "status": "passed"
+}

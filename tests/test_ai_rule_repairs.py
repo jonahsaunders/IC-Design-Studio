@@ -71,8 +71,8 @@ class MeasuredRuleRepairs(unittest.TestCase):
             cid=p['top']
             marker=drc(p,cid)[0]
             expected=rule_repair(p,cid,marker)
-            def reversed_checker(project,cell):
-                result=full(project,cell)
+            def reversed_checker(project,cell,contacts=None):
+                result=full(project,cell,contacts)
                 for finding in result['issues']:
                     if 'edges' in finding:finding['edges'].reverse()
                 return result

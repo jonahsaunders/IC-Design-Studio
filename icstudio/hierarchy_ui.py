@@ -167,6 +167,39 @@ class HierarchyMixin:
         if not i:raise ValueError('Select a placed physical cell or its schematic instance.')
         if not self.flush_inspector():return
         self._layout_navigation.append(self.cid);self.cid=i['cell'];self.selection=[];self.mode_combo.setCurrentIndex(1);self.refresh(True)
+    def occurrence_text(self):
+        """Name each instance on the way down, so copies of one cell stay distinct."""
+        by={c['id']:c for c in self.project['cells']};parts=[];label=''
+        for cid,selected,_,_ in self._capture_stack:
+            cell=by.get(cid)
+            if cell is None:continue
+            parts.append(label+cell['name'])
+            d=next((d for d in cell['devices'] if d['kind']=='X' and d['id'] in selected),None)
+            index=self._occurrence_index.get(len(parts)-1) if self._occurrence_index else None
+            label=(d['name']+(f'[{index}]' if index is not None else '')+' · ') if d else ''
+        return ' / '.join(parts+[label+self.cell['name']])
+    def go_to_net(self,net,path=(),indices=None,root=None,design=None,layout=False):
+        """Open one exact net occurrence, or raise and leave the editor as it was.
+
+        path lists instance IDs below root, as cross_probe.resolve_net does. Pass
+        design, the digest of the saved design a result came from, to refuse a jump
+        after an edit. Returns the resolved occurrence.
+        """
+        from .cross_probe import resolve_net
+        from .model import design_digest
+        # Pending property edits can change the design, so apply them first.
+        if not self.flush_inspector():return None
+        if design is not None and design!=design_digest(self.project):
+            raise ValueError('The design changed since this result. Open the saved run, or run it again.')
+        found=resolve_net(self.project,root or self.project['top'],net,list(path),indices)
+        if found['state']!='exact':raise ValueError(found['reason'])
+        row=found['matches'][0]
+        if not self.navigate_occurrence(row,layout):return None
+        members={r['device_id']:r['index'] for r in row.get('array_path',[])}
+        self._occurrence_index={i:members[d] for i,d in enumerate(row['path']) if d in members}
+        self.capture_update();self.update_breadcrumb()
+        self.statusBar().showMessage(self.occurrence_text()+' · net '+net)
+        return row
     def leave_layout_cell(self):
         if not self.flush_inspector():return
         valid={c['id'] for c in self.project['cells']};parents=[c['id'] for c in self.project['cells'] if any(i['cell']==self.cid for i in c.get('layout_instances',[]))]

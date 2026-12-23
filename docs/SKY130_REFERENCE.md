@@ -58,3 +58,6 @@ The output contains `report.json`, `pdk-lock.json`, tool version logs, native `i
 This flow uses an existing PDK standard-cell layout. It does not prove a newly drawn custom inverter, arbitrary user layouts, whole-chip rules, other device families, PVT corners, reliability rules or foundry signoff. Extraction includes interconnect capacitance; distributed interconnect resistance is still outside this verified fixture. This archived run was not repeated on Windows. The actual logs and waveforms are supplied separately in the reference-evidence archive. Current desktop physical verification has a separate [included Linux/private WSL runtime](REFERENCE_COMPATIBILITY_REPAIRS.md#linux-and-windows-physical-verification) and its own acceptance scope.
 
 Primary references: https://github.com/google/skywater-pdk-libs-sky130_fd_sc_hd ; https://github.com/chipfoundry/volare ; https://github.com/RTimothyEdwards/magic ; https://opencircuitdesign.com/magic/commandref/drc.html ; https://opencircuitdesign.com/open_pdks/reference.html .
+
+To test layout repairs with these tools, see
+[Check that a layout repair really works](REPAIR_VERIFICATION.md).

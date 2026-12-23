@@ -80,3 +80,8 @@ name. `X1/sense` opens that one instance. `sense` lists every block that has a
 local net with that name, including each array member. The list never picks one
 for you. Scripts can call `cross_probe.resolve_net(project, root, net, path,
 indices)`, which reports an exact, ambiguous or missing result.
+
+The path above the canvas names each instance and its cell, for example
+`top / X2 · child`, so copies of one cell stay distinct. In the extracted capacitor
+window, **Show net in open design** opens the selected endpoint. It is refused after
+any edit or undo, because the saved result belongs to the earlier revision.

@@ -42,6 +42,8 @@ on:
       - 'tests/test_run_integrity.py'
       - 'tests/test_tapeout_review.py'
       - 'tests/gui_analog_iteration.py'
+      - 'icstudio/margin_review*.py'
+      - 'tests/gui_margin_repair.py'
       - 'tests/gui_run_lifecycle015.py'
       - 'icstudio/simulation_workspace.py'
 permissions:
@@ -98,6 +100,7 @@ jobs:
           ICSTUDIO_TEST_NGSPICE: /usr/bin/ngspice
         run: |
           python tests/gui_analog_iteration.py
+          python tests/gui_margin_repair.py
           python tests/gui_analog_workspace.py --out build/experimental-workspace
       - run: python tests/gui_run_lifecycle015.py --output build/experimental-history
       - run: python tests/gui_verification_center.py

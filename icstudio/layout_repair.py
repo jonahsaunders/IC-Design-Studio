@@ -8,6 +8,7 @@ again before the repair counts as verified.
 from .ai_rule_repairs import rule_repair, supporting_edge
 from .design_ops import flatten_layout
 from .layout import drc, kdb, polygon
+from .layout_graph import ContactSession
 from .model import design_digest
 from .verification_navigation import deck_rules
 
@@ -90,10 +91,10 @@ def is_open_finding(issue):
     return bool(issue and issue.get('net') and issue.get('code') in ('LVS.OPEN', 'NETGEN.NET', 'NETGEN.PIN'))
 
 
-def _groups(project, cid, net):
+def _groups(project, cid, net, contacts):
     """Return the shapes of each separate conductor group that has a terminal of net."""
     from .physical import connectivity
-    check = connectivity(project, cid)
+    check = connectivity(project, cid, contacts.at(project, cid))
     return [g['shapes'] for g in check['net_regions'] if g['net'] == net]
 
 
@@ -135,14 +136,17 @@ def _routing_layers(tech):
     return {layer['name'] for layer in tech['layers'] if layer['name'].casefold().startswith('metal')}
 
 
-def measure_open(project, cid, issue):
-    """Describe an open as Studio sees it, or raise if the drawing has no such open."""
+def measure_open(project, cid, issue, contacts=None, trial=None):
+    """Describe an open as Studio sees it, or raise if the drawing has no such open.
+
+    trial is the same drawing with other width and space limits, which do not affect contact.
+    """
     if issue.get('source_design_hash', design_digest(project)) != design_digest(project):
         raise ValueError('This finding is from another revision. Run verification on the current design.')
     if issue.get('cell_id', cid) != cid:
         raise ValueError('Open the cell that holds this finding.')
     net = issue['net']
-    groups = _groups(project, cid, net)
+    groups = _groups(trial or project, cid, net, contacts or ContactSession())
     if len(groups) < 2:
         raise ValueError(f'Studio finds no gap between the assigned terminals of {net}. Inspect the saved netlist comparison.')
     pieces = _gaps(project, groups)
@@ -201,10 +205,10 @@ def _unlanded_port(project, cid, net):
     return None
 
 
-def _joins_only(before, after, cid, first, second):
+def _joins_only(before, after, cid, first, second, contacts):
     """Require one join between the two groups and no other connection change."""
     from .layout_topology import partition, shape_key
-    a, b = partition(before, cid), partition(after, cid)
+    a, b = partition(before, cid, contacts), partition(after, cid, contacts)
     ends = {a[shape_key(first)], a[shape_key(second)]}
     old = set(a.values())
     new = {frozenset(group & set(a)) for group in set(b.values())}
@@ -218,15 +222,15 @@ def preview_open(project, cid, issue, locked=()):
     from .live_geometry import full
     from .physical import route
     from .route_constraints import enforce
-    marker = measure_open(project, cid, issue.get('reported', issue))
+    contacts, trial = ContactSession(), with_deck_rules(project)
+    marker = measure_open(project, cid, issue.get('reported', issue), contacts, trial)
     if any(i['cell'] == cid for c in project['cells'] for i in c.get('layout_instances', [])):
         raise ValueError('This cell has parent instances. A local review cannot check every placement.')
-    trial = with_deck_rules(project)
     net = marker['net']
-    groups = _groups(trial, cid, net)
+    groups = _groups(trial, cid, net, contacts)
     limits = {layer['name']: layer for layer in trial['pdk']['layers']}
     step = 2 * project['pdk']['grid']
-    known = {(finding_key(i), i.get('object')) for i in full(trial, cid)['issues']}
+    known = {(finding_key(i), i.get('object')) for i in full(trial, cid, contacts)['issues']}
     reason = 'The two groups share no routing layer. Add a via or a route in the layout editor.'
     db = kdb()
     grid = project['pdk']['grid']
@@ -256,9 +260,9 @@ def preview_open(project, cid, issue, locked=()):
         after = {**trial, 'cells': [{**c, 'shapes': [*c['shapes'], added]} if c['id'] == cid else c for c in trial['cells']]}
         try:
             enforce(trial, after, cid)
-            if not _joins_only(trial, after, cid, s, t):
+            if not _joins_only(trial, after, cid, s, t, contacts):
                 raise ValueError('A direct route would also touch another conductor.')
-            findings = full(after, cid)['issues']
+            findings = full(after, cid, contacts)['issues']
         except ValueError as exc:
             reason = str(exc)
             continue

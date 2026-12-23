@@ -90,6 +90,20 @@ class DigitalWorkspaceModelTests(unittest.TestCase):
             data=preview(root/'chip.def',[root/'cell.lef']);self.assertEqual(data['die'],[0,0,10,20])
             self.assertEqual(data['components'][0]['width'],4);self.assertEqual(data['segments'][0]['points'],[[1,2],[1,7]])
 
+    def test_pin_positions_agree_with_klayout_in_every_orientation(self):
+        import klayout.db as db
+        from icstudio.digital_physical import preview
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);lef=root/'layers.lef';path=root/'pin.def'
+            lef.write_text('VERSION 5.8 ;\nUNITS\n DATABASE MICRONS 1000 ;\nEND UNITS\nLAYER met2\n TYPE ROUTING ;\n DIRECTION VERTICAL ;\n PITCH 1 ;\n WIDTH 0.2 ;\nEND met2\nEND LIBRARY\n')
+            for side in ('N','S','E','W','FN','FS','FE','FW'):
+                path.write_text('VERSION 5.8 ;\nDIVIDERCHAR "/" ;\nBUSBITCHARS "[]" ;\nDESIGN t ;\nUNITS DISTANCE MICRONS 1000 ;\nDIEAREA ( 0 0 ) ( 100000 100000 ) ;\nPINS 1 ;\n'
+                    '- a + NET a + DIRECTION INPUT + USE SIGNAL\n + LAYER met2 ( 0 0 ) ( 2000 6000 )\n + PLACED ( 50000 50000 ) '+side+' ;\nEND PINS\nEND DESIGN\n')
+                options=db.LoadLayoutOptions();options.lefdef_config.lef_files=[str(lef)];options.lefdef_config.read_lef_with_def=False
+                layout=db.Layout();layout.read(str(path),options)
+                labels=[[s.text.x*layout.dbu,s.text.y*layout.dbu] for c in layout.each_cell() for i in layout.layer_indexes() for s in c.shapes(i).each() if s.is_text()]
+                with self.subTest(side):self.assertEqual([preview(path,[lef])['pins'][0]['point']],labels)
+
 
 @unittest.skipUnless(tool('iverilog') and tool('vvp') and tool('verilator') and tool('verilator_coverage'),'Install Icarus and Verilator with coverage')
 class DigitalRegressionTests(unittest.TestCase):

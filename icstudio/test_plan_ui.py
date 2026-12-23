@@ -385,6 +385,8 @@ class TestPlanWindow(QDialog):
         self.run_inspector.setParent(self.case_panel,Qt.Widget)
         self.run_inspector.setMinimumSize(320,260)
         if definition:self.run_inspector.call(lambda:self.run_inspector.focus_requirement(definition))
+        from .margin_review_ui import PointReview
+        self.point_review=PointReview(self,row,definition,self.run_inspector);self.case_layout.addWidget(self.point_review)
         self.tuner=CaseTuner(self,row,definition,self.run_inspector);self.case_layout.addWidget(self.tuner)
         self.case_layout.addWidget(self.run_inspector,1)
 

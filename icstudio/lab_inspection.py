@@ -6,7 +6,7 @@ from PySide6.QtWidgets import (QWidget,QDialog,QVBoxLayout,QHBoxLayout,QPushButt
 from . import engineering_metrics as metrics
 from .verification_center_ui import fill, table, Task
 from .verification_service import current_row
-from .model import clone,scalar
+from .model import clone,design_digest,scalar
 from .cross_probe import resolve_net
 
 
@@ -192,10 +192,20 @@ def couplings(studio,row=None):
             panel.note.setText(f"Compare schematic and extracted margins. The checked deck lists {value:.6g} fF "
                 f"between {a} and {b} in {name}. What evidence would link this to the observed shift? "
                 "Propose a reversible simulation to distinguish causes.")
-    for title,fn in [('Overlay measured waveforms',overlay),('Ask about this pair…',ask)]:
+    def open_live():
+        spot=dialog.endpoint
+        if spot is None:
+            raise ValueError('Choose an endpoint that is highlighted here first.')
+        if studio.project['id']!=p['id']:
+            raise ValueError('Open the project of this saved run first.')
+        studio.go_to_net(spot['net'],root=spot['cell_id'],design=design_digest(p),layout=True)
+        studio.raise_()
+        studio.activateWindow()
+    for title,fn in [('Show net in open design',open_live),('Overlay measured waveforms',overlay),('Ask about this pair…',ask)]:
         button=QPushButton(title)
         button.clicked.connect(lambda checked=False,fn=fn:studio.guard(fn))
         tools.addWidget(button)
+        if fn is open_live:dialog.live=button
     NOTE=' · Values are literal capacitor sums. A large value alone does not establish causation.'
     dialog.endpoint=None
     def select_pair():

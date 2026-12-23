@@ -12,8 +12,9 @@ def shape_key(s):
     return ('shape', s['id'], s.get('source_id', ''), s.get('instance_path', ''))
 
 
-def partition(p, cid):
+def partition(p, cid, contacts=None):
     """Stable identities in physical components; labels never create contact."""
+    if contacts is not None:return contacts.at(p,cid).partition(p,cid)
     c=next(c for c in p['cells'] if c['id']==cid)
     if not c.get('layout_instances'):
         from .layout_graph import GeometryGraph
@@ -22,9 +23,10 @@ def partition(p, cid):
     return GeometryGraph().sync(contact_shapes(p,cid),p['pdk']).partition(p,cid)
 
 
-def require_preserved(before, after, cid):
+def require_preserved(before, after, cid, contacts=None):
     graph=None
-    if not _cell(before,cid).get('layout_instances') and not _cell(after,cid).get('layout_instances'):
+    if contacts is not None:a=partition(before,cid,contacts);b=partition(after,cid,contacts)
+    elif not _cell(before,cid).get('layout_instances') and not _cell(after,cid).get('layout_instances'):
         from .layout_graph import GeometryGraph
         graph=GeometryGraph().sync(contact_shapes(before,cid,_cell(before,cid)['shapes']),before['pdk'])
         a=graph.partition(before,cid)

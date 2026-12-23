@@ -9,7 +9,9 @@ from .model import digest, file_digest, io_path
 def header(job):
     project = job['project']
     case = job.get('case', {})
-    return dict(project_id=project['id'], revision=project['revision'],
+    # Added only when present, so headers of earlier runs still match exactly.
+    extra = {'recheck': job['recheck']['baseline']} if 'recheck' in job else {}
+    return dict(**extra, project_id=project['id'], revision=project['revision'],
                 engine=job['engine'], analysis=job['settings']['type'], cell=job['cell'],
                 tuning=job.get('tuning', {}).get('baseline'), plan=job.get('case', {}).get('plan_id'),
                 group=case.get('group'), case={k:case[k] for k in

@@ -1,7 +1,7 @@
 """Interactive receipt, critical-path and stream inspection for the SKY 26e target."""
 import json
 from pathlib import Path
-from PySide6.QtCore import Qt, QThread, QTimer
+from PySide6.QtCore import QSignalBlocker, Qt, QThread, QTimer
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDialog, QFileDialog, QGraphicsScene,
     QGraphicsView, QHeaderView, QHBoxLayout, QInputDialog, QLabel, QMessageBox, QPlainTextEdit,
@@ -35,6 +35,9 @@ def fill(view, rows):
             view.setItem(i,j,item)
 
 
+LOCATIONS = {'port': 'Exact pin', 'exact': 'Exact cell', 'missing': 'Not found'}
+
+
 class Task(QThread):
     def __init__(self, fn, parent):
         super().__init__(parent)
@@ -57,6 +60,10 @@ class ReviewWindow(QDialog):
         self.resize(1090, 720)
         self.pending = False
         self.report = None
+        # A placement map is an optional diagnostic. It never enters self.report.
+        self.mapping = None
+        self.highlights = []
+        self.marker = None
         self.timer = QTimer(self)
         self.timer.setInterval(12000)
         self.timer.timeout.connect(self.poll)
@@ -86,8 +93,22 @@ class ReviewWindow(QDialog):
         self.route.setTextFormat(Qt.PlainText)
         self.route.setWordWrap(True)
         pane.addWidget(self.route)
-        self.steps = table(['Pin', 'Cell', 'Net', 'Delay (ns)', 'Arrival (ns)'],'Critical path stages')
+        self.steps = table(['Pin', 'Cell', 'Net', 'Delay (ns)', 'Arrival (ns)', 'Location'],'Critical path stages')
         pane.addWidget(self.steps,1)
+        placing = QHBoxLayout()
+        pane.addLayout(placing)
+        self.map_note = QLabel()
+        self.map_note.setTextFormat(Qt.PlainText)
+        self.map_note.setWordWrap(True)
+        self.map_note.setAccessibleName('Placement map')
+        placing.addWidget(self.map_note,1)
+        self.map_button = QPushButton('Load placements…')
+        self.map_button.setToolTip('Use the routed DEF from the build logs of this run, or a saved placement map')
+        self.map_save = QPushButton('Save placement map…')
+        for button, action in ((self.map_button,self.choose_placements),(self.map_save,self.save_placements)):
+            placing.addWidget(button)
+            button.setAutoDefault(False)
+            button.clicked.connect(lambda checked=False,fn=action:studio.guard(fn))
         self.tabs.addTab(timing,'Corners')
         stream = QSplitter()
         self.scene = QGraphicsScene(self)
@@ -108,7 +129,7 @@ class ReviewWindow(QDialog):
         self.details.setReadOnly(True)
         self.tabs.addTab(self.details,'Details')
         self.steps.cellActivated.connect(lambda *_:studio.guard(self.probe_stage))
-        self.steps.setToolTip('Activate a row to find a stream label or show matching cell types')
+        self.steps.setToolTip('Activate a row to locate the pin or cell in the final layout')
         self.delta = table(['Corner','Δ setup (ps)','Δ hold (ps)','Δ power (µW)','Declines'],'Changes from reference review')
         self.delta.cellActivated.connect(self.open_corner)
         self.tabs.addTab(self.delta,'Changes')
@@ -135,8 +156,11 @@ class ReviewWindow(QDialog):
         self.compare_button.setEnabled(self.save.isEnabled())
         self.bundle.setEnabled(self.save.isEnabled() and self.report['status']=='reviewed')
         self.refresh.setEnabled(not self.pending and hasattr(self,'folder'))
+        located = bool(self.report and self.report['checks'].get('stream') and self.report['checks'].get('source'))
+        self.map_button.setEnabled(not self.pending and located and hasattr(self,'folder'))
+        self.map_save.setEnabled(not self.pending and self.mapping is not None)
 
-    def work(self, label, fn, done):
+    def work(self, label, fn, done, failed=None):
         if self.pending:
             return
         self.note.setText(label)
@@ -146,7 +170,9 @@ class ReviewWindow(QDialog):
         def completed():
             self.pending = False
             self.update_buttons()
-            if worker.error:
+            if worker.error and failed:
+                self.studio.guard(lambda:failed(worker.error))
+            elif worker.error:
                 self.timer.stop()
                 self.note.setText('Blocked · ' + worker.error)
             else:
@@ -196,12 +222,14 @@ class ReviewWindow(QDialog):
             self.studio.session.changed()
         self.project, self.cid, self.draft = source_snapshot(self.studio)
         self.report = None
+        self.use_placements(None)
         self.tabs.setEnabled(False)
         self.work('Checking design, final GDS, metrics and original reports…',
                   lambda:tapeout_review.review(self.project,self.package,self.folder,self.cid),self.present)
 
     def present(self, result):
         self.report = result
+        self.use_placements(None)
         self.delta.setRowCount(0)
         self.tabs.setEnabled(True)
         self.update_buttons()
@@ -236,9 +264,10 @@ class ReviewWindow(QDialog):
                 row.append(f'{value:+.5f}' if value is not None else 'Missing')
             row.extend(f'{p[k]*1e6:.4g}' if k in p else '—' for k in ('total_w','leakage_w'))
             rows.append(row)
+        # The stage list looks up stream labels, so read the stream first.
+        self.draw_stream(checks.get('stream',{}))
         fill(self.corners, rows)
         self.corners.selectRow(0)
-        self.draw_stream(checks.get('stream',{}))
         self.tabs.setCurrentIndex(0)
 
     def navigate(self, i, col):
@@ -264,8 +293,67 @@ class ReviewWindow(QDialog):
             self.steps.setRowCount(0)
             return
         self.route.setText(f"{path['start']} → {path['end']}  ·  {path['group']}  ·  {path['slack_ns']:+.6f} ns  ·  Power is an OpenSTA estimate")
-        fill(self.steps,[(s['pin'],s['cell'],s.get('net',''),f"{s['delay_ns']:.6f}",f"{s['arrival_ns']:.6f}")
-                         for s in path['steps']])
+        rows = []
+        for s in path['steps']:
+            found = self.find(s)
+            place = LOCATIONS.get(found['state']) or f"{len(found['boxes'])} possible"
+            rows.append((s['pin'],s['cell'],s.get('net',''),f"{s['delay_ns']:.6f}",f"{s['arrival_ns']:.6f}",place))
+        fill(self.steps,rows)
+
+    def find(self, stage):
+        from .studio_timing import identity, locate
+        placements = self.report['checks'].get('stream',{}).get('placements_um',[])
+        build = identity(self.report) if self.mapping else None
+        return locate(stage,getattr(self,'labels',[]),placements,self.mapping,build)
+
+    def clear_location(self):
+        for rect in self.highlights:
+            self.scene.removeItem(rect)
+        self.highlights.clear()
+        # A cleared selection keeps its current row, which would draw the old marker again.
+        with QSignalBlocker(self.pins):
+            self.pins.clearSelection()
+            self.pins.setCurrentCell(-1,-1)
+        if self.marker is not None:
+            self.scene.removeItem(self.marker)
+            self.marker = None
+
+    def use_placements(self, mapping, reason=''):
+        self.mapping = mapping
+        self.clear_location()
+        if mapping:
+            self.map_note.setText(f"Placement map loaded · {len(mapping['instances'])} cells confirmed in the final layout")
+        else:
+            self.map_note.setText(reason or 'No placement map. Cells of the same type cannot be told apart.')
+        if self.report:
+            self.draw_path()
+        self.update_buttons()
+
+    def choose_placements(self):
+        path,_ = QFileDialog.getOpenFileName(self,'Routed DEF or saved placement map','',
+                                             'Placements (*.def *.json);;Routed DEF (*.def);;Placement map (*.json)')
+        if path:
+            self.load_placements(path)
+
+    def load_placements(self, path):
+        from .timing_placements import build_map, load_map
+        note, report, folder = self.note.text(), self.report, self.folder
+        read = load_map if Path(path).suffix.lower() == '.json' else None
+        self.use_placements(None)
+        def done(mapping):
+            self.note.setText(note)
+            self.use_placements(mapping)
+        def failed(reason):
+            # The review itself is unchanged, so keep its own status.
+            self.note.setText(note)
+            self.use_placements(None,'Placement map not used. ' + reason)
+        self.work('Matching placements to the final layout…',
+                  lambda:read(path,report,folder) if read else build_map(report,folder,path),done,failed)
+
+    def save_placements(self):
+        path,_ = QFileDialog.getSaveFileName(self,'Save placement map','uart-placements.json','JSON (*.json)')
+        if path:
+            atomic_write(self.outside(path), json.dumps(self.mapping,indent=1) + '\n')
 
     def compare_file(self):
         path,_=QFileDialog.getOpenFileName(self,'Compare UART review','','Review (*.json)')
@@ -293,33 +381,37 @@ class ReviewWindow(QDialog):
         self.tabs.setCurrentIndex(1)
 
     def probe_stage(self):
-        from .studio_timing import resolve
         i=self.steps.currentRow()
         if i<0:
             return
         stage=dict(pin=self.steps.item(i,0).text(),cell=self.steps.item(i,1).text())
-        stream=self.report['checks'].get('stream',{})
-        pin,boxes=resolve(stage,self.labels,stream.get('placements_um',[]))
-        for rect in self.highlights:
-            self.scene.removeItem(rect)
-        self.highlights.clear()
-        if self.marker is not None:
-            self.scene.removeItem(self.marker)
-            self.marker=None
-        self.pins.clearSelection()
-        if pin is not None:
+        self.clear_location()
+        found=self.find(stage)
+        if found['state']=='port':
             self.tabs.setCurrentIndex(2)
-            self.pins.selectRow(pin)
+            self.pins.selectRow(found['label'])
             self.note.setText('Exact stream pin · '+stage['pin'])
-        elif boxes:
-            for l,b,r,t in boxes:
-                self.highlights.append(self.scene.addRect(l,-t,r-l,t-b,
-                    QPen(QColor('#ed8721'),.15),QColor('#aaee932b')))
+        elif found['state']=='exact':
             self.tabs.setCurrentIndex(2)
-            self.note.setText(f"{len(boxes)} placement(s) of {stage['cell']}. "
-                              'Cell type only. This GDS inventory cannot identify the logical instance.')
+            place=found['instance']
+            l,b,r,t=place['bounds']
+            self.highlight(place['bounds'],'#2e9e6b')
+            self.map.fitInView(l-10,-t-10,r-l+20,t-b+20,Qt.KeepAspectRatio)
+            self.note.setText(f"Exact cell · {place['path']} · pin {place['terminal']} · {place['master']} · "
+                              f"{place['orientation']} at {l:g}, {b:g} µm")
+        elif found['state']=='candidates':
+            for box in found['boxes']:
+                self.highlight(box,'#ed8721')
+            self.tabs.setCurrentIndex(2)
+            self.note.setText(f"{len(found['boxes'])} possible placement(s) of {stage['cell']} · {found['reason']}")
         else:
-            self.note.setText('No exact top pin or placed cell type in the captured GDS inventory.')
+            self.note.setText('No location · '+(found['reason'] or 'This cell type is not in the captured layout.'))
+
+    def highlight(self, box, color):
+        l,b,r,t=box
+        shade=QColor(color)
+        shade.setAlpha(110)
+        self.highlights.append(self.scene.addRect(l,-t,r-l,t-b,QPen(QColor(color),.15),shade))
 
     def draw_stream(self, stream):
         self.scene.clear()
@@ -352,11 +444,14 @@ class ReviewWindow(QDialog):
     def save_report(self):
         path,_ = QFileDialog.getSaveFileName(self,'Save review','uart-review.json','JSON (*.json)')
         if path:
-            dest = Path(path).resolve()
-            if dest.is_relative_to(self.folder.resolve()) or dest == self.package.resolve() or (
-                    self.studio.path and dest==Path(self.studio.path).resolve()):
-                raise ValueError('Choose a separate review file outside the evidence folder.')
-            atomic_write(dest, handoff_bundle.serialize(self.report).decode())
+            atomic_write(self.outside(path), handoff_bundle.serialize(self.report).decode())
+
+    def outside(self, path):
+        dest = Path(path).resolve()
+        if dest.is_relative_to(self.folder.resolve()) or dest == self.package.resolve() or (
+                self.studio.path and dest==Path(self.studio.path).resolve()):
+            raise ValueError('Choose a separate review file outside the evidence folder.')
+        return dest
 
     def export(self):
         name = f"uart-{self.report['commit'][:10]}-run{self.report['attempt']}.zip"

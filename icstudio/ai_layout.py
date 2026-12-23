@@ -4,6 +4,7 @@ import math
 
 from .design_ops import flatten_layout
 from .layout import drc, kdb, polygon
+from .layout_graph import ContactSession
 from .layout_topology import shape_key
 from .ai_rule_repairs import checked_change, supporting_edge
 from .layout_vias import technology
@@ -111,8 +112,9 @@ def via_repair(project, cid, cut_id, locked=()):
         raise ValueError('This via already meets the declared enclosure rules.')
     changed = clone(cut)
     changed['points'] = [[px+dx,py+dy] for px,py in cut['points']]
-    before_issues = full(project,cid)['issues']
-    after_issues = checked_change(project,cid,cut,changed,before_issues)
+    contacts = ContactSession()
+    before_issues = full(project,cid,contacts)['issues']
+    after_issues = checked_change(project,cid,cut,changed,before_issues,contacts)
     def target(issues):
         return [i for i in issues if i['code']=='ENCLOSURE' and i.get('object')==cut_id]
     if not target(before_issues) or target(after_issues):
@@ -125,6 +127,7 @@ def inspect_selection(project,cid,selection,net,marker):
     from .live_geometry import check_enclosures
     from .spatial import SpatialIndex
     from .layout_repair import is_deck_finding, is_open_finding, measure, measure_open
+    contacts=ContactSession()
     if is_deck_finding(marker):
         try:
             marker=measure(project,marker)
@@ -133,9 +136,9 @@ def inspect_selection(project,cid,selection,net,marker):
             marker={**marker,'detail':str(exc)}
     elif is_open_finding(marker):
         net=marker['net']
-        try:marker=measure_open(project,cid,marker)
+        try:marker=measure_open(project,cid,marker,contacts)
         except ValueError as exc:marker={**marker,'detail':str(exc)}
-    scope=LayoutScope(project,cid,selection,net,marker)
+    scope=LayoutScope(project,cid,selection,net,marker,contacts)
     if marker or (selection and not scope.selected_shapes) or not scope.shapes:return scope
     selected=SpatialIndex((bounds(s),s) for s in scope.selected_shapes)
     def related(issue):
@@ -153,7 +156,7 @@ def inspect_selection(project,cid,selection,net,marker):
 
 
 class LayoutScope:
-    def __init__(self, project, cid, selection, net='', marker=None):
+    def __init__(self, project, cid, selection, net='', marker=None, contacts=None):
         self.project, self.cid = project,cid
         self.origin = design_digest(project)
         self.cell = next(c for c in project['cells'] if c['id']==cid)
@@ -164,7 +167,7 @@ class LayoutScope:
         from .physical_cells import terminals
         self.physical_pins = terminals(project,cid)
         self.cuts = {r['cut'] for r in enclosure_rules(technology(project))}
-        check = connectivity(project,cid)
+        check = connectivity(project,cid,contacts.at(project,cid) if contacts else None)
         resolved = {shape_key(s):g['net'] for g in check['net_regions'] for s in g['shapes']}
         ids = set(selection)
         self.selected_devices = set(self.devices) & ids

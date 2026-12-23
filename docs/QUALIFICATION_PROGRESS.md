@@ -1,5 +1,118 @@
 # Chunks 1–12: progress and forecast
 
+## December 23, 2026 — Faster repair previews on large layouts
+
+This branch follows the V3 work below and is separate from the candidate. A review now keeps one contact graph
+and updates it for the edited copy, instead of building it four to six times. On the 13,426-shape amplifier and one
+Linux host, a spacing preview went from 11.1 to 5.8 s and an open-net preview from 15.2 to 6.7 s. Preview, connectivity and
+complete findings were byte-identical to the old source on four seeded layouts. Tests compare the shared graph with a new one after joins,
+splits, reordering, other rules, hierarchy and refused edits. No check was removed.
+
+Chunk 7 remains estimated at 74% with low confidence (55–82%). Other chunk estimates carry forward.
+
+## December 23, 2026 — V3 source work: repaired layouts checked with real tools
+
+This branch follows the D3 work below and is separate from the candidate.
+
+- **Verified on one Ubuntu host from source.** The desktop repaired a 70 nm spacing error and a 600 nm cut on
+  the SKY130A inverter and on the generated two-stage amplifier, which has 13,426 shapes. Magic 8.3.684 and Netgen 1.5.300
+  checked the clean, faulty, repaired, undone and redone layout, 20 runs in all. Each gave the expected
+  DRC and LVS result. The [result](validation/repair-verification-2026-12-23.json) names the exact streams.
+- **Second reader.** KLayout measured the spacing and the broken connection from the saved streams. It found no
+  change outside the seeded fault and the previewed repair. The extracted devices match the clean layout.
+- **Challenges.** The [checker](REPAIR_VERIFICATION.md) refuses a removed report, a changed input and a clean result in place
+  of the fault. Fixture tests cover forged reports, other tools, extra geometry and incomplete repairs.
+- **Speed.** A repair preview on the amplifier took about 8 to 14 seconds in the source tests.
+- **Not run.** The same author wrote the repair and this check, so an independent worker still has to repeat it. Installed
+  Windows and Linux applications, hand-drawn layouts and several simultaneous faults are open.
+
+Chunk 7 remains estimated at 74% with low confidence (55–82%). Other chunk estimates carry forward.
+
+## December 23, 2026 — D3 source work: exact cells in the timing review
+
+This branch follows the D2 work below and is separate from the candidate.
+
+- **Generated fixture.** The review window separates two flip-flops of one type once a routed DEF
+  or saved map of the same run is loaded. A renamed block stays a list of possible cells. Edited maps,
+  another run's DEF and missing files are refused, and any earlier map is dropped.
+- **Review unchanged.** The map never enters the review. The report stays byte-identical, and a map cannot
+  unlock a blocked handoff. Rechecking drops the map.
+- **Archive.** All nine corners and 350 stages of the recorded 10 ns run open without an exact cell, because
+  that archive holds no placements.
+- **Separate repair.** Selecting a stage after a pin left the pin marker on the layout. It now clears.
+- **Not run.** No real routed UART has been located, there is no second routed design, and the time comparison with
+  OpenROAD has not started. All three need the `GDS_logs` artifact described below or a new build.
+
+Chunk 7 remains estimated at 74% with low confidence (55–82%). Other chunk estimates carry forward.
+
+## December 23, 2026 — D2 source work: placements from a routed DEF
+
+This branch follows the A3 work below and is separate from the candidate.
+
+- **Reader.** `icstudio/timing_placements.py` turns a routed DEF into the D1 map. The DEF must sit
+  beside byte-identical copies of the reviewed stream, netlist and commit record, or be in the receipt.
+  Every mapped cell must appear once in the final stream at its routed position and orientation.
+- **Fixture result.** KLayout's own DEF reader agrees on all eight orientations. Two instances of the
+  same flip-flop resolve to different places. Other runs, wrong units, edits and missing files are refused.
+- **Parser check on public data.** The Efabless `user_proj_example` layout holds 487,167 components.
+  The stream confirmed all 1,464 signal cells. Its files were not bound to a run, so this is no
+  timing or process evidence.
+- **D2 blocker, narrowed.** The pinned build action uploads `runs/wokwi/*` as `GDS_logs`, and LibreLane
+  3.0.14 saves `final/def/<top>.def` there. That artifact of run 48894306733 exists, is 11.9 MB and
+  expires on March 11, 2027. It has not been opened, because this host cannot reach the artifact
+  store. No real UART timing step is located yet.
+- **Limit.** Two cells of the same type with swapped names in the DEF pass the geometry check.
+  Only the match to the reviewed run guards against that.
+- **Separate repair.** The DEF preview placed `FE` and `FW` pins on the wrong side. It now agrees with
+  KLayout in every orientation.
+
+To make a map on a computer that has both artifacts, run
+`python -m icstudio.timing_placements review.json <studio-uart-review folder> <GDS_logs>/runs/wokwi/final/def/<top>.def map.json`.
+
+Chunk 7 remains estimated at 74% with low confidence (55–82%). Other chunk estimates carry forward.
+
+## December 23, 2026 — A3 source work: recheck one margin after an edit
+
+This branch follows the D1, S2 and R1 work below and is separate from the candidate.
+
+- **Verified on one Linux host.** A matrix point opens its measured net in the live design. After
+  a manual edit, Studio runs the same test and condition again and compares the two margins.
+  Release ngspice-47 ran the desktop workflow on the inverter example: a wider inverter fixed the
+  slowest load, a narrower one was reported as worse, and both survived reopening the project.
+- **Refusals.** A changed load, supply, analysis, limit, model, engine, tool or Studio version is
+  reported as not comparable. An edit made while the recheck runs is stated.
+- **Extracted layouts.** On the SKY130A inverter with pinned Magic 8.3.684, Netgen 1.5.300 and ngspice-46,
+  a 70 nm gap was reported as a fixed DRC check. A 6 × 3 µm plate on the output was reported
+  as a 3.0 ps lower post-layout delay margin with an unchanged schematic margin.
+- **Not run.** A4 still needs an amplifier edit through the full plan by an independent worker.
+  A2 needs a saved amplifier run.
+
+Chunk 7 remains estimated at 74% with low confidence (55–82%). Other chunk estimates carry forward.
+
+## December 23, 2026 — Work after the 0.24.0 candidate: D1, S2 and R1
+
+This branch is separate from the candidate, experimental
+`0b23272752bf69564e5f6a4368bfcdf5538736b6`. [The physical gate](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/51384061994)
+passed all nine stages and the detector desktop test on `8b5e45fd2a873879986cad7ee7a7595c2ca3c5bd`.
+Later commits changed tests, two lesson targets, documents and the nightly workflow.
+That run is not one of the seven gates on a `main` candidate.
+
+- **D1.** Timing steps resolve to one instance only with a version 1 placement map that names
+  the same build and agrees with the reported cell, terminal and final stream. The archived
+  `_121_/D` and `_125_/D` steps stay approximate, because that archive has no such map.
+- **D2 blocker.** The next input is the routed DEF of the same build, with its checksum in the
+  receipt. The artifacts of UART run 48894306733 could not be opened from this host, so
+  whether one was kept is unverified. The section above narrows this.
+- **S2.** Saved results open one exact net occurrence in the live editor. An edit or undo blocks
+  the jump. Two bound files changed, and the
+  [retained manifest](validation/occurrence-navigation-retained-source-2026-12-23/chunk4-manifest.json) keeps
+  their accepted bytes.
+- **R1.** The trial scorer is tested with synthetic records only. No participant, reference
+  tool or Cadence result exists.
+
+These are source checks on one Linux host. Chunk 7 remains estimated at 74% with low
+confidence (55–82%). Other chunk estimates carry forward.
+
 ## December 23, 2026 — First complete Windows discovery on the merged candidate
 
 [Nightly run 51395863013](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/51395863013)
