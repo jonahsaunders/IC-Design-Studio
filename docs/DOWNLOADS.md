@@ -6,6 +6,12 @@ Choose one download for your system. The Windows installer, Windows portable ZIP
 
 ## Choose your download
 
+> **Known issue in 0.23.1 · rerun lumped post-layout estimates.** On a schematic
+> with drawn wires, a lumped estimate leaves the added parasitic capacitors
+> unconnected, so its result matches the schematic. Do not rely on these
+> estimates in 0.23.1. Distributed RC and Magic extraction use separate code and
+> are not affected. The repair is in the [0.24.0 candidate](UPDATE_0.24.0.md#repairs-in-this-candidate).
+
 The **0.23.1 engineering preview** is the latest public release.
 [Release v0.23.1](https://github.com/jonahsaunders/IC-Design-Studio/releases/tag/v0.23.1) was
 published on **2026-11-19** from commit
