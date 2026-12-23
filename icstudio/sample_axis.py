@@ -1,5 +1,5 @@
-"""Exact cursor selection for immutable sampled data and repeated sweep axes."""
-from bisect import bisect_left
+"""Exact cursor selection and trace thinning for immutable sampled data and repeated sweep axes."""
+from bisect import bisect_left, bisect_right
 from itertools import pairwise
 from math import isfinite, sqrt
 
@@ -31,6 +31,42 @@ class SampleAxis:
             return 0
         j = lower(xs[i-1])
         return j if i==len(xs) or distance(j)<=distance(i) else i
+
+
+    def window(self, low, high):
+        """Half-open index range covering [low, high] plus one neighbor on each side."""
+        if not self.order:
+            return 0, self.size
+        if self.order > 0:
+            start, stop = bisect_left(self.xs, low), bisect_right(self.xs, high)
+        else:
+            start = bisect_left(self.xs, -high, key=lambda t: -t)
+            stop = bisect_right(self.xs, -low, key=lambda t: -t)
+        return max(0, start-1), min(self.size, stop+1)
+
+
+def envelope(ys, start, stop, buckets, gaps=()):
+    """Indices that draw ys[start:stop] without losing a peak, dip or gap.
+
+    Taking every nth sample hides pulses narrower than n samples. Each bucket
+    keeps its first, lowest, highest and last defined sample instead.
+    """
+    hidden = {i for i in gaps if start <= i < stop}
+    if stop-start <= 4*buckets:
+        return list(range(start, stop))
+    kept = set(hidden)
+    for k in range(buckets):
+        a = start+(stop-start)*k//buckets
+        b = start+(stop-start)*(k+1)//buckets
+        if hidden:
+            defined = [i for i in range(a, b) if i not in hidden]
+            if not defined:
+                continue
+            kept.update((defined[0], defined[-1], min(defined, key=ys.__getitem__), max(defined, key=ys.__getitem__)))
+        else:
+            part = ys[a:b]
+            kept.update((a, b-1, a+part.index(min(part)), a+part.index(max(part))))
+    return sorted(kept)
 
 
 def residual(a,b,gaps):

@@ -862,7 +862,7 @@ class StudentHub(QWidget):
         awards = completion_xp(state, (self.by_id[key] for key in completed))
         self.xp.setText(f'{sum(awards.values()):,} XP earned')
         self.update_recap()
-        self.total.setToolTip('The learning-path counts use the selected inverter PDK. Inverter progress is separate for each revision; the overall count includes every available revision.')
+        self.total.setToolTip('The learning-path counts use the selected inverter PDK. Inverter progress is separate for each revision.')
         workspace_uses=Counter(lesson['workspace'] for lesson in self.data['lessons'])
         world_rows={path:[] for path in self.path_titles}
         all_rows=[]

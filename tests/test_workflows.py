@@ -159,6 +159,18 @@ class WorkflowTests(unittest.TestCase):
     def test_extraction_stale_guard_and_post_layout_response(self):
         p=physical_rc();c=p['cells'][0];c['devices'][2]['value']='10f';s={**p['analysis'],'type':'ac','start':'1meg','end':'1g','points':10};ex=capacitance_estimate(p,p['top']);q=with_parasitics(p,p['top'],ex);before=run(p,p['top'],s);after=run(q,q['top'],s);self.assertLess(after['traces']['vout'][-1],before['traces']['vout'][-1]);p['revision']+=1
         with self.assertRaisesRegex(ValueError,'stale'):with_parasitics(p,p['top'],ex)
+    def test_parasitics_reach_a_wired_schematic(self):
+        # The desktop always stores drawn wires. Named and wired forms must load alike.
+        from icstudio.wiring import migrate
+        s={'type':'ac','start':'1meg','end':'1g','points':10};responses=[]
+        for wired in (False,True):
+            p=physical_rc();c=p['cells'][0];c['devices'][2]['value']='10f'
+            if wired:migrate(c,p);self.assertIn('wires',c)
+            validate(p);source=digest(p);settings={**p['analysis'],**s}
+            q=with_parasitics(p,p['top'],capacitance_estimate(p,p['top']));validate(q)
+            self.assertEqual(digest(p),source);self.assertFalse([n for d in flatten(q) for n in d['nets'].values() if n.startswith('N_')])
+            responses.append((run(p,p['top'],settings)['traces']['vout'][-1],run(q,q['top'],settings)['traces']['vout'][-1]))
+        self.assertEqual(responses[0],responses[1]);self.assertLess(responses[1][1],.9*responses[1][0])
     def test_import_xor_review_and_no_silent_apply(self):
         p=physical_rc();before=digest(p)
         with tempfile.TemporaryDirectory() as td:

@@ -666,8 +666,20 @@ class EditingUsabilityTests(unittest.TestCase):
             self.w.open_project()
         self.assertEqual(self.resistor()['value'],'47k')
         self.assertEqual(len(self.w.project['simulation_setups']),1)
+        # The two latest results load now. Older runs stay listed and load on request.
+        self.assertEqual([r['design_hash'] for r in self.w.jobs],[r['design_hash'] for r in runs[-2:]])
+        rows=self.w.run_manager.rows
+        self.assertEqual(sorted(r['state'] for r in rows),['Cancelled']+['Complete']*3)
+        def restore(row):
+            table=self.w.simulation_runs;table.clearSelection()
+            index=next(i for i in range(table.rowCount()) if table.item(i,0).data(Qt.UserRole)==row['id'])
+            table.selectRow(index);self.w.open_selected_run()
+        cancelled=next(r for r in rows if r['state']=='Cancelled')
+        restore(cancelled)
+        self.assertIsNone(cancelled.get('result'));self.assertEqual(len(self.w.jobs),2)
+        restore(next(r for r in rows if r['state']=='Complete'))
         self.assertCountEqual([r['design_hash'] for r in self.w.jobs],[r['design_hash'] for r in runs])
-        self.assertIn('Run was not completed',self.w.console.toPlainText())
+        self.assertEqual(self.w.result['design_hash'],runs[0]['design_hash'])
 
     def test_edit_saved_program_restores_its_waveforms_and_runtime(self):
         from icstudio.native_migration import review_path

@@ -145,7 +145,14 @@ def capacitance_estimate(p,cid):
 def with_parasitics(p,cid,extraction):
     from .model import device
     if extraction['design_hash']!=design_digest(p) or extraction['pdk_hash']!=digest(p['pdk']):raise ValueError('Extraction is stale. Extract the current revision again.')
-    out=clone(p);cell=next(c for c in out['cells'] if c['id']==cid);names={d['name'].casefold() for d in cell['devices']}
+    out=clone(p);cell=next(c for c in out['cells'] if c['id']==cid)
+    # Resolve drawn connections, then keep them by name in this simulation copy.
+    # Rebuilding from the drawing would detach every added capacitor.
+    if 'wires' in cell:
+        from .wiring import rebuild
+        rebuild(cell,out)
+        for key in ('wires','labels','junctions'):cell.pop(key,None)
+    names={d['name'].casefold() for d in cell['devices']}
     for i,item in enumerate(extraction['capacitors']):
         name='Cpar_'+str(i+1)
         while name.casefold() in names:name+='x'

@@ -26,6 +26,14 @@ def repaired_layout(kind):
     return p
 
 
+# These courses author hints and practice text in their own modules.
+SEPARATE_MATERIAL = ('bench_project', 'standard_cell', 'vga_lesson', 'instrument_lab', 'converter_route', 'sequence_material')
+
+
+def shared_material(lesson):
+    return not any(lesson.get(key) for key in SEPARATE_MATERIAL)
+
+
 class StudentDesignTests(unittest.TestCase):
     def test_modes_and_solutions_cover_every_checkpoint(self):
         from html import escape
@@ -44,21 +52,37 @@ class StudentDesignTests(unittest.TestCase):
                 with self.subTest(checkpoint=route):
                     diy, guided = (task_html(step, practice, mode) for mode in (False, True))
                     answer = solution_html(step, practice, note)
+                    reasoning = practice.get('reasoning')
                     self.assertNotIn('<ol>', diy)
-                    self.assertIn('<ol>', guided)
+                    if reasoning and step['kind'] == 'reflection':
+                        self.assertEqual(diy, guided)
+                        self.assertIn(escape(reasoning.evidence), diy)
+                    else:
+                        self.assertIn('<ol>', guided)
                     self.assertIn(escape(step['title']), answer)
                     if stage in practice['questions']:
                         overrides.add(route)
                     if step['kind'] == 'check':
-                        if not (lesson.get('bench_project') or lesson.get('standard_cell') or lesson.get('vga_lesson')
-                                or step['rule']['type']=='loop_study'):
+                        if shared_material(lesson) and step['rule']['type'] != 'loop_study':
                             tasks.add(route)
                         goal, actions, example = practice['tasks'][stage]
-                        self.assertEqual(diy, f'<p>{escape(goal)}</p>')
                         self.assertIn(escape(example), answer)
-                        self.assertTrue(all(escape(action) in guided for action in actions))
+                        if reasoning:
+                            # Prediction and evidence prompts appear in both modes, without giving away the steps.
+                            for text in (goal, reasoning.prediction, reasoning.evidence):
+                                self.assertIn(escape(text), diy)
+                                self.assertIn(escape(text), guided)
+                            for action in practice['directions']:
+                                self.assertIn(escape(action), guided)
+                                self.assertNotIn(escape(action), diy)
+                        else:
+                            self.assertEqual(diy, f'<p>{escape(goal)}</p>')
+                            self.assertTrue(all(escape(action) in guided for action in actions))
                     elif step['kind'] == 'quiz':
                         self.assertIn(escape(step['options'][step['answer']]), answer)
+                    elif reasoning:
+                        self.assertIn('Evidence to discuss', answer)
+                        self.assertIn(escape(reasoning.evidence), answer)
                     else:
                         self.assertIn('Example reasoning', answer)
         self.assertEqual(tasks, set(mode_source()['tasks']))
@@ -96,7 +120,7 @@ class StudentDesignTests(unittest.TestCase):
             author = 'inverter-' + lesson['inverter_stage'] if lesson['path'] == 'inverter' else lesson['id']
             for step, entries in hints.items():
                 key = f'{author}/{step}'
-                if not (lesson.get('bench_project') or lesson.get('standard_cell') or lesson.get('vga_lesson')):
+                if shared_material(lesson):
                     covered.add(key)
                 self.assertEqual(len(entries), 4, key)
                 self.assertEqual(len({q for q, _ in entries}), 4, key)

@@ -5,6 +5,7 @@ from icstudio.model import example,clone,digest,save_project,load_project,atomic
 from icstudio.project_store import save_directory,load_directory
 from icstudio import recovery,job_store
 from icstudio.engines import execute
+from icstudio.simulation import run
 
 class ReliabilityTests(unittest.TestCase):
     def test_transient_windows_replace_errors_keep_original_until_commit(self):
@@ -72,12 +73,17 @@ class ReliabilityTests(unittest.TestCase):
         h.commit(lambda p:p.update(name='A'));h.undo();h.commit(lambda p:p.update(name='B'));self.assertFalse(h.redo_stack);self.assertEqual(h.project['name'],'B')
     def test_cancelled_and_mismatched_results_are_never_replayed(self):
         with tempfile.TemporaryDirectory() as td:
-            root=Path(td);p=example();job={'project':p,'cell':p['top']};atomic_write(root/'input.json',json.dumps(job))
-            r={'project_id':p['id'],'cell_id':p['top'],'design_hash':design_digest(p),'x':[],'traces':{}};atomic_write(root/'result.json',json.dumps(r));job_store.state(root,'cancelled')
+            root=Path(td);p=example();settings=dict(p['analysis'],type='op');job={'project':p,'cell':p['top'],'settings':settings,'engine':'builtin'};atomic_write(root/'input.json',json.dumps(job))
+            r=run(p,p['top'],settings);atomic_write(root/'result.json',json.dumps(r));job_store.state(root,'cancelled')
             with self.assertRaises(ValueError):job_store.read_result(root/'result.json',p['id'])
             job_store.state(root,'complete');self.assertEqual(job_store.read_result(root/'result.json',p['id']),r)
             r['design_hash']='wrong';atomic_write(root/'result.json',json.dumps(r))
             with self.assertRaises(ValueError):job_store.read_result(root/'result.json',p['id'])
+    def test_result_without_captured_settings_is_rejected(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);p=example();r=run(p,p['top'],dict(p['analysis'],type='op'))
+            atomic_write(root/'input.json',json.dumps({'project':p,'cell':p['top']}));atomic_write(root/'result.json',json.dumps(r));job_store.state(root,'complete')
+            with self.assertRaisesRegex(ValueError,'no analysis settings'):job_store.read_result(root/'result.json',p['id'])
     @unittest.skipIf(os.name=='nt','POSIX process-group regression; Windows uses taskkill /T')
     def test_timeout_terminates_engine_descendants(self):
         with tempfile.TemporaryDirectory() as td:

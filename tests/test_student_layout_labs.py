@@ -7,6 +7,7 @@ import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 
+from icstudio import job_store
 from icstudio import student_layout_labs as labs
 from icstudio.gf180_layout import layers
 from icstudio.layout import drc
@@ -43,6 +44,7 @@ class StudentLayoutLabTests(unittest.TestCase):
         with redirect_stdout(trace):
             status = main(inp, out)
         self.assertEqual(status, 0, trace.getvalue())
+        job_store.state(path, 'complete')
         return dict(job=job, result=json.loads(out.read_text(encoding='utf-8')), path=path, state='Complete')
 
     def test_native_device_starters_and_folded_configuration(self):

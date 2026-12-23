@@ -79,7 +79,7 @@ class WorkspaceMixin:
 
     def recover_window_geometry(self,*_):
         from .window_geometry import keep_visible
-        QTimer.singleShot(0,lambda:keep_visible(self))
+        QTimer.singleShot(0,self,lambda:keep_visible(self))
 
     def button(self,text,icon_name=None,fn=None,role=None,tip=None,check=False):
         w=QPushButton(text);w.setCheckable(check);w.setCursor(Qt.PointingHandCursor);w.setAccessibleName(text or tip or icon_name)
@@ -301,7 +301,8 @@ class WorkspaceMixin:
                     else:c.scale=saved[i][0];c.offset=QPointF(saved[i][1])+QPointF((c.width()-saved[i][2])/2,(c.height()-saved[i][3])/2);c.update()
                 elif c.isVisible():c.fit()
             self.update_canvas_footer()
-        QTimer.singleShot(10,restore)
+        # Bound to this window: closing it first must cancel the pending fit.
+        QTimer.singleShot(10,self,restore)
     def change_mode(self,i):
         if not hasattr(self,'schematic'):return
         previous=self._active_view_key[2] if self._active_view_key else 0

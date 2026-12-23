@@ -1,5 +1,25 @@
 # Chunks 1–12: progress and forecast
 
+## December 22, 2026 — Source repairs for results, editing and saving
+
+Source review at experimental `06019f1` on Ubuntu 24.04 with Python 3.12 and
+ngspice 42. Lumped post-layout estimates now attach parasitic capacitors when a
+schematic has drawn wires. Before this repair they were left on floating nets,
+so the estimate matched the schematic result. Reports of that estimate made in
+the desktop should be rerun. Distributed RC and Magic extraction use other code
+and were not affected. Other repairs cover waveform drawing, cell extraction,
+instance flattening, off-grid holes, bus Verilog, save names and file access.
+
+The complete core suite also stopped on an outdated fixture stub and 314 lesson
+subtests, and four desktop scripts in the installed gate expected earlier
+behavior. These tests now check the current behavior. Eleven application files
+changed after the original GF180 density record, so the
+[retained manifest](validation/desktop-integrity-retained-source-2026-12-22/chunk4-manifest.json)
+preserves their accepted bytes and recorded hashes. These are source checks on
+one Linux host. Windows, hosted gates and installed packages were not run, and no
+process, density or downstream acceptance is added. Chunk 7 remains estimated
+at 74% with low confidence (55–82%). Other chunk estimates carry forward.
+
 ## December 12, 2026 — Parallel development plan
 
 The [task index](../TASKS.md) splits the next SKY130A work across six independent

@@ -34,8 +34,8 @@ class RecoveryReceiptTests(unittest.TestCase):
         path=recovery.write(self.project,self.root);old=path.read_bytes()
         self.project.update(name='New',revision=1)
         original=recovery.atomic_write
-        def replace(destination,data):
-            original(destination,data)
+        def replace(destination,data,**options):
+            original(destination,data,**options)
             if Path(destination)==path:path.write_bytes(old)
         with patch('icstudio.recovery.atomic_write',side_effect=replace):
             with self.assertRaisesRegex(ValueError,'before its write could be verified'):
@@ -52,8 +52,8 @@ from icstudio import recovery
 p=json.loads(Path(sys.argv[1]).read_text(encoding='utf-8'))
 p.update(name='Interrupted publication',revision=1)
 write=recovery.atomic_write
-def interrupted(path,data):
-    write(path,data)
+def interrupted(path,data,**options):
+    write(path,data,**options)
     if Path(path)==Path(sys.argv[1]):os._exit(17)
 recovery.atomic_write=interrupted
 recovery.write(p,Path(sys.argv[1]).parent)

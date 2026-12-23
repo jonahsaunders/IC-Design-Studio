@@ -68,11 +68,11 @@ def write(project,directory,source=None,*,validated=False):
             valid=True
         except (ValueError,KeyError,TypeError,OSError,json.JSONDecodeError):valid=False
         if valid:
-            atomic_write(previous,old)
+            atomic_write(previous,old,private=True)
             origin=path.with_suffix('.origin.json')
-            if origin.exists():atomic_write(previous.with_suffix('.origin.json'),origin.read_bytes())
+            if origin.exists():atomic_write(previous.with_suffix('.origin.json'),origin.read_bytes(),private=True)
             else:previous.with_suffix('.origin.json').unlink(missing_ok=True)
-    atomic_write(path,data)
+    atomic_write(path,data,private=True)
     # Read after replacement before acknowledging it. A valid older JSON file
     # must fail just as decisively as a truncated file.
     expected=hashlib.sha256(data).hexdigest()
@@ -82,7 +82,7 @@ def write(project,directory,source=None,*,validated=False):
             'project_id':project['id'],'revision':project['revision'],
             'project_hash':digest(project),'file_sha256':expected,
             'name':project['name'],'source':str(source) if source else None,'updated':now()}
-    atomic_write(path.with_suffix('.origin.json'),json.dumps(record))
+    atomic_write(path.with_suffix('.origin.json'),json.dumps(record),private=True)
     verified_receipt(path)
     with _cache_lock:
         _verified_bytes[str(path)]=expected

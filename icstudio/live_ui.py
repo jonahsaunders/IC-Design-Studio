@@ -953,6 +953,9 @@ class LiveCollaborationMixin:
                 QMessageBox.Yes | QMessageBox.Cancel, QMessageBox.Cancel) != QMessageBox.Yes:
             return
         path, _ = QFileDialog.getSaveFileName(self, 'Save a copy before deleting', '', 'IC Studio project (*.icproj)')
+        if path:
+            from .save_names import with_extension
+            path = with_extension(self, path, '.icproj')
         if not path:
             return
         revision = client.revision

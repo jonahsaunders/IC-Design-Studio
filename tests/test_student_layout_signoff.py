@@ -7,6 +7,7 @@ import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 
+from icstudio import job_store
 from icstudio import student_layout_labs as course
 from icstudio import student_layout_signoff as lab
 from icstudio.design_ops import flatten_layout
@@ -37,10 +38,11 @@ class StudentLayoutSignoffTests(unittest.TestCase):
         with redirect_stdout(status):
             code = main(inputs, outputs)
         self.assertEqual(code, 0, status.getvalue())
+        job_store.state(folder, 'complete')
         return dict(job=job, state='Complete', path=folder, result=json.loads(outputs.read_text(encoding='utf-8')))
 
     def test_native_floorplan_pin_access_and_gds_handoff(self):
-        self.assertEqual(len(self.lessons), 9)
+        self.assertEqual(set(self.lessons), set(lab.LABS))
         self.assertEqual(len({self.lessons[key]['workspace'] for key in lab.SHARED}), 1)
         p = self.open('floorplan')
         self.assertEqual(p['pdk']['package_lock']['id'], 'gf180mcuC')

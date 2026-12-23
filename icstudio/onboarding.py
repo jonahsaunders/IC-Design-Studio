@@ -107,10 +107,10 @@ class OnboardingMixin:
         self.results_dock.hide()
         self.statusBar().showMessage('Example copy opened · ' + entry['expected'], 20000)
         project_id = self.project['id']
-        QTimer.singleShot(80, lambda: (self.schematic.fit(), self.layout.fit()) if self.project['id']==project_id else None)
+        QTimer.singleShot(80, self, lambda: (self.schematic.fit(), self.layout.fit()) if self.project['id']==project_id else None)
         if engine == 'mixed_signal':
             from .mixed_signal_ui import show
-            QTimer.singleShot(0, lambda: show(self) if self.project['id']==project_id else None)
+            QTimer.singleShot(0, self, lambda: show(self) if self.project['id']==project_id else None)
         return True
 
     def start_here(self):

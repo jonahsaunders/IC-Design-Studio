@@ -8,6 +8,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
+from icstudio import job_store
 from icstudio import student_signal_labs as labs
 from icstudio.model import atomic_write
 from icstudio.student_hub import curriculum, evaluate
@@ -33,6 +34,7 @@ class StudentSignalLabsTests(unittest.TestCase):
         with redirect_stdout(log):
             status = main(inp, out)
         self.assertEqual(status, 0, log.getvalue())
+        job_store.state(path, 'complete')
         result = json.loads(out.read_text(encoding='utf-8'))
         self.assertFalse(result['student_signal']['issue'])
         return dict(job=job, result=result, state='Complete', path=path)

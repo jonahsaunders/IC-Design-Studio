@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from icstudio import job_store
 from icstudio.model import clone, atomic_write, save_project, file_digest, design_digest
 from icstudio.pdks import PDKRegistry
 from icstudio.student_hub import curriculum, evaluate, Portfolio, earned
@@ -32,6 +33,7 @@ def run(p, l, root, tools, runtime=None):
         job['settings']['physical_runtime']=runtime
     atomic_write(root/'input.json',json.dumps(job))
     if main(str(root/'input.json'),str(root/'result.json'))!=0:raise AssertionError('Course worker failed: '+str(root))
+    job_store.state(root,'complete')
     result=json.loads((root/'result.json').read_text(encoding='utf-8'))
     return dict(state='Complete',path=str(root),job=job,result=result)
 
@@ -104,7 +106,7 @@ class InverterCourseTests(unittest.TestCase):
                         engine='Magic / Netgen / ngspice',traces={},x=[],silicon_report=report,evidence_directory=str(root))
             atomic_write(root/'input.json',json.dumps(job))
             def captured():
-                atomic_write(root/'result.json',json.dumps(result))
+                atomic_write(root/'result.json',json.dumps(result));job_store.state(root,'complete')
                 return [dict(state='Complete',path=str(root),job=job,result=result)]
             with self.assertRaisesRegex(ValueError,'integrity'):course.check(p,l,dict(check='drc-failure'),captured())
             report['stages']=[dict(name='drc',status='failed',error='Engine crashed'),

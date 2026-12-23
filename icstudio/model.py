@@ -267,12 +267,27 @@ def _replace_with_retry(source,destination):
             if getattr(exc,'winerror',None) not in (5,32,33) or attempt==len(delays):raise
             time.sleep(delays[attempt])
 
-def atomic_write(path,data):
+def _create_temporary(path,private):
+    """Open a sibling file. mkstemp alone would leave every saved file unreadable to other users."""
+    if private or os.name=='nt':return tempfile.mkstemp(prefix='.'+path.name+'.',dir=path.parent)
+    try:mode=path.stat().st_mode&0o777
+    except OSError:mode=None
+    tmp=str(path.parent/('.'+path.name+'.'+uid()))
+    # The process umask applies here, as it would for an ordinary new file.
+    fd=os.open(tmp,os.O_RDWR|os.O_CREAT|os.O_EXCL|getattr(os,'O_CLOEXEC',0),0o666 if mode is None else mode&0o666|0o600)
+    if mode is not None:
+        # Some shared filesystems do not support permission changes. The save itself remains valid.
+        try:os.fchmod(fd,mode)
+        except OSError:pass
+    return fd,tmp
+
+def atomic_write(path,data,*,private=False):
+    """Replace a file in one step. Pass private for tokens, journals and recovery copies."""
     path=Path(path);tmp=None;stage='create the destination folder'
     try:
         path.parent.mkdir(parents=True,exist_ok=True)
         stage='create the temporary file'
-        fd,tmp=tempfile.mkstemp(prefix='.'+path.name+'.',dir=path.parent)
+        fd,tmp=_create_temporary(path,private)
         with os.fdopen(fd,'wb') as f:
             stage='write the temporary file'
             f.write(data if isinstance(data,bytes) else data.encode('utf-8')); f.flush()
@@ -290,6 +305,9 @@ def atomic_write(path,data):
             except OSError:pass
 
 def save_project(p,path):
+    path=Path(path)
+    # Update the project a link points to. Replacing the link would leave that project stale.
+    if path.is_symlink():path=path.resolve()
     validate(p); atomic_write(path,json.dumps(p,indent=2,ensure_ascii=False,allow_nan=False)+'\n')
 def load_project(path):
     path=Path(path)

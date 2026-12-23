@@ -198,7 +198,7 @@ class StudentHubMenuTests(unittest.TestCase):
 
         hub = self.hub
         hub.world_map.cards['testbenches'].click()
-        self.assertEqual(len(hub.trail.rows), 17)
+        self.assertEqual(len(hub.trail.rows), sum(l['path'] == 'testbenches' for l in hub.data['lessons']))
         hub.select_lesson('tb-divider-bias')
         self.assertEqual(hub.selected()['id'], 'tb-divider-bias')
         hub.start_selected()
@@ -671,7 +671,7 @@ class StudentHubMenuTests(unittest.TestCase):
     def test_layout_topics_open_and_resume_the_shared_amplifier(self):
         hub, studio = self.hub, self.studio
         hub.world_map.cards['layout'].click()
-        self.assertEqual(hub.lessons.count(), 25)
+        self.assertEqual(hub.lessons.count(), sum(l['path'] == 'layout' for l in hub.data['lessons']))
         topics = {label.text().split('  ·', 1)[0] for label in hub.trail.widget().findChildren(QLabel)}
         self.assertTrue({'Device layout', 'Precision layout', 'Connectivity debug',
                          'Post-layout lab', 'Power & reliability'} <= topics)

@@ -115,7 +115,7 @@ class StudioCore(RecoveryUIMixin,QMainWindow):
         for l in self.project['pdk']['layers']:
             it=QListWidgetItem(l['name']);it.setForeground(QColor(l['color']));it.setFlags(it.flags()|Qt.ItemIsUserCheckable);it.setCheckState(Qt.Checked if l['name'] in self.layout.visible_layers else Qt.Unchecked);self.layers.addItem(it)
         self.layers.blockSignals(False);self.undo_action.setEnabled(bool(self.history.undo_stack));self.redo_action.setEnabled(bool(self.history.redo_stack));self.update_save_status();self.rebuilding=False;self.build_inspector();self.update_result_status()
-        if fit:QTimer.singleShot(20,lambda:(self.schematic.fit(),self.layout.fit()))
+        if fit:QTimer.singleShot(20,self,lambda:(self.schematic.fit(),self.layout.fit()))
     def commit(self,fn,label='Edit'):
         self.history.commit(fn,label)
         self.queue_recovery()
@@ -144,7 +144,7 @@ class StudioCore(RecoveryUIMixin,QMainWindow):
     def select(self,ids,mode=None):
         self.selection=ids;self.current_mode=mode or self.current_mode;self.net='';self.schematic.set_data(self.cell,self.project['pdk'],ids);self.layout.set_data(self.cell,self.project['pdk'],ids,revision=self.project['revision']);self.build_inspector()
     def change_mode(self,i):
-        self.schematic.setVisible(i!=1);self.layout.setVisible(i!=0);self.current_mode='layout' if i==1 else 'schematic';QTimer.singleShot(10,lambda:(self.schematic.fit(),self.layout.fit()));self.build_inspector()
+        self.schematic.setVisible(i!=1);self.layout.setVisible(i!=0);self.current_mode='layout' if i==1 else 'schematic';QTimer.singleShot(10,self,lambda:(self.schematic.fit(),self.layout.fit()));self.build_inspector()
     def change_tool(self,i):
         tool=['select','connect','rect','polygon','path','ruler'][i];self.schematic.tool=tool if tool in ('select','connect','ruler') else 'select';self.layout.tool=tool if tool!='connect' else 'select'
         if tool in ('rect','polygon','path'):self.mode_combo.setCurrentIndex(1)
@@ -285,8 +285,9 @@ class StudioCore(RecoveryUIMixin,QMainWindow):
         if path is None or as_new:
             name,_=QFileDialog.getSaveFileName(self,'Save project',str(path or (self.project['name']+'.icproj')),'IC Studio project (*.icproj)')
             if not name:return False
-            path=Path(name)
-            if path.suffix.lower()!='.icproj':path=path.with_suffix('.icproj')
+            from .save_names import with_extension
+            path=with_extension(self,name,'.icproj',other=('.icstudio',))
+            if path is None:return False
         if not as_new and self.path and self._disk_hash and Path(path).exists() and file_digest(path)!=self._disk_hash:raise ValueError('This project changed on disk in another application. Use Save As to preserve your edits, then review both versions.')
         if Path(path).suffix.lower()=='.icstudio':
             from .project_store import save_directory

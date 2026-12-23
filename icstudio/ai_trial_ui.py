@@ -212,6 +212,9 @@ class Trial(QDialog):
         if not self.variant or not self.keep.isEnabled():
             return
         path, _ = QFileDialog.getSaveFileName(self, 'Keep Variant as Project', 'comparison-variant.icproj', 'Studio projects (*.icproj)')
+        if path:
+            from .save_names import with_extension
+            path = with_extension(self, path, '.icproj')
         if not path:
             return
         if self.studio.path and Path(path).resolve() == Path(self.studio.path).resolve():
@@ -223,7 +226,7 @@ class Trial(QDialog):
             if key in analysis:
                 p['analysis'][key] = clone(analysis[key])
         save_project(p, path)
-        self.status.setText('Saved editable variant to ' + path)
+        self.status.setText('Saved editable variant to ' + str(path))
 
     def closeEvent(self, event):
         if any(r['state'] in ('Running','Queued') for r in self.rows):

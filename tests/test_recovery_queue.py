@@ -14,8 +14,8 @@ from icstudio.recovery_queue import RecoveryQueue, _write_snapshot
 class SerializedRecoveryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        from PySide6.QtCore import QCoreApplication
-        cls.app = QCoreApplication.instance() or QCoreApplication([])
+        from tests.qt_application import application
+        cls.app = application()
 
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()

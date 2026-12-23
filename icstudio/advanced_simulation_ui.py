@@ -55,9 +55,10 @@ def export_touchstone(studio):
     path, _ = QFileDialog.getSaveFileName(studio, 'Export RF Touchstone', 'network'+suffix,
                                           'Touchstone (*'+suffix+')')
     if path:
-        target = Path(path)
-        if target.suffix.lower() != suffix:
-            target = target.with_suffix(suffix)
+        from .save_names import with_extension
+        target = with_extension(studio, path, suffix, other=tuple(f'.s{n}p' for n in range(1, 10)))
+        if target is None:
+            return
         atomic_write(target, rf_network.touchstone(result))
         studio.statusBar().showMessage('Exported scattering parameters to '+str(target), 10000)
 

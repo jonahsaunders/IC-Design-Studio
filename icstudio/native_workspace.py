@@ -144,6 +144,9 @@ class NativeWorkspaceMixin:
                 from .model import save_project
                 from .native_migration import export_report
                 path, _ = QFileDialog.getSaveFileName(dlg, 'Save independent native project', (result['candidate']['name'] + '-native.icproj'), 'IC Studio project (*.icproj)')
+                if path:
+                    from .save_names import with_extension
+                    path = with_extension(dlg, path, '.icproj')
                 if not path: return
                 if self.path and Path(path).resolve() == Path(self.path).resolve():
                     raise ValueError('Choose a new filename to preserve the source project.')

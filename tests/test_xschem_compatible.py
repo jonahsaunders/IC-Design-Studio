@@ -59,7 +59,7 @@ class CompatibleXschemTests(unittest.TestCase):
         p=self.project();run=self.root/'old run';run.mkdir();(run/'waveforms').mkdir()
         (run/'waveforms/case1.raw').write_text('Title: moved\nPlotname: Transient Analysis\nFlags: real\nNo. Variables: 2\nNo. Points: 2\nVariables:\n0 time time\n1 v(out) voltage\nValues:\n0 0\n1\n1 1\n2\n')
         result={'project_id':p['id'],'cell_id':p['top'],'design_hash':design_digest(p),'x':[0,1],'traces':{'out':[1,2]},'xschem_cases':[{'number':1,'file':'waveforms/case1.raw'}],'case_directory':str(run)}
-        (run/'input.json').write_text(json.dumps({'project':p,'cell':p['top']}));(run/'result.json').write_text(json.dumps(result));(run/'status.json').write_text('{"status":"complete"}')
+        (run/'input.json').write_text(json.dumps({'project':p,'cell':p['top'],'settings':{'type':'xschem'}}));(run/'result.json').write_text(json.dumps(result));(run/'status.json').write_text('{"status":"complete"}')
         moved=self.root/'different computer';shutil.move(run,moved);restored=read_result(moved/'result.json',p['id']);plot=read_plot(Path(restored['case_directory'])/restored['xschem_cases'][0]['file']);self.assertEqual(plot['traces']['out'],[1,2])
 
 

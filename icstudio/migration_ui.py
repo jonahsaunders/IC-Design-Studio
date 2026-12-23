@@ -103,6 +103,9 @@ def show(window,source=None,libraries=None,project=None,initial=None):
                 status.setText('A source file changed after review. Review again before saving.');save.setEnabled(False);return
         candidate=result['candidate']
         target,_=QFileDialog.getSaveFileName(dlg,'Save native project',candidate['name']+'-native.icproj','IC Studio project (*.icproj)')
+        if target:
+            from .save_names import with_extension
+            target=with_extension(dlg,target,'.icproj')
         if not target:return
         if window.path and Path(target).resolve()==Path(window.path).resolve():raise ValueError('Choose a new filename to preserve the source project.')
         if not window.maybe_save():return

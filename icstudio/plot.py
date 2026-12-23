@@ -6,11 +6,17 @@ from PySide6.QtWidgets import QWidget
 from .ui_style import palette
 COLORS=['#315fcd','#a76713','#8b4cb8','#17755e','#b34661','#626e25']
 def trace_colors(dark=False):return ['#86a8ff','#e7ba75','#cea5f3','#76c9b1','#ef99ae','#bdcd83'] if dark else COLORS
-def engineering(value):
+def engineering(value,digits=3):
     if value==0:return '0'
     for scale,suffix in [(1e9,'G'),(1e6,'M'),(1e3,'k'),(1,''),(1e-3,'m'),(1e-6,'µ'),(1e-9,'n'),(1e-12,'p')]:
-        if abs(value)>=scale:return f'{value/scale:.3g}{suffix}'
-    return f'{value:.2g}'
+        if abs(value)>=scale:return f'{value/scale:.{digits}g}{suffix}'
+    return f'{value:.{digits-1}g}'
+def tick_labels(values,fmt=lambda value,digits:f'{value:.{digits}g}'):
+    """Shortest labels that place every tick within a tenth of the tick spacing."""
+    gaps=[abs(b-a) for a,b in zip(values,values[1:]) if a!=b];step=min(gaps,default=0)
+    values=[0. if abs(value)<1e-9*step else value for value in values]
+    digits=next((n for n in range(3,12) if all(abs(float(f'{value:.{n}g}')-value)<=.1*step for value in values)),3)
+    return [fmt(value,digits) for value in values]
 def unit_scale(value):
     for scale,suffix in [(1e9,'G'),(1e6,'M'),(1e3,'k'),(1,''),(1e-3,'m'),(1e-6,'µ'),(1e-9,'n'),(1e-12,'p')]:
         if abs(value)>=scale:return scale,suffix
@@ -32,10 +38,10 @@ class WavePlot(QWidget):
         return super().event(event)
     def __init__(self,parent=None):
         super().__init__(parent);self.result=None;self.compare=None;self.names=[];self.dark=False;self.a=None;self.b=None;self._bounds=None;self.empty_message="Run an analysis to inspect voltages and measurements";self.setMinimumHeight(155);self.setMouseTracking(True);self.setFocusPolicy(Qt.StrongFocus);self.setAccessibleName('Waveform plot; place and drag X cursors, Y limits and X/Y checks')
-        self.markers=[];self.marker_mode='Inspect';self.marker_trace='';self.marker_rule='<=';self.nearest_sample=False;self.selected_marker=None;self._drag_marker=None;self._pan=None;self._view_bounds=None
+        self.markers=[];self.marker_mode='Inspect';self.marker_trace='';self.marker_rule='<=';self.nearest_sample=False;self.selected_marker=None;self._drag_marker=None;self._pan=None;self._view_bounds=None;self._drawn={}
     def set_result(self,result,names=None,compare=None,overlays=None):
         changed=self.result is not result
-        self.result=result;self.names=list(names if names is not None else result['traces'] if result else []);self.compare=compare;self.overlays=list(overlays or []);self._bounds=None
+        self.result=result;self.names=list(names if names is not None else result['traces'] if result else []);self.compare=compare;self.overlays=list(overlays or []);self._bounds=None;self._drawn={}
         if changed:
             self._sample_axis=None
             self.a=None;self.b=None;self.markers=[];self.selected_marker=None;self._view_bounds=None;self.result_changed.emit()
@@ -47,6 +53,17 @@ class WavePlot(QWidget):
         if axis is None or axis.xs is not xs or axis.size!=len(xs):
             self._sample_axis=axis=SampleAxis(xs)
         return axis
+
+    def drawn_indices(self,slot,result,name):
+        """Samples to draw for the visible X range. Zooming in restores every sample."""
+        from .sample_axis import SampleAxis,envelope
+        xs=result['x'];ys=result['traces'][name];gaps=result.get('trace_gaps',{}).get(name,())
+        x0,x1,*_=self.bounds();key=(id(xs),id(ys),len(xs),x0,x1,self.width())
+        axis,previous,indices=self._drawn.get((slot,name),(None,None,None))
+        if previous==key:return indices
+        if axis is None or axis.xs is not xs or axis.size!=len(xs):axis=SampleAxis(xs)
+        indices=envelope(ys,*axis.window(x0,x1),max(200,self.width()),gaps)
+        self._drawn[(slot,name)]=(axis,key,indices);return indices
 
     def bounds(self):
         if self._view_bounds is not None:return self._view_bounds
@@ -69,18 +86,22 @@ class WavePlot(QWidget):
         scale=getattr(self,'share_text_scale',1)
         p=QPainter(self);p.setRenderHint(QPainter.Antialiasing);p.fillRect(self.rect(),QColor(palette(self.dark)['canvas'] if self.dark else '#ffffff'));fg=palette(self.dark)['muted'];p.setPen(QColor(fg));p.setFont(QFont('Sans Serif',round(9*scale)))
         if not self.result or not self.result['x']:p.drawText(self.rect(),Qt.AlignCenter,self.empty_message);return
-        self.box=QRectF(48*scale,20*scale,max(10,self.width()-66*scale),max(10,self.height()-58*scale));x0,x1,y0,y1=self.bounds();log=analysis_kind(self.result) in ('ac','noise')
-        yscale,yprefix=unit_scale(max(abs(y0),abs(y1)));xscale,xprefix=unit_scale(x1) if analysis_kind(self.result)=='tran' else (1,'')
+        x0,x1,y0,y1=self.bounds();log=analysis_kind(self.result) in ('ac','noise')
+        yscale,yprefix=unit_scale(max(abs(y0),abs(y1)));ylabels=tick_labels([(y1-i*(y1-y0)/5)/yscale for i in range(6)])
+        left=max(48*scale,8*scale+max(p.fontMetrics().horizontalAdvance(text) for text in ylabels))
+        self.box=QRectF(left,20*scale,max(10,self.width()-left-18*scale),max(10,self.height()-58*scale))
+        xscale,xprefix=unit_scale(x1) if analysis_kind(self.result)=='tran' else (1,'')
         for i in range(6):
-            y=self.box.top()+i*self.box.height()/5;p.setPen(QColor('#26313e' if self.dark else '#e8edf2'));p.drawLine(QPointF(self.box.left(),y),QPointF(self.box.right(),y));p.setPen(QColor(fg));p.drawText(QRectF(0,y-8*scale,40*scale,18*scale),Qt.AlignRight|Qt.AlignVCenter,f'{(y1-i*(y1-y0)/5)/yscale:.3g}')
+            y=self.box.top()+i*self.box.height()/5;p.setPen(QColor('#26313e' if self.dark else '#e8edf2'));p.drawLine(QPointF(self.box.left(),y),QPointF(self.box.right(),y));p.setPen(QColor(fg));p.drawText(QRectF(0,y-8*scale,left-8*scale,18*scale),Qt.AlignRight|Qt.AlignVCenter,ylabels[i])
         decades=[value for value in self.result.get('frequency_ticks',()) if x0<=value<=x1] if log else []
         ticks=decades if len(decades)>=2 else [x0*(x1/x0)**(i/5) if log else x0+(x1-x0)*i/5 for i in range(6)]
-        for value in ticks:
+        xlabels=tick_labels(ticks,engineering) if log else tick_labels([value/xscale for value in ticks])
+        for value,text in zip(ticks,xlabels):
             x=self.screen(value,0).x()
             if len(decades)>=2:
                 p.setPen(QColor('#26313e' if self.dark else '#e8edf2'))
                 p.drawLine(QPointF(x,self.box.top()),QPointF(x,self.box.bottom()))
-            p.setPen(QColor(fg));p.drawText(QRectF(x-30*scale,self.box.bottom()+8*scale,60*scale,18*scale),Qt.AlignCenter,engineering(value) if log else f'{value/xscale:.3g}')
+            p.setPen(QColor(fg));p.drawText(QRectF(x-30*scale,self.box.bottom()+8*scale,60*scale,18*scale),Qt.AlignCenter,text)
         reference=self.result.get('y_reference')
         if reference is not None and y0<=reference<=y1:
             y=self.screen(x0,reference).y()
@@ -93,13 +114,10 @@ class WavePlot(QWidget):
             for series,(result,is_old) in enumerate([(self.result,False)]+[(r,False) for r in getattr(self,'overlays',[])]+[(self.compare,True)]):
                 if not result or name not in result['traces']:continue
                 color_index=result.get('color_index',series if getattr(self,'overlays',[]) else list(self.result['traces']).index(name))
-                pen=QPen(QColor(trace_colors(self.dark)[color_index%6]),1.1 if is_old else 2);pen.setStyle(Qt.DashLine if is_old else Qt.SolidLine);p.setPen(pen);path=QPainterPath();xs=result['x'];ys=result['traces'][name];stride=max(1,len(xs)//max(200,self.width()*2))
-                indices=list(range(0,len(xs),stride))
-                if xs and indices[-1]!=len(xs)-1:indices.append(len(xs)-1)
+                pen=QPen(QColor(trace_colors(self.dark)[color_index%6]),1.1 if is_old else 2);pen.setStyle(Qt.DashLine if is_old else Qt.SolidLine);p.setPen(pen);path=QPainterPath();xs=result['x'];ys=result['traces'][name]
                 gaps=set(result.get('trace_gaps',{}).get(name,()))
-                if gaps:indices=sorted(set(indices)|gaps)
                 started=False
-                for j in indices:
+                for j in self.drawn_indices(series,result,name) if xs else ():
                     if j in gaps:
                         started=False
                         continue

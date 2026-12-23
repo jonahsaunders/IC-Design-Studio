@@ -25,7 +25,8 @@ class TestbenchLessonsTests(unittest.TestCase):
         material = study_guide(data)
         projects = {}
         fixtures = set()
-        for lesson in [item for item in data['lessons'] if item['path']=='testbenches']:
+        # Clock workshops share this topic but use RTL material instead of analog fixtures.
+        for lesson in [item for item in data['lessons'] if item['path']=='testbenches' and not item.get('sequence_material')]:
             with self.subTest(lesson=lesson['id']):
                 kind = lesson['bench_project']
                 if kind not in projects:

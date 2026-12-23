@@ -57,7 +57,7 @@ def drc(p,cid):
     from .design_ops import flatten_layout
     cell={**cell,'shapes':flatten_layout(p,cid)};issues=[];grid=p['pdk']['grid']
     for s in cell['shapes']:
-        if any(v%grid for pt in s['points'] for v in pt): issues.append({'severity':'error','code':'GRID','object':s['id'],'message':f'{s["layer"]}: vertex is off the {grid} nm grid.','bbox':list(polygon(s).bbox().to_s()) if False else None})
+        if any(v%grid for ring in (s['points'],*s.get('holes',[])) for pt in ring for v in pt): issues.append({'severity':'error','code':'GRID','object':s['id'],'message':f'{s["layer"]}: vertex is off the {grid} nm grid.','bbox':list(polygon(s).bbox().to_s()) if False else None})
         if polygon(s).area()==0: issues.append({'severity':'error','code':'ZERO_AREA','object':s['id'],'message':'Shape has zero area.'})
     for layer in p['pdk']['layers']:
         shapes=[s for s in cell['shapes'] if s['layer']==layer['name']];r=db.Region()
@@ -77,7 +77,7 @@ def drc(p,cid):
     return issues
 
 def mapping_audit(p,cid):
-    c=next(c for c in p['cells'] if c['id']==cid);refs={s.get('device_id') for s in c['shapes']};ids={d['id'] for d in c['devices']};issues=[]
+    c=next(c for c in p['cells'] if c['id']==cid);refs={s.get('device_id') for s in c['shapes']+c.get('layout_instances',[])};ids={d['id'] for d in c['devices']};issues=[]
     for d in c['devices']:
         if d['kind'] in ('NMOS','PMOS','R','C','L') and d['id'] not in refs:issues.append({'severity':'warning','code':'MAPPING','object':d['id'],'message':f'{d["name"]}: no linked layout geometry.'})
     for s in c['shapes']:

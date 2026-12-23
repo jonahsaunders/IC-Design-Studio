@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from types import SimpleNamespace
 os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QObject,Qt,Signal
 from PySide6.QtWidgets import QApplication,QDialog,QVBoxLayout
 from icstudio.model import clone,load_project,validate
 from icstudio.simulation_setup_ui import SimulationSetup
@@ -19,17 +19,23 @@ from icstudio.testbenches import simulate
 EXAMPLE=Path(__file__).resolve().parents[1]/'examples'/'inverter_delay.icproj'
 
 
-class EngineQueue:
+class EngineQueue(QObject):
+    changed=Signal()
     def __init__(self):
-        self.jobs=[]
+        super().__init__();self.jobs=[];self.rows=[]
     def enqueue_many(self,jobs,directory,names):
         self.jobs.extend(jobs)
+
+
+class Settings(dict):
+    def value(self,key,default=None):return self.get(key,default)
+    setValue=dict.__setitem__
 
 
 class Host(QDialog):
     def __init__(self):
         super().__init__();self.project=load_project(EXAMPLE);self.dark=False
-        self.cid=self.project['cells'][0]['id'];self.jobs_dir='';self.run_manager=EngineQueue()
+        self.cid=self.project['cells'][0]['id'];self.jobs_dir='';self.run_manager=EngineQueue();self.settings=Settings()
 
     def flush_inspector(self):return True
 

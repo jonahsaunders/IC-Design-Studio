@@ -18,7 +18,9 @@ def header(job):
 
 
 def validate_analog(job, result):
-    settings = job['settings']
+    settings = job.get('settings')
+    if not isinstance(settings, dict) or 'type' not in settings:
+        raise ValueError('The saved job has no analysis settings.')
     kind = settings['type']
     if kind == 'testbench':
         bench = next((b for b in job['project'].get('testbenches', [])
