@@ -27,6 +27,7 @@ class WindowLifetimeTests(unittest.TestCase):
                 QTest.qWait(50)
                 studio.mode_combo.setCurrentIndex(1)
                 studio.refresh(True)
+                studio.resize(studio.width()+40, studio.height()+40)  # Queue a toolbar update as well.
                 if queue := getattr(studio, '_recovery_queue', None):
                     queue.shutdown()
                 shiboken6.delete(studio)

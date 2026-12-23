@@ -134,7 +134,7 @@ def collect(p, cid, directory):
     if nav.is_file() or legacy.is_file():
         scales=re.findall(r'^STUDIO_MAGIC_SCALE ([0-9.eE+-]+)$',console,re.M)
         factor=scales[0] if len(scales)==1 else ''
-        path=nav if nav.is_file() else legacy;source=path.relative_to(out).as_posix()
+        path=nav if nav.is_file() else legacy;source=str(path.relative_to(out))
         rows=[line for line in path.read_text(encoding='utf-8',errors='replace').splitlines() if line.strip()]
         for line in limited(rows,'MAGIC',source):
             parts=line.split('\t')
@@ -160,7 +160,7 @@ def collect(p, cid, directory):
     for path in (out/'drc/findings.lyrdb',out/'drc/main/findings.lyrdb',out/'drc/maximal/findings.lyrdb',out/'drc/metal-spacing/findings.lyrdb'):
         if not path.is_file():continue
         from .ihp_klayout_drc import read_report
-        data=read_report(path);source=path.relative_to(out).as_posix()
+        data=read_report(path);source=str(path.relative_to(out))
         for finding in limited(data['findings'],'KLAYOUT',source):
             message=finding['rule']+': '+finding['details']
             if not finding['boxes_um']:add('KLAYOUT.DRC',message,source,reported_cell=finding['cell'])
@@ -172,11 +172,11 @@ def collect(p, cid, directory):
         if not path.is_file():continue
         data=json.loads(path.read_text(encoding='utf-8'))
         for box in data.get('boxes_nm',[]):
-            place(code,message,path.relative_to(out).as_posix(),by[cid]['name'],box)
+            place(code,message,str(path.relative_to(out)),by[cid]['name'],box)
     path=out/'drc/npn-native/result.json'
     if path.is_file():
         for finding in json.loads(path.read_text(encoding='utf-8')).get('findings',[]):
-            place('IHP.NPN.MAGIC',finding['reason'],path.relative_to(out).as_posix(),by[cid]['name'],finding['bbox_nm'])
+            place('IHP.NPN.MAGIC',finding['reason'],str(path.relative_to(out)),by[cid]['name'],finding['bbox_nm'])
     mapping=device_map(p,cid);path=out/'lvs/lvs.json'
     if path.is_file():
         try:data=json.loads(path.read_text(encoding='utf-8'))
