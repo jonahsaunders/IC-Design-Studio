@@ -42,6 +42,23 @@ That run is not one of the seven gates on a `main` candidate.
 These are source checks on one Linux host. Chunk 7 remains estimated at 74% with low
 confidence (55–82%). Other chunk estimates carry forward.
 
+## December 23, 2026 — First complete Windows discovery on the merged candidate
+
+[Nightly run 51395863013](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/51395863013)
+tested experimental `0b23272752bf69564e5f6a4368bfcdf5538736b6`. Ubuntu passed. Windows ran 5,372 tests
+with two failures and one error, so `0b232727` cannot qualify. The repairs below are source-tested on Linux
+and need a new Windows run.
+
+- **Window close.** A queued toolbar update could run after its window was deleted. It now belongs to the
+  window. A regression with a queued resize fails on the old source on Linux as well.
+- **Lesson view.** On a slow desktop the queued fit could replace the schematic view that a resumed lesson had
+  just restored. Restoring a view now cancels queued fits. The regression delays the fit and fails on
+  the old source. The Windows failure itself was not reproduced on Linux.
+- **Finding source.** The December 23 finding changes stored `/` in report paths on Windows. Native paths are
+  restored.
+
+Chunk 7 remains estimated at 74% with low confidence (55–82%). Other chunk estimates carry forward.
+
 ## December 23, 2026 — Candidate gates, deck-finding repairs and repeated nets
 
 **Candidate.** [Draft qualification 51365344451](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/51365344451)

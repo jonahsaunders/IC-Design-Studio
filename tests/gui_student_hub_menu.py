@@ -317,6 +317,10 @@ class StudentHubMenuTests(unittest.TestCase):
         self.assertEqual(studio.project['id'], project_id)
         self.assertEqual(guide.lesson['id'], 'a-lc-bode')
         self.assertEqual(guide.steps.currentIndex(), 1)
+        # Allow a slow machine to reach the delayed restore, then check the view stays.
+        deadline=time.monotonic()+5
+        while studio.schematic.offset!=QPointF(240,135) and time.monotonic()<deadline:
+            QTest.qWait(20)
         QTest.qWait(100)
         self.assertEqual(studio.schematic.offset,QPointF(240,135))
         self.assertEqual(studio.schematic.scale,.75)
@@ -324,6 +328,14 @@ class StudentHubMenuTests(unittest.TestCase):
         self.assertTrue(guide.check_button.isEnabled())
         guide.guide_view.setCurrentIndex(0)
         self.assertTrue(guide.lesson_tabs.isTabVisible(0))
+
+        # A busy desktop can deliver the queued fit after the saved view is restored.
+        queue=type(studio).queue_view
+        studio.set_project(create('divider'))
+        with patch.object(type(studio),'queue_view',lambda window,delay,update:queue(window,delay+130,update)):
+            self.continue_learning(hub)
+        QTest.qWait(400)
+        self.assertEqual(studio.schematic.offset,QPointF(240,135))
 
     def test_device_warmup_has_keyboard_access_and_readable_annotations(self):
         from icstudio.student_signal_circuits import named
