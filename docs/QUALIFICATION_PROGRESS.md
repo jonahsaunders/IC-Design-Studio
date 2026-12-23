@@ -1,5 +1,15 @@
 # Chunks 1–12: progress and forecast
 
+## December 23, 2026 — Faster repair previews on large layouts
+
+This branch follows the V3 work below and is separate from the candidate. A review now keeps one contact graph
+and updates it for the edited copy, instead of building it four to six times. On the 13,426-shape amplifier and one
+Linux host, a spacing preview went from 11.1 to 5.8 s and an open-net preview from 15.2 to 6.7 s. Preview, connectivity and
+complete findings were byte-identical to the old source on four seeded layouts. Tests compare the shared graph with a new one after joins,
+splits, reordering, other rules, hierarchy and refused edits. No check was removed.
+
+Chunk 7 remains estimated at 74% with low confidence (55–82%). Other chunk estimates carry forward.
+
 ## December 23, 2026 — V3 source work: repaired layouts checked with real tools
 
 This branch follows the D3 work below and is separate from the candidate.

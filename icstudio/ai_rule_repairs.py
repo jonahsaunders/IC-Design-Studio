@@ -4,6 +4,7 @@ import math
 
 from .design_ops import flatten_layout
 from .layout import kdb, polygon
+from .layout_graph import ContactSession
 from .layout_topology import require_preserved
 from .live_geometry import full
 from .model import clone, design_digest, digest, validate_shape
@@ -17,14 +18,14 @@ def finding_key(issue):
     return digest([issue.get(k) for k in ('code','layer','conductor','bbox','message','measured_nm','minimum_nm')] + [edges])
 
 
-def checked_change(project, cid, original, proposed, before):
+def checked_change(project, cid, original, proposed, before, contacts=None):
     validate_shape(proposed,{layer['name'] for layer in project['pdk']['layers']})
     after = {**project, 'cells':[
         {**c, 'shapes':[proposed if s['id']==original['id'] else s for s in c['shapes']]}
         if c['id']==cid else c for c in project['cells']]}
-    require_preserved(project, after, cid)
+    require_preserved(project, after, cid, contacts)
     enforce(project, after, cid)
-    findings = full(after, cid)['issues']
+    findings = full(after, cid, contacts)['issues']
     def identities(rows):
         # Width and spacing object hints are coarse bounding-box hits. The
         # measured layer and edge pair identify those findings across edits.
@@ -220,7 +221,8 @@ def rule_repair(project, cid, issue, locked=()):
     if issue.get('layer') in locked:raise ValueError('Unlock the affected layer before reviewing a change.')
     if any(i['cell']==cid for c in project['cells'] for i in c.get('layout_instances',[])):
         raise ValueError('This cell has parent instances. A local review cannot check every placement.')
-    before=full(project,cid)['issues']
+    contacts=ContactSession()
+    before=full(project,cid,contacts)['issues']
     key=finding_key(issue)
     matches=[i for i in before if finding_key(i)==key]
     if len(matches)!=1:raise ValueError('The complete checker could not reproduce this exact finding. Refresh the layout evidence.')
@@ -276,7 +278,7 @@ def rule_repair(project, cid, issue, locked=()):
         measured_after=db.EdgePair(*new_edges).distance()
         if measured_after<marker['minimum_nm']:continue
         try:
-            findings=checked_change(project,cid,original,proposed,before)
+            findings=checked_change(project,cid,original,proposed,before,contacts)
         except ValueError as exc:
             reason=str(exc)
             continue

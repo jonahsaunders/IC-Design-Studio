@@ -88,12 +88,12 @@ def preview(p,cid,candidates):
     return out
 
 
-def full(p,cid):
+def full(p,cid,contacts=None):
     from .design_ops import flatten_layout
     from .physical import connectivity
     from .analog_constraints import findings
     from .parametric import audit
-    issues=audit(p,cid)+drc(p,cid)+check_enclosures(p,cid,flatten_layout(p,cid))+findings(p,cid);check=connectivity(p,cid);issues+=check['issues']+route_findings(p,cid)
+    issues=audit(p,cid)+drc(p,cid)+check_enclosures(p,cid,flatten_layout(p,cid))+findings(p,cid);check=connectivity(p,cid,contacts.at(p,cid) if contacts else None);issues+=check['issues']+route_findings(p,cid)
     return {'issues':issues,'guides':check['guides'],'qualification':'Declared geometry rules and physical terminal connectivity; process rule decks and extracted device comparison remain separate.'}
 
 
