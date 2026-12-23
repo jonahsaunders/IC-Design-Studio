@@ -486,7 +486,9 @@ class EditorWorkspaceMixin:
         if not hasattr(self,'breadcrumb'):return
         names={c['id']:c['name'] for c in self.project['cells']};parts=[names.get(f['parent'],'?') for f in self._edit_context]+[names.get(self.cid,'?')]
         suffix='  · editing shared cell; surrounding geometry is read-only' if self._edit_context else ''
-        self.breadcrumb.setText(self.project['name']+'  /  '+'  /  '.join(parts)+suffix)
+        # In a schematic hierarchy, name the instance as well as its shared cell.
+        path=self.occurrence_text().replace(' / ','  /  ') if not self._edit_context and self._capture_stack else '  /  '.join(parts)
+        self.breadcrumb.setText(self.project['name']+'  /  '+path+suffix)
 
     def editor_library(self):
         dlg=QDialog(self);dlg.setWindowTitle('Library / cell / view');dlg.resize(700,410);v=QVBoxLayout(dlg);row=QHBoxLayout();lists=[]

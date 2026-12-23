@@ -9,7 +9,7 @@ from . import capture_ops,wiring
 
 class CaptureWorkspaceMixin:
     def make_ui(self):
-        self._capture_ready=False;self._capture_stack=[];self._capture_last=None;self._capture_anchor=None;self._capture_drag=False;self._capture_raw_transaction=False
+        self._capture_ready=False;self._capture_stack=[];self._occurrence_index={};self._capture_last=None;self._capture_anchor=None;self._capture_drag=False;self._capture_raw_transaction=False
         super().make_ui();self.schematic.capture_preview=None;self.schematic.installEventFilter(self)
         self.capture_bar=QWidget();column=QVBoxLayout(self.capture_bar);column.setContentsMargins(12,3,12,3);column.setSpacing(2);self.capture_path=QLabel();self.capture_path.setWordWrap(True);column.addWidget(self.capture_path);row=QHBoxLayout();column.addLayout(row);self.capture_repeat=QCheckBox('Repeat placement');self.capture_repeat.setChecked(self.settings.value('capture/repeat',True,type=bool));self.capture_repeat.toggled.connect(lambda value:self.settings.setValue('capture/repeat',value));row.addWidget(self.capture_repeat)
         row.addWidget(self.button('← Parent',fn=self.capture_leave));row.addWidget(self.button('Check and Save',fn=self.check_and_save));self.centralWidget().layout().insertWidget(2,self.capture_bar)
@@ -33,7 +33,7 @@ class CaptureWorkspaceMixin:
         if not getattr(self,'_capture_ready',False):return
         active=self.current_mode!='layout';self.capture_bar.setVisible(active)
         if hasattr(self,'capture_more'):self.capture_more.setVisible(active and self.toolstrip.width()>=740)
-        by={c['id']:c['name'] for c in self.project['cells']};self.capture_path.setText(' / '.join([by.get(cid,'') for cid,_,_,_ in self._capture_stack]+[self.cell['name']])+' · schematic · '+self.capture_profile)
+        self.capture_path.setText(self.occurrence_text()+' · schematic · '+self.capture_profile)
     def adapt_tools(self):
         super().adapt_tools()
         if not getattr(self,'_capture_ready',False):return
@@ -44,7 +44,7 @@ class CaptureWorkspaceMixin:
     def sync_tools(self):super().sync_tools();self.capture_update()
     def refresh(self,fit=False):super().refresh(fit);self.capture_update()
     def set_project(self,project,path=None):
-        self._capture_stack=[];self._capture_anchor=None
+        self._capture_stack=[];self._occurrence_index={};self._capture_anchor=None
         return super().set_project(project,path)
     def capture_commit(self,fn,label):
         if not self.flush_inspector():return False
@@ -187,7 +187,7 @@ class CaptureWorkspaceMixin:
         self._capture_stack.append((self.cid,list(self.selection),self.schematic.scale,QPointF(self.schematic.offset)));self.cid=d['cell'];self.selection=[];self.mode_combo.setCurrentIndex(0);self.refresh(True)
     def capture_leave(self):
         if not self.flush_inspector() or not self._capture_stack:return
-        cid,selection,scale,offset=self._capture_stack.pop()
+        cid,selection,scale,offset=self._capture_stack.pop();self._occurrence_index.pop(len(self._capture_stack),None)
         if not any(c['id']==cid for c in self.project['cells']):self._capture_stack=[];return
         self.cid=cid;self.selection=selection;self.refresh();self.schematic.scale=scale;self.schematic.offset=offset;self.schematic.update()
     def edit_ports(self):

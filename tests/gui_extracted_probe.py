@@ -92,6 +92,29 @@ class ExtractedProbe(unittest.TestCase):
         w.end.setCurrentIndex(next(i for i in (0, 1) if w.end.itemData(i)['node'] == '0'))
         self.assertEqual((w.view.net, w.endpoint), ('', None))
 
+    def test_endpoint_opens_in_the_matching_design_only(self):
+        w = self.open()
+        self.pick(w, 'stage', 'sense')
+        w.end.setCurrentIndex(next(i for i in (0, 1) if w.end.itemData(i)['node'] == 'sense'))
+        errors = []
+        self.studio.error = lambda e: errors.append(str(e))
+        w.live.click()
+        self.assertIn('Open the project', errors.pop())
+        # A real run saves the project as the editor holds it.
+        self.studio.set_project(clone(self.row['job']['project']))
+        w.close()
+        self.row['job']['project'] = clone(self.studio.project)
+        w = self.open()
+        self.pick(w, 'stage', 'sense')
+        w.end.setCurrentIndex(next(i for i in (0, 1) if w.end.itemData(i)['node'] == 'sense'))
+        w.live.click()
+        self.assertEqual((self.studio.cid, self.studio.net, self.studio.current_mode, errors), (self.stage['id'], 'sense', 'layout', []))
+        self.studio.commit(lambda p: p['cells'][1]['devices'][0].update(value='3k'), 'Edit')
+        self.studio.net = ''
+        w.live.click()
+        self.assertIn('design changed', errors.pop())
+        self.assertEqual(self.studio.net, '')
+
     def test_changed_extraction_shows_no_pairs(self):
         self.deck.write_text(DECK + '* edited\n')
         w = self.open()

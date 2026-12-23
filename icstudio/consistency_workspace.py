@@ -72,7 +72,7 @@ class ConsistencyWorkspaceMixin:
         for did in row.get('path',[]):
             c=capture_ops.cell(self.project,cid);d=next(d for d in c['devices'] if d['id']==did and d['kind']=='X');stack.append((cid,[did],1.,QPointF(40,50)));cid=d['cell']
         if cid!=row['cell']:raise ValueError('The selected hierarchy occurrence changed. Refresh the list.')
-        self.cancel_tool();self._capture_stack=stack;self._edit_context=[];self._layout_navigation=[entry[0] for entry in stack];self.cid=cid;ids=row.get('physical',[]) if layout else ([row['object']] if row.get('object') else row.get('objects',[]));self.selection=list(ids);self.mode_combo.setCurrentIndex(1 if layout else 0);self.refresh(True);self.select(ids,'layout' if layout else 'schematic');self.net=row.get('net','');canvas=self.layout if layout else self.schematic;canvas.net=self.net
+        self.cancel_tool();self._occurrence_index={};self._capture_stack=stack;self._edit_context=[];self._layout_navigation=[entry[0] for entry in stack];self.cid=cid;ids=row.get('physical',[]) if layout else ([row['object']] if row.get('object') else row.get('objects',[]));self.selection=list(ids);self.mode_combo.setCurrentIndex(1 if layout else 0);self.refresh(True);self.select(ids,'layout' if layout else 'schematic');self.net=row.get('net','');canvas=self.layout if layout else self.schematic;canvas.net=self.net
         target=None
         if not layout and row.get('object'):
             d=next((d for d in self.cell['devices'] if d['id']==row['object']),None)
