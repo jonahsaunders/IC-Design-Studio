@@ -55,7 +55,8 @@ def enclosure_evidence(shapes, cut, rule):
 
 def finding_evidence(project, shapes, issue):
     keys = ('code','message','object','cell_id','bbox','edges','layer','conductor','minimum_nm','measured_nm',
-            'rule_source','rule','deck','source','source_design_hash','remediation','net','shape_ids','objects')
+            'rule_source','rule','deck','source','source_design_hash','remediation','net','shape_ids','objects',
+            'reported','rule_kind','rule_text','detail')
     data = {k:clone(issue[k]) for k in keys if k in issue}
     if data.get('rule_source'):
         tech=technology(project)
@@ -122,6 +123,13 @@ def via_repair(project, cid, cut_id, locked=()):
 def inspect_selection(project,cid,selection,net,marker):
     from .live_geometry import check_enclosures
     from .spatial import SpatialIndex
+    from .layout_repair import is_deck_finding, measure
+    if is_deck_finding(marker):
+        try:
+            marker=measure(project,marker)
+            selection=marker['objects'] or selection
+        except ValueError as exc:
+            marker={**marker,'detail':str(exc)}
     scope=LayoutScope(project,cid,selection,net,marker)
     if marker or (selection and not scope.selected_shapes) or not scope.shapes:return scope
     selected=SpatialIndex((bounds(s),s) for s in scope.selected_shapes)

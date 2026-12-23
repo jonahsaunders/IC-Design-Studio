@@ -203,6 +203,7 @@ def options(code, owners, edges, minimum, grid):
     for i in (0,1):
         amount = step if where[i]>where[1-i] else -step
         edge = supporting_edge(owners[i],edges[i])
+        if edge is None:continue  # A shared side is stationary.
         proposed = adjust_edge(owners[i],edge,axis,amount,grow=code=='WIDTH')
         if proposed:
             new_edges=edges.copy()
@@ -227,12 +228,17 @@ def rule_repair(project, cid, issue, locked=()):
     db=kdb()
     edges=[db.Edge(db.Point(*a),db.Point(*b)) for a,b in marker['edges']]
     shapes=[s for s in flatten_layout(project,cid) if s['layer']==marker['layer']]
-    owners=[]
-    for edge in edges:
-        touching=[s for s in shapes if supporting_edge(s,edge)]
-        if len(touching)!=1:
-            raise ValueError('The measured edge has no unique shape owner. Inspect the merged geometry in the layout editor.')
-        owners.append(touching[0])
+    supports=[[s for s in shapes if supporting_edge(s,edge)] for edge in edges]
+    shared=[len(touching)!=1 for touching in supports]
+    # A route often overlaps its own pad. Spacing can still be repaired from the
+    # other side when that side has one owner and the overlapping side stays put.
+    # The merged edge can also span both, so no single shape supports all of it.
+    supports=[touching or [s for s in shapes if not db.Edges(edge).interacting(db.Region(polygon(s))).is_empty()]
+              for touching,edge in zip(supports,edges)]
+    if any(shared) and (code!='SPACE' or all(shared) or not all(supports) or
+                        any(a is b for a in supports[0] for b in supports[1])):
+        raise ValueError('The measured edge has no unique shape owner. Inspect the merged geometry in the layout editor.')
+    owners=[touching[0] for touching in supports]
     # KLayout can enumerate the same pair in either order across platforms.
     # Keep the lower/left shape fixed for spacing. On a single polygon try its
     # upper/right boundary first. Validation may still require the other side.
@@ -252,17 +258,21 @@ def rule_repair(project, cid, issue, locked=()):
     if swap:
         owners.reverse()
         edges.reverse()
+        shared.reverse()
     cell=next(c for c in project['cells'] if c['id']==cid)
     local={s['id'] for s in cell['shapes']}
     reason='The selected edges do not support a verified single-shape repair.'
     for i,proposed,new_edges,description in options(code,owners,edges,marker['minimum_nm'],project['pdk']['grid']):
         original=owners[i]
+        if shared[i]:
+            reason='The movable side is made of overlapping shapes. Edit them together in the layout editor.'
+            continue
         if (original['id'] not in local or original.get('instance_path') or
             any(original.get(k) for k in ('via_group','pcell_id','device_id','generated_device','generated_route','connected_lead'))):
             reason='A participating shape belongs to an instance or generated group. Edit its owner to change it.'
             continue
         after_owners=[proposed if s is original else s for s in owners]
-        if not all(supporting_edge(s,e) for s,e in zip(after_owners,new_edges)):continue
+        if not all(fixed or supporting_edge(s,e) for s,e,fixed in zip(after_owners,new_edges,shared)):continue
         measured_after=db.EdgePair(*new_edges).distance()
         if measured_after<marker['minimum_nm']:continue
         try:
