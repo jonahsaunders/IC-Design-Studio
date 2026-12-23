@@ -322,6 +322,8 @@ class TeamReviewPanel(QWidget):
     def export_checkpoint(self):
         def received(data):
             path,_=QFileDialog.getSaveFileName(self,'Save checkpoint copy',data['name']+'.icproj','IC Studio project (*.icproj)')
+            from .save_names import with_extension
+            if path:path=with_extension(self,path,'.icproj')
             if path:save_project(data['project'],path)
         self.request(dict(action='checkpoint',checkpoint=self.selected()),received)
 

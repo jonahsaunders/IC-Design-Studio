@@ -9,6 +9,8 @@ DARK = dict(bg='#1a1f27', panel='#21262f', canvas='#131820', text='#e8edf5', mut
 def palette(dark=False): return DARK if dark else LIGHT
 
 def icon(name, color='#606c7e', size=20):
+    if name == 'resisty':
+        return QIcon(str(Path(__file__).with_name('assets') / 'resisty.png'))
     pix = QPixmap(size*2, size*2); pix.fill(Qt.transparent)
     p = QPainter(pix); p.setRenderHint(QPainter.Antialiasing); p.scale(size/12, size/12)
     pen = QPen(QColor(color), 1.25 if name in ('resistor','capacitor','voltage','current','inductor') else 1.65); pen.setCapStyle(Qt.RoundCap); pen.setJoinStyle(Qt.RoundJoin)
@@ -16,6 +18,11 @@ def icon(name, color='#606c7e', size=20):
     def line(*v): p.drawLine(QPointF(*v[:2]), QPointF(*v[2:]))
     def poly(points): p.drawPolyline(QPolygonF([QPointF(*x) for x in points]))
     if name=='select': poly([(5,3),(6,20),(10,15),(14,21),(17,19),(13,13),(20,12),(5,3)])
+    elif name=='people':
+        p.drawEllipse(QPointF(9,7),3,3)
+        p.drawArc(QRectF(2,13,14,12),0,180*16)
+        p.drawEllipse(QPointF(17,8),2.4,2.4)
+        p.drawArc(QRectF(13,13,9,10),0,100*16)
     elif name=='wire':
         poly([(4,6),(11,6),(11,18),(20,18)]);p.drawEllipse(QPointF(4,6),2,2);p.drawEllipse(QPointF(20,18),2,2)
     elif name in ('chip','cell'):
@@ -102,7 +109,20 @@ def stylesheet(dark=False):
     QWidget#documentBar { border-bottom: 1px solid %(line)s; }
     QWidget#toolStrip { border-bottom: 1px solid %(line)s; }
     QWidget#panelHeader { background: %(panel)s; border-bottom: 1px solid %(line)s; }
+    QWidget#layout3DToolbar { background: %(panel)s; border-bottom: 1px solid %(line)s; }
+    QWidget#layout3DFooter { background: %(panel)s; border-top: 1px solid %(line)s; }
+    QWidget#layout3DCamera { background: %(bg)s; border: 1px solid %(line)s; border-radius: 8px; }
+    QWidget#layout3DCamera QPushButton { padding: 3px 8px; min-width: 55px; }
+    QWidget#layout3DCamera QPushButton:checked { background: %(tint)s; border-color: %(accent)s; font-weight: 600; }
+    QWidget#layout3DCamera QPushButton:focus { border: 2px solid %(accent)s; padding: 2px 7px; }
+    QLabel#layout3DHeading { font-size: 14px; font-weight: 600; }
+    QLabel#layout3DDetail { color: %(muted)s; font-size: 12px; }
     QToolBar { background: %(panel)s; border: 0; border-bottom: 1px solid %(line)s; spacing: 6px; padding: 8px 12px; }
+    QToolBar#workspaceNavigation { padding: 3px 10px; }
+    QToolBar#workspaceNavigation QTabBar::tab { padding: 7px 14px; font-weight: 600; }
+    QToolBar#workspaceNavigation QTabBar::tab:selected { background: %(tint)s; }
+    QToolButton#studentHubMenuButton { padding: 0; min-width: 26px; min-height: 24px; }
+    QToolButton#studentHubMenuButton::menu-indicator { image: none; }
     QMenuBar { background: %(panel)s; padding: 3px 8px; border: 0; }
     QMenuBar::item { padding: 3px 9px; background: transparent; }
     QMenuBar::item:selected { background: %(hover)s; border-radius: 4px; }
@@ -113,7 +133,9 @@ def stylesheet(dark=False):
     QTabWidget#taskRibbon { background: %(bg)s; }
     QTabWidget#taskRibbon::pane { background: %(bg)s; border-bottom: 1px solid %(line)s; }
     QTabWidget#taskRibbon QTabBar::tab { padding: 5px 18px; font-size: 12px; }
-    QToolButton#taskButton { padding: 5px 8px; border: 1px solid transparent; border-radius: 5px; font-size: 12px; }
+    QWidget#canvasTools { background: %(bg)s; }
+    QToolButton#canvasToolsMore { padding: 3px 14px 3px 5px; }
+    QToolButton#taskButton { padding: 4px; border: 1px solid transparent; border-radius: 5px; font-size: 12px; }
     QToolButton#taskButton:hover { border-color: %(line)s; background: %(hover)s; }
     QToolButton#taskButton:checked { border-color: %(accent)s; background: %(tint)s; color: %(accent)s; }
     QToolButton#taskButton:focus { border-color: %(accent)s; }
@@ -127,13 +149,14 @@ def stylesheet(dark=False):
     QPushButton:checked, QToolButton:checked { color: %(accent)s; background: %(tint)s; }
     QPushButton[role="primary"] { background: #345fd1; color: white; padding: 7px 14px; border: 1px solid #345fd1; font-weight: 600; }
     QPushButton[role="primary"]:hover { background: #294fb9; }
+    QPushButton[role="primary"]:focus { border: 2px solid %(text)s; }
     QPushButton[role="secondary"] { background: %(panel)s; border: 1px solid %(line)s; }
     QPushButton[role="search"] { text-align: left; color: %(muted)s; border: 1px solid %(line)s; background: %(bg)s; }
     QPushButton:disabled, QToolButton:disabled { color: %(disabled)s; background: transparent; border-color: transparent; }
     QPushButton[role="primary"]:disabled { background: %(tint)s; color: %(muted)s; border: 1px solid %(line)s; }
     QPushButton[role="danger"] { color: %(error)s; }
     QToolButton::menu-indicator { subcontrol-position: right center; }
-    QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox { background: %(field)s; border: 1px solid %(line)s; border-radius: 5px; padding: 6px 8px; min-height: 18px; selection-background-color: %(accent)s; }
+    QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox { background: %(field)s; border: 1px solid %(line)s; border-radius: 5px; padding: 6px 8px; min-height: 18px; selection-background-color: %(accent)s; selection-color: %(field)s; }
     QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus { border-color: %(accent)s; }
     QLineEdit[invalid="true"] { border-color: %(error)s; }
     QToolButton#sectionHeader, QToolButton#sectionHeader:checked { background: transparent; color: %(text)s; font-weight: 600; border: 0; border-bottom: 1px solid %(line)s; border-radius: 0; text-align: left; padding: 5px 0 8px 0; }
@@ -148,10 +171,18 @@ def stylesheet(dark=False):
     QTreeWidget::item:selected, QListWidget::item:selected { background: %(tint)s; color: %(accent)s; }
     QTreeWidget::item:focus, QListWidget::item:focus { border: 1px solid %(accent)s; }
     QTreeWidget#projectTree, QListWidget#outline { background: %(bg)s; }
-    QPlainTextEdit { background: %(field)s; color: %(text)s; border: 1px solid %(line)s; border-radius: 4px; }
+    QPlainTextEdit { background: %(field)s; color: %(text)s; border: 1px solid %(line)s; border-radius: 4px; selection-background-color: %(accent)s; selection-color: %(field)s; }
+    QPlainTextEdit:focus, QTableWidget::item:focus { border: 1px solid %(accent)s; }
+    QPlainTextEdit#schematicDiff { font-family: "Menlo", "Consolas", "DejaVu Sans Mono", monospace; }
     QTabWidget::pane { border: 0; background: %(panel)s; }
     QTabBar::tab { background: transparent; color: %(muted)s; padding: 10px 14px; border-bottom: 2px solid transparent; }
     QTabBar::tab:selected { color: %(accent)s; border-bottom-color: %(accent)s; }
+    QTabBar::tab:selected:focus { background: %(tint)s; border-bottom-color: %(accent)s; }
+    QTabBar#schematicComparison::tab { background: %(bg)s; padding: 4px 14px; min-height: 19px; border: 1px solid %(line)s; }
+    QTabBar#schematicComparison::tab:first { border-top-left-radius: 5px; border-bottom-left-radius: 5px; }
+    QTabBar#schematicComparison::tab:last { border-top-right-radius: 5px; border-bottom-right-radius: 5px; }
+    QTabBar#schematicComparison::tab:selected { color: %(accent)s; background: %(tint)s; font-weight: 600; border-color: %(accent)s; }
+    QTabBar#schematicComparison::tab:selected:focus { border: 2px solid %(accent)s; }
     QTabBar::tab:hover { background: %(hover)s; }
     QTabBar::tab:disabled { color: %(disabled)s; }
     QScrollArea { background: %(panel)s; border: 0; }

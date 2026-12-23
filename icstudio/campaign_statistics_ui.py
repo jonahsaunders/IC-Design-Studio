@@ -72,13 +72,23 @@ class StatisticsReport(QDialog):
         root=QVBoxLayout(self);self.note=QLabel();self.note.setWordWrap(True);root.addWidget(self.note)
         self.table=QTableWidget(0,7);self.table.setHorizontalHeaderLabels(['Conditions','Trials','Passed','Failed','Unresolved','Pass fraction','95% Wilson interval'])
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers);self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents);root.addWidget(self.table,1)
-        refresh=QPushButton('Refresh saved evidence');refresh.clicked.connect(self.refresh);root.addWidget(refresh);self.refresh()
+        tools=QHBoxLayout()
+        root.addLayout(tools)
+        refresh=QPushButton('Refresh saved evidence')
+        refresh.clicked.connect(self.refresh)
+        tools.addWidget(refresh)
+        explore=QPushButton('Distributions and failure clusters…')
+        tools.addWidget(explore)
+        from .lab_inspection import statistics
+        explore.clicked.connect(lambda:statistics(self,self.campaign))
+        self.refresh()
 
     def refresh(self):
         report=self.campaign.statistics()
         if report is None:self.note.setText('This deterministic PVT campaign has no statistical trials.');return
         self.note.setText(report['scope']+f" Seed {report['seed']}. Unresolved simulations and measurement errors remain explicit; yield and confidence are withheld until every trial resolves.")
-        rows=[('All tests and PVT conditions',report['joint'])]+[(f"{r['corner']} / {r['temperature']:g} °C"+(f" / {r['voltage']:g} V" if r['voltage'] is not None else ''),r) for r in report['pvt']]
+        from .test_plans import condition_key,condition_name
+        rows=[('All tests and PVT conditions',report['joint'])]+[(condition_name(condition_key(r)),r) for r in report['pvt']]
         self.table.setRowCount(len(rows))
         for i,(name,row) in enumerate(rows):
             interval=row['confidence_95'];fraction=row['pass_fraction']

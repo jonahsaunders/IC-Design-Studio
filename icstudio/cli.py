@@ -5,6 +5,9 @@ from .model import load_project,atomic_write,clone,validate,uid,save_project
 
 def main(argv=None):
     argv=list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0]=='calculate':
+        from .calculator_cli import main as calculate
+        return calculate(argv[1:])
     if argv and argv[0]=='automation':
         from .automation_cli import main as automation
         return automation(argv[1:])
@@ -48,6 +51,8 @@ def main(argv=None):
             if not any(c['id']==cid for c in p['cells']):cid=next(c['id'] for c in p['cells'] if c['name']==cid)
             out=Path(args.output);out.parent.mkdir(parents=True,exist_ok=True)
             r=run(p,cid,settings) if args.engine=='builtin' else run_ngspice(p,cid,settings,args.executable,out.parent)
+            from .design_ops import parameters
+            r['design_variables']=parameters(p.get('parameters',{}))
             atomic_write(out,json.dumps(r,allow_nan=False));print('Result written to '+str(out));return 0
         if args.command=='check':
             from .model import erc

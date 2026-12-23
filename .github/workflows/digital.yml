@@ -59,7 +59,8 @@ jobs:
           python tests/gui_macro_integrity.py
       - name: Verify student progression and advanced project
         run: |
-          python -m unittest tests.test_student_hub -v
+          python -m unittest tests.test_student_hub tests.test_student_instrument_labs -v
+          python -m unittest tests.test_student_extended_paths tests.test_student_system_paths tests.test_student_sequences -v
           python scripts/verify_student_capstone.py --out build/student-capstone
           python tests/gui_student_hub.py
           python -m unittest discover -s tests -p test_student_inverter.py -v
@@ -67,6 +68,8 @@ jobs:
           python tests/gui_student_inverter.py
       - name: Verify setup subprocess and failed-package UI
         run: python tests/gui_digital_setup.py
+      - name: Verify desktop transfers and example circuit equivalence
+        run: python -m unittest tests.gui_package_download tests.test_example_schematics
       - name: Verify first-run guidance and continuation after setup
         run: |
           python tests/gui_digital_first_run.py

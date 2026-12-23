@@ -1,5 +1,5 @@
 from __future__ import annotations
-import copy, hashlib, json, math, os, re, tempfile, time, uuid
+import copy, hashlib, json, math, os, pickle, re, tempfile, time, uuid
 from pathlib import Path
 from datetime import datetime, timezone
 
@@ -16,12 +16,22 @@ LAYERS = [
  {'name':'metal2','gds':6,'datatype':0,'color':'#b49cef','width':250,'space':250},
  {'name':'nwell','gds':7,'datatype':0,'color':'#d2ab6a','width':1000,'space':500},
 ]
+OBJECT_ID = re.compile('[a-zA-Z0-9_-]{1,80}')
 NAME = re.compile(r'^[A-Za-z_][A-Za-z0-9_.$-]{0,63}$')
 NET = re.compile(r'^(0|[A-Za-z_][A-Za-z0-9_.$/!\[\]-]{0,127})$')
 
 def uid(): return uuid.uuid4().hex[:16]
 def now(): return datetime.now(timezone.utc).isoformat(timespec='seconds')
-def clone(x): return copy.deepcopy(x)
+def clone(x):
+    """Copy a project tree without sharing any mutable part.
+
+    The C serializer copies plain data several times faster than deepcopy and
+    keeps the same shared references. The bytes never leave this function. Live
+    objects that cannot be serialized use the general path.
+    """
+    if type(x) not in (dict,list): return copy.deepcopy(x)
+    try: return pickle.loads(pickle.dumps(x,pickle.HIGHEST_PROTOCOL))
+    except Exception: return copy.deepcopy(x)
 def digest(x): return hashlib.sha256(json.dumps(x,sort_keys=True,separators=(',',':'),allow_nan=False).encode()).hexdigest()
 def io_path(path):
     """Use Windows extended paths for file I/O; keep stored and engine paths portable."""
@@ -30,10 +40,12 @@ def io_path(path):
     if value.startswith('\\\\?\\'):return Path(value)
     return Path('\\\\?\\UNC\\'+value[2:] if value.startswith('\\\\') else '\\\\?\\'+value)
 
-def file_digest(path):
+def file_digest(path, progress=None):
     h=hashlib.sha256()
     with open(io_path(path),"rb") as f:
-        for block in iter(lambda:f.read(1024*1024),b""): h.update(block)
+        for block in iter(lambda:f.read(1024*1024),b""):
+            h.update(block)
+            if progress is not None: progress(f.tell())
     return h.hexdigest()
 
 def design_digest(p):
@@ -81,6 +93,7 @@ def validate_shape(s,lnames):
     holes=s.get('holes',[])
     if not isinstance(holes,list) or any(not isinstance(h,list) or len(h)<3 for h in holes): raise ValueError('Invalid polygon hole.')
     for pt in pts+[pt for h in holes for pt in h]:
+        if type(pt) is list and len(pt)==2 and type(pt[0]) is int is type(pt[1]) and -2**31<pt[0]<2**31 and -2**31<pt[1]<2**31:continue
         if not isinstance(pt,list) or len(pt)!=2 or any(not isinstance(v,int) or abs(v)>2**31-1 for v in pt): raise ValueError('Coordinates must be signed 32-bit nanometres for this release’s GDS path.')
     if s['kind']=='path' and (not isinstance(s.get('width'),int) or s['width']<=0): raise ValueError('Path width must be positive.')
     if s.get('net') and not NET.fullmatch(s['net']): raise ValueError('Invalid layout net label.')
@@ -97,7 +110,7 @@ def validate(p):
     def ident(value):
         if not isinstance(value,str) or not NAME.fullmatch(value): raise ValueError(f'Invalid identifier: {value!r}')
     def objid(value):
-        if not isinstance(value,str) or not re.fullmatch('[a-zA-Z0-9_-]{1,80}',value) or value in ids: raise ValueError('Invalid or duplicate object ID.')
+        if not isinstance(value,str) or not OBJECT_ID.fullmatch(value) or value in ids: raise ValueError('Invalid or duplicate object ID.')
         ids.add(value)
     objid(p.get('id'))
     if p.get('top') not in cellids: raise ValueError('Top cell is missing.')
@@ -265,12 +278,27 @@ def _replace_with_retry(source,destination):
             if getattr(exc,'winerror',None) not in (5,32,33) or attempt==len(delays):raise
             time.sleep(delays[attempt])
 
-def atomic_write(path,data):
+def _create_temporary(path,private):
+    """Open a sibling file. mkstemp alone would leave every saved file unreadable to other users."""
+    if private or os.name=='nt':return tempfile.mkstemp(prefix='.'+path.name+'.',dir=path.parent)
+    try:mode=path.stat().st_mode&0o777
+    except OSError:mode=None
+    tmp=str(path.parent/('.'+path.name+'.'+uid()))
+    # The process umask applies here, as it would for an ordinary new file.
+    fd=os.open(tmp,os.O_RDWR|os.O_CREAT|os.O_EXCL|getattr(os,'O_CLOEXEC',0),0o666 if mode is None else mode&0o666|0o600)
+    if mode is not None:
+        # Some shared filesystems do not support permission changes. The save itself remains valid.
+        try:os.fchmod(fd,mode)
+        except OSError:pass
+    return fd,tmp
+
+def atomic_write(path,data,*,private=False):
+    """Replace a file in one step. Pass private for tokens, journals and recovery copies."""
     path=Path(path);tmp=None;stage='create the destination folder'
     try:
         path.parent.mkdir(parents=True,exist_ok=True)
         stage='create the temporary file'
-        fd,tmp=tempfile.mkstemp(prefix='.'+path.name+'.',dir=path.parent)
+        fd,tmp=_create_temporary(path,private)
         with os.fdopen(fd,'wb') as f:
             stage='write the temporary file'
             f.write(data if isinstance(data,bytes) else data.encode('utf-8')); f.flush()
@@ -288,6 +316,9 @@ def atomic_write(path,data):
             except OSError:pass
 
 def save_project(p,path):
+    path=Path(path)
+    # Update the project a link points to. Replacing the link would leave that project stale.
+    if path.is_symlink():path=path.resolve()
     validate(p); atomic_write(path,json.dumps(p,indent=2,ensure_ascii=False,allow_nan=False)+'\n')
 def load_project(path):
     path=Path(path)

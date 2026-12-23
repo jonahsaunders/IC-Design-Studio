@@ -1,0 +1,41 @@
+name: Experimental GF180 hosted diagnostic
+on:
+  workflow_dispatch:
+  push:
+    branches: [experimental]
+    paths:
+      - 'scripts/replay_gf180_density.py'
+      - 'icstudio/digital_setup_probe.py'
+      - '.github/workflows/experimental-gf180.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      ICSTUDIO_DIGITAL_STATE: ${{ github.workspace }}/build/replay-state
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install klayout==0.30.5
+      - name: Fetch the retained qualification runtime
+        uses: actions/download-artifact@v7
+        with:
+          github-token: ${{ github.token }}
+          run-id: 37997720288
+          name: digital-runtime-payload
+          path: build/digital-payload
+      - name: Check the locked runtime and reproduce six block results
+        run: python scripts/replay_gf180_density.py --hosted-diagnostic --output build/gf180-replay
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: experimental-gf180-replay
+          path: |
+            build/gf180-replay
+            build/replay-state/checks/*/report.json
+          if-no-files-found: warn

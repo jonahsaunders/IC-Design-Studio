@@ -141,17 +141,23 @@ def verilog(p):
     if any(d.get('model_ref') for c in p['cells'] for d in c['devices']):raise ValueError('PDK devices require SPICE export; structural Verilog does not preserve their electrical models.')
     kinds=sorted({d['kind'] for c in p['cells'] for d in c['devices'] if d['kind']!='X'})
     from .model import PINS
+    from .native_vectors import devices as vector_devices,ports as vector_ports,global_nets
+    if set(kinds)-PINS.keys():raise ValueError('Structural Verilog supports R, C, L, V, I, NMOS, PMOS and hierarchy. Export SPICE for other components.')
+    # Modules expose scalar bits because Studio buses can mix slices in any order.
+    expanded={c['id']:vector_devices(c,p) for c in p['cells']};globals_=set(global_nets(p))
+    if globals_ and sum(any(globals_.intersection(d['nets'].values()) for d in ds) for ds in expanded.values())>1:raise ValueError('Structural Verilog has no global nets. Connect them through cell ports before exporting.')
     for k in kinds:
         pins=PINS[k];lines.extend([f'(* black_box *) module IC_{k}('+', '.join(pins)+');','  parameter real VALUE=1, W=1, L=1;','  inout '+', '.join(pins)+';','endmodule'])
     for c in p['cells']:
         ctx=parameters(c.get('parameters',{}),parameters(p.get('parameters',{})))
-        lines.append('module '+ident(c['name'])+'('+', '.join(ident(n) for n in c['ports'])+');')
+        ports=vector_ports(c['ports'])
+        lines.append('module '+ident(c['name'])+'('+', '.join(ident(n) for n in ports)+');')
         for name,raw in c.get('parameters',{}).items():lines.append('  parameter real '+name+' = '+str(ctx[name])+';')
-        if c['ports']:lines.append('  inout '+', '.join(ident(n) for n in c['ports'])+';')
-        nets=sorted({n for d in c['devices'] for n in d['nets'].values()}-set(c['ports']))
+        if ports:lines.append('  inout '+', '.join(ident(n) for n in ports)+';')
+        nets=sorted({n for d in expanded[c['id']] for n in d['nets'].values()}-set(ports))
         if nets:lines.append('  wire '+', '.join(ident(n) for n in nets)+';')
         if '0' in nets:lines.append("  assign \\0 = 1'b0;")
-        for d in c['devices']:
+        for d in expanded[c['id']]:
             k=d['kind'];resolved=resolved_device(d,ctx) if k!='X' else d;module=ident(by[d['cell']]['name']) if k=='X' else 'IC_'+k
             opts=('#('+', '.join('.'+key+'('+str(value(raw,ctx))+')' for key,raw in d.get('parameters',{}).items())+') ' if d.get('parameters') else '') if k=='X' else ('#(.W('+resolved['params']['w']+'), .L('+resolved['params']['l']+')) ' if k in ('NMOS','PMOS') else '#(.VALUE('+(d['value'][1:-1] if isinstance(d['value'],str) and d['value'].startswith('{') else resolved['value'])+')) ')
             lines.append('  '+module+' '+opts+ident(d['name'])+'('+', '.join('.'+ident(pin)+'('+ident(net)+')' for pin,net in d['nets'].items())+');')

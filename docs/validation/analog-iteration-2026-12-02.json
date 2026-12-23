@@ -1,0 +1,43 @@
+{
+  "process": "gf180mcuC",
+  "revision": "b661a751abfc662a",
+  "engine_sha256": "86c9ea5f645ca919e305639fa7bdb522355364c424d14e197f1ade617feb3453",
+  "model_sha256": {
+    "design.ngspice": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561",
+    "sm141064.ngspice": "c08ee93073665b6c1f43a3523bb38d5b561bcee2b7e056a927175f5da8e96ba9",
+    "sm141064.spice": "69a7ab877344a6d477fdd11440457f64e7ad88a624504a737a161da463de8bc8"
+  },
+  "temperature_C": 27,
+  "trials_by_mode": {
+    "Mismatch only": {
+      "start_seed": 101,
+      "trials": 128,
+      "offset_sigma_V": 0.002582796670618281,
+      "reference_sigma_V": 0.002446024710488221,
+      "worst_seed": 143,
+      "worst_offset_V": -0.006652341708362762,
+      "source_voltage_span_V": 0.004353471227531491,
+      "replayed_current_samples": 201
+    },
+    "Process only": {
+      "start_seed": 101,
+      "trials": 12,
+      "offset_sigma_V": 4.700561635138024e-17,
+      "reference_sigma_V": 0.0,
+      "worst_seed": 109,
+      "worst_offset_V": -7.486416001012408e-17,
+      "source_voltage_span_V": 0.0342166693718185,
+      "replayed_current_samples": 201
+    },
+    "Process and mismatch": {
+      "start_seed": 101,
+      "trials": 64,
+      "offset_sigma_V": 0.0026712079931632874,
+      "reference_sigma_V": 0.0024460105512562045,
+      "worst_seed": 143,
+      "worst_offset_V": -0.006652486135785295,
+      "source_voltage_span_V": 0.08473288957969038,
+      "replayed_current_samples": 201
+    }
+  }
+}

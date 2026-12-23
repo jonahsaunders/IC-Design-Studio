@@ -14,7 +14,7 @@ def main():
     parser=argparse.ArgumentParser();parser.add_argument('--out',type=Path,default=ROOT/'build/student-hub-ui');args=parser.parse_args()
     out=args.out.resolve();out.mkdir(parents=True,exist_ok=True)
     os.environ['XDG_DATA_HOME']=str(out/'profile/data');os.environ['XDG_CONFIG_HOME']=str(out/'profile/config')
-    from PySide6.QtCore import QSettings,QStandardPaths
+    from PySide6.QtCore import QSettings,QStandardPaths,Qt
     QSettings.setDefaultFormat(QSettings.IniFormat);QSettings.setPath(QSettings.IniFormat,QSettings.UserScope,str(out/'settings'))
     QStandardPaths.writableLocation=staticmethod(lambda kind:str(out/'profile'/str(kind.value)))
     from PySide6.QtWidgets import QApplication
@@ -36,13 +36,19 @@ def main():
         w.settings.setValue('student/tools/'+n,tool)
     # This source-run probe deliberately qualifies the installed native tools.
     w.settings.setValue('digital/toolchain','custom')
-    h=show(w);assert h.lessons.count()==6
+    h=show(w);h.choose_path('foundations');assert h.lessons.count()==8
     for key in [p['id'] for p in h.data['paths']]+['capstone']:
-        h.choose_path(key);assert h.lessons.count()==sum(l['path']==key and (key!='inverter' or l['inverter_profile']==h.process_picker.currentData()) for l in h.data['lessons'])
+        h.choose_path(key)
+        expected={l['id'] for l in h.data['lessons'] if l['path']==key and
+                  l.get('inverter_profile',h.process_picker.currentData())==h.process_picker.currentData()}
+        actual=[h.lessons.item(i).data(Qt.UserRole) for i in range(h.lessons.count())]
+        assert len(actual)==len(expected) and set(actual)==expected,(key,set(actual)^expected)
     h.select_lesson('f-first');QTest.qWait(60);h.grab().save(str(out/'hub.png'))
     h.start_selected();g=h.guide;assert g.isVisible();assert w.path.is_file()
-    g.answer.setCurrentIndex(1);g.call(g.check);assert 'Try again' in g.feedback.text()
-    g.answer.setCurrentIndex(2);g.check();assert g.steps.currentIndex()==0;g.advance();assert g.steps.currentIndex()==1
+    correct=g.answer.findData(g.active_step['answer']);assert correct>=0
+    wrong=next(i for i in range(g.answer.count()) if i!=correct and g.answer.itemData(i) is not None)
+    g.answer.setCurrentIndex(wrong);g.call(g.check);assert 'Try again' in g.feedback.text()
+    g.answer.setCurrentIndex(correct);g.check();assert g.steps.currentIndex()==0;g.advance();assert g.steps.currentIndex()==1
     g.check();g.advance();assert g.steps.currentIndex()==2
     g.run()
     def wait():
@@ -67,16 +73,22 @@ def main():
     h.select_lesson('f-first');h.start_selected();assert w.path==first_path
     # Practice can open later topics without granting progression credit.
     h.select_lesson('d-counter');h.start_selected();assert w._digital_window.isVisible()
-    g.answer.setCurrentIndex(1);g.call(g.check);assert 'prerequisites' in g.feedback.text()
-    g.run();wait();assert w.run_manager.rows[-1]['state']=='Complete',w.run_manager.rows[-1]['log']
-    g.steps.setCurrentIndex(2);g.call(g.check);assert 'prerequisites' in g.feedback.text()
+    g.steps.setCurrentIndex(0)
+    correct=g.answer.findData(g.active_step['answer']);assert correct>=0
+    g.answer.setCurrentIndex(correct);g.check()
+    assert 'prerequisites' in g.feedback.text(),g.feedback.text()
+    assert not complete(h.portfolio.state,h.by_id['d-counter'])
+    g.steps.setCurrentIndex(2);g.controls['Run lesson'].click();wait()
+    assert w.run_manager.rows[-1]['state']=='Complete',w.run_manager.rows[-1]['log']
+    g.steps.setCurrentIndex(2);g.check();assert 'prerequisites' in g.feedback.text(),g.feedback.text()
     # Capstone milestones share one editable project; no reset when advancing.
     h.select_lesson('c-filter');h.start_selected();pid=w.project['id'];w.commit(lambda p:p.update(name='My sensor system'),'Rename capstone');g.save_work()
     h.select_lesson('c-sar');h.start_selected();assert w.project['id']==pid and w.project['name']=='My sensor system'
     # Run complete real-engine acceptance on a reviewed reference design.
     p=sensor_project();path=out/'reviewed-sensor.icproj';save_project(p,path);w.set_project(p,path)
     lesson=h.by_id['c-qualify'];h.portfolio.attach(lesson,p,path);g.open_lesson(lesson)
-    before=digest(w.project);g.qualification();wait();assert digest(w.project)==before
+    g.steps.setCurrentIndex(2)
+    before=digest(w.project);g.qualify.click();wait();assert digest(w.project)==before
     from icstudio.student_hub import evaluate
     evidence=evaluate(lesson['steps'][2],lesson,w.project,w.run_manager.rows,path)
     assert len(evidence['cases'])==4
@@ -100,7 +112,7 @@ def main():
     g.run();cancelled=w.run_manager.rows[-1];QTest.qWait(30);g.cancel();wait();assert cancelled['state']=='Cancelled'
     h.select_lesson('c-filter');show(w);QTest.qWait(40);h.grab().save(str(out/'advanced-project.png'))
     h.close();g.close();w.saved_hash=digest(w.project);w.close();app.processEvents();assert not errors,errors
-    report=dict(status='PASS',qt_platform=app.platformName(),checks=['six paths and capstone navigation','wrong answer rejected',
+    report=dict(status='PASS',qt_platform=app.platformName(),checks=['all curriculum paths and capstone navigation','wrong answer rejected',
         'real analog worker and stale-result rejection','persisted completion and lesson resume','save-cancel preserves work',
         'locked lesson practice without credit','real RTL simulation','shared capstone workspace','four real acceptance cases',
         'non-mutating campaign','portfolio export','autosaved reflection','cancellation'])

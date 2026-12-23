@@ -40,6 +40,7 @@ def spice(p,cid=None,settings=None,hierarchical=True):
     from .catalog import binding_for,parameter_values
     bindings=p['pdk'].get('simulation',{}).get('devices',{})
     def emit(ds):
+        exported={}
         for d in vector_devices({'devices':ds},p):
             k=d['kind'];name=spice_name(d);nets=' '.join(d['nets'][pin] for pin in (vector_ports(by[d['cell']]['ports']) if k=='X' else list(d['nets']) if k=='PDK' else PINS[k]));suffix=''
             binding=binding_for(p['pdk'],d)
@@ -59,6 +60,8 @@ def spice(p,cid=None,settings=None,hierarchical=True):
             else:
                 pa=d['params'];m='model_'+d['id']+'_'+digest(pa)[:10];suffix=f'{m} W={scalar(pa["w"]):.12g} L={scalar(pa["l"]):.12g}';pol=-1 if k=='PMOS' else 1
                 models.append(f'.model {m} {k} (LEVEL=1 VTO={pol*scalar(pa["vto"]):.12g} KP={scalar(pa["kp"]):.12g} LAMBDA={scalar(pa["lambda"]):.12g})')
+            other=exported.setdefault(name.casefold(),d['name'])
+            if other!=d['name']:raise ValueError(f'{other} and {d["name"]} would share the SPICE name {name}. Rename one of them.')
             line=f'{name} {nets} {suffix}'
             from .ngspice_compat import legacy_catalog,declare
             if legacy_catalog(p['pdk'],binding):line=declare(line)

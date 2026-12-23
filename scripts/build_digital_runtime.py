@@ -46,8 +46,10 @@ def sky130_rule_context(context):
 def pack_filesystem(source, destination):
     # Docker recreates system links such as /etc/mtab when a container is
     # created. Normalize the exported filesystem as well as the image itself.
+    unpacked = 0
     with tarfile.open(source,'r:') as src, tarfile.open(destination,'w:gz',compresslevel=1) as out:
         for member in src:
+            if member.isfile(): unpacked += member.size
             if member.issym() and member.linkname.startswith('/'):
                 member.linkname=posixpath.relpath(member.linkname,posixpath.dirname('/'+member.name))
             if member.islnk(): member.linkname=member.linkname.lstrip('/')
@@ -55,6 +57,7 @@ def pack_filesystem(source, destination):
             try: out.addfile(member,stream)
             finally:
                 if stream: stream.close()
+    return unpacked
 
 
 def stage_context(context):
@@ -63,7 +66,8 @@ def stage_context(context):
     shutil.copytree(ROOT/'packaging/digital', context, dirs_exist_ok=True,
                     ignore=shutil.ignore_patterns('__pycache__', '*.pyc', '*.pyo'))
     (context/'licenses').mkdir()
-    shutil.copy2(ROOT/'licenses/Apache-2.0.txt',context/'licenses/Apache-2.0.txt')
+    for name in ('Apache-2.0.txt','ECL-2.0.txt'):
+        shutil.copy2(ROOT/'licenses'/name,context/'licenses'/name)
     shutil.copy2(ROOT/'THIRD_PARTY_NOTICES.md',context/'licenses/THIRD_PARTY_NOTICES.md')
     from icstudio.digital_backend import stage_backend
     stage_backend(ROOT/'icstudio', context/'icstudio')
@@ -121,13 +125,13 @@ def build(output, expected_cache_key=None):
     try:
         subprocess.run(['docker','cp',container+':/opt/icstudio/runtime.json',str(output/'manifest.json')],check=True)
         subprocess.run(['docker','export','--output',str(output/'runtime.tar'),container],check=True)
-        pack_filesystem(output/'runtime.tar',output/'runtime.tar.gz')
+        unpacked = pack_filesystem(output/'runtime.tar',output/'runtime.tar.gz')
         (output/'runtime.tar').unlink()
     finally: subprocess.run(['docker','rm',container],check=True)
     metadata = json.loads((output/'manifest.json').read_text())
     metadata.update(archive='runtime.tar.gz',sha256=file_digest(output/'runtime.tar.gz'),
                     build_context_sha256=identity['sha256'],
-                    bytes=(output/'runtime.tar.gz').stat().st_size,
+                    unpacked_bytes=unpacked, bytes=(output/'runtime.tar.gz').stat().st_size,
                     image_id=subprocess.check_output(['docker','image','inspect','--format','{{.Id}}','icstudio-digital-runtime'],text=True).strip())
     (output/'manifest.json').write_text(json.dumps(metadata, indent=2))
     print(json.dumps(metadata, indent=2))

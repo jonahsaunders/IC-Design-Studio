@@ -59,6 +59,9 @@ class DigitalBuildCacheTests(unittest.TestCase):
 
     def test_real_staged_identity_covers_previously_omitted_input_families(self):
         result = builder.cache_identity(); paths = set(result['files'])
+        license_path = 'licenses/ECL-2.0.txt'
+        self.assertIn(license_path, paths)
+        self.assertEqual(result['files'][license_path]['sha256'], builder.file_digest(builder.ROOT/license_path))
         self.assertIn('compile_ihp_osdi.py', paths)
         self.assertIn('scripts/prepare_gf180_lvs.py', paths)
         self.assertIn('scripts/prepare_ihp_fill.py', paths)

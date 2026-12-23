@@ -1,0 +1,195 @@
+name: Experimental UART SKY 26e
+on:
+  workflow_dispatch:
+  push:
+    branches: [experimental]
+    paths:
+      - '.github/workflows/experimental-uart.yml'
+      - 'icstudio/tapeout.py'
+      - 'examples/digital-uart.icproj'
+permissions:
+  contents: read
+jobs:
+  harden:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: |
+            icstudio
+            examples
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Export this revision and stage the UART source
+        run: |
+          python - <<'PY'
+          from icstudio import model, tapeout
+          project = model.load_project('examples/digital-uart.icproj')
+          data = tapeout.prepare(project, title=project['name'], author='IC Design Studio regression')
+          tapeout.write_package('uart.zip', data)
+          PY
+          python -m zipfile -e uart.zip .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: studio-uart-source
+          path: uart.zip
+      - name: Use signed Ubuntu sources for the runner's build packages
+        run: |
+          if test -s /etc/apt/sources.list.d/ubuntu.sources; then
+            echo 'Dir::Etc::sourcelist "/etc/apt/sources.list.d/ubuntu.sources"; Dir::Etc::sourceparts "-";' | sudo tee /etc/apt/apt.conf.d/99studio-ubuntu
+          elif grep -q '^deb ' /etc/apt/sources.list; then
+            echo 'Dir::Etc::sourceparts "-";' | sudo tee /etc/apt/apt.conf.d/99studio-ubuntu
+          fi
+      - name: Check exported inputs and exercise UART pins
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib
+          for name, expected in json.loads(pathlib.Path('studio/manifest.json').read_bytes())['sha256'].items():
+              if hashlib.sha256(pathlib.Path(name).read_bytes()).hexdigest() != expected:
+                  raise SystemExit('Export changed: ' + name)
+          PY
+          sudo apt-get update
+          sudo apt-get install -y iverilog
+          make -C test
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rtl_test_results
+          path: test/results.xml
+      - uses: TinyTapeout/tt-gds-action@395eedb3eeec3c2f4961c3b04ff2cf87f5525636
+        with:
+          pdk: sky130A
+          tools-ref: 9d13ff3e3e6202090740110438c6a10c1d62ca0f
+          librelane-version: '3.0.14'
+      - name: Inspect slow-corner timing and electrical checks
+        if: always()
+        run: |
+          for path in runs/wokwi/*-openroad-stapostpnr/max_ss_100C_1v60/{checks,violator_list}.rpt; do
+            if test -f "$path"; then head -80 "$path"; fi
+          done
+          if test -f tt_submission/stats/metrics.csv; then
+            grep -E '^(timing__(setup|hold)__ws|design__.*violation__count|design__lvs_error__count|magic__drc_error__count|antenna__|route__drc_errors)' tt_submission/stats/metrics.csv || true
+          fi
+      - name: Retain the actual post-route timing paths and power estimates
+        run: |
+          for dir in runs/wokwi/*-openroad-stapostpnr/{min,nom,max}_{ss_100C_1v60,tt_025C_1v80,ff_n40C_1v95}; do
+            dest=timing_paths/$(basename "$dir")
+            mkdir -p "$dest"
+            for report in max min power; do
+              test -s "$dir/$report.rpt"
+              cp "$dir/$report.rpt" "$dest/"
+            done
+          done
+          head -60 timing_paths/max_ss_100C_1v60/max.rpt
+          head -24 timing_paths/max_ss_100C_1v60/power.rpt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: timing_paths
+          path: timing_paths
+          if-no-files-found: error
+  precheck:
+    needs: harden
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Use signed Ubuntu sources for the runner's build packages
+        run: |
+          if test -s /etc/apt/sources.list.d/ubuntu.sources; then
+            echo 'Dir::Etc::sourcelist "/etc/apt/sources.list.d/ubuntu.sources"; Dir::Etc::sourceparts "-";' | sudo tee /etc/apt/apt.conf.d/99studio-ubuntu
+          elif grep -q '^deb ' /etc/apt/sources.list; then
+            echo 'Dir::Etc::sourceparts "-";' | sudo tee /etc/apt/apt.conf.d/99studio-ubuntu
+          fi
+      - uses: TinyTapeout/tt-gds-action/precheck@395eedb3eeec3c2f4961c3b04ff2cf87f5525636
+        with:
+          pdk: sky130A
+          tools-ref: 9d13ff3e3e6202090740110438c6a10c1d62ca0f
+  gate-level-test:
+    needs: harden
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: |
+            icstudio
+            examples
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Export this revision and stage the UART source
+        run: |
+          python - <<'PY'
+          from icstudio import model, tapeout
+          project = model.load_project('examples/digital-uart.icproj')
+          data = tapeout.prepare(project, title=project['name'], author='IC Design Studio regression')
+          tapeout.write_package('uart.zip', data)
+          PY
+          python -m zipfile -e uart.zip .
+      - name: Use signed Ubuntu sources for the runner's build packages
+        run: |
+          if test -s /etc/apt/sources.list.d/ubuntu.sources; then
+            echo 'Dir::Etc::sourcelist "/etc/apt/sources.list.d/ubuntu.sources"; Dir::Etc::sourceparts "-";' | sudo tee /etc/apt/apt.conf.d/99studio-ubuntu
+          elif grep -q '^deb ' /etc/apt/sources.list; then
+            echo 'Dir::Etc::sourceparts "-";' | sudo tee /etc/apt/apt.conf.d/99studio-ubuntu
+          fi
+      - uses: TinyTapeout/tt-gds-action/gl_test@395eedb3eeec3c2f4961c3b04ff2cf87f5525636
+  collect:
+    needs: [harden, precheck, gate-level-test]
+    if: always() && needs.harden.result == 'success'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: |
+            icstudio
+            examples
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Export this revision and stage the UART source
+        run: |
+          python - <<'PY'
+          from icstudio import model, tapeout
+          project = model.load_project('examples/digital-uart.icproj')
+          data = tapeout.prepare(project, title=project['name'], author='IC Design Studio regression')
+          tapeout.write_package('uart.zip', data)
+          PY
+          python -m zipfile -e uart.zip .
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: '{tt_submission,rtl_test_results,gatelevel_test_results,precheck_reports,timing_paths}'
+          path: evidence
+      - name: Bind downloaded reports to the exported design
+        env:
+          JOBS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          root = Path('evidence')
+          def sha(path):
+              return hashlib.sha256(path.read_bytes()).hexdigest()
+          receipt = dict(schema=1, repository=os.environ['GITHUB_REPOSITORY'],
+                         commit=os.environ['GITHUB_SHA'], run=os.environ['GITHUB_RUN_ID'],
+                         attempt=os.environ['GITHUB_RUN_ATTEMPT'],
+                         manifest=sha(Path('studio/manifest.json')),
+                         jobs={k:v['result'] for k,v in json.loads(os.environ['JOBS']).items()},
+                         files={p.relative_to(root).as_posix():sha(p)
+                                for p in root.rglob('*') if p.is_file()})
+          (root/'receipt.json').write_text(json.dumps(receipt, indent=2, sort_keys=True))
+          PY
+      - uses: actions/upload-artifact@v7
+        with:
+          name: studio-uart-review
+          path: evidence
+          include-hidden-files: true
+      - name: Review final stream and reports
+        run: |
+          python -m pip install klayout==0.30.5
+          find evidence -name '*.gds' -o -name '*.spef' -o -name 'results.xml'
+          grep -E '^(timing__(setup|hold)__ws|design__lvs_error__count|magic__drc_error__count),' evidence/tt_submission/tt_submission/stats/metrics.csv || true
+          python -m icstudio --cli digital review-tapeout examples/digital-uart.icproj uart.zip evidence --output review.json
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: studio-uart-summary
+          path: review.json

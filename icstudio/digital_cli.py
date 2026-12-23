@@ -27,6 +27,12 @@ def main(argv=None):
     handoff.add_argument('--cell', help='Native cell ID (defaults to the bound digital cell)')
     verify = commands.add_parser('verify-tapeout', help='Check the source ZIP against its manifest')
     verify.add_argument('package')
+    review = commands.add_parser('review-tapeout', help='Review the extracted studio-uart-review artifact')
+    review.add_argument('project')
+    review.add_argument('package')
+    review.add_argument('evidence')
+    review.add_argument('--cell')
+    review.add_argument('--output', help='Also save the review JSON outside the evidence directory')
     run = commands.add_parser('run'); run.add_argument('project'); run.add_argument('--output', required=True)
     run.add_argument('--stage', choices=digital_flow.STAGES, default='simulate')
     run.add_argument('--simulator', choices=['icarus', 'verilator'], default='icarus')
@@ -55,7 +61,7 @@ def main(argv=None):
             project = digital.counter_project()
             if args.command=='example' and args.design=='uart':
                 from .digital_examples import uart_project
-                project=uart_project()
+                project=uart_project(sky26e=True)
             if args.command=='example' and args.design=='apb':
                 from .digital_apb_example import apb_project
                 project=apb_project()
@@ -66,6 +72,18 @@ def main(argv=None):
             save_project(project, args.output)
             print('Saved '+args.output); return 0
         project = load_project(args.project)
+        if args.command == 'review-tapeout':
+            from .tapeout_review import review
+            report = review(project, args.package, args.evidence, args.cell)
+            data = json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False)
+            if args.output:
+                output = Path(args.output).resolve()
+                if (output in (Path(args.package).resolve(), Path(args.project).resolve()) or
+                        output.is_relative_to(Path(args.evidence).resolve())):
+                    raise ValueError('Save the report separately from the project, source ZIP and evidence.')
+                atomic_write(output, data)
+            print(data)
+            return 1 if report['blockers'] else 0
         if args.command == 'tapeout':
             package = tapeout.prepare(project, title=project['name'] if args.title is None else args.title,
                                       author=args.author, description=args.description,

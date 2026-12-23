@@ -1,0 +1,49 @@
+{
+  "Easy": [
+    "d-address-decode",
+    "f-floating-voltage", "a-switch-drive",
+    "f-first", "f-connect", "f-edit", "f-hierarchy", "f-debug",
+    "a-load", "a-bandwidth", "d-logic", "d-counter", "d-pulse",
+    "m-bridge", "m-hold", "l-width", "l-spacing", "l-via", "p-spec",
+    "tb-divider-bias", "tb-divider-sweep", "tb-divider-transient",
+    "sc-inv", "sc-inv-compact", "sc-abutment", "sc-nor-rise", "inverter-process", "inverter-schematic"
+  ],
+  "Medium": [
+    "d-stream-buffer", "d-stream-fifo", "d-byte-registers", "d-uart-map",
+    "device-output-resistance", "device-body-effect", "device-active-load", "device-transmission-gate", "device-noise-spectrum", "device-bias-leakage", "device-common-mode-feedback", "device-switch-pedestal",
+    "f-open-drain", "a-weak-sensor", "project-window-detector", "l-mim-plate", "l-decoupling", "d-spi-register", "tb-balanced-stimulus", "sc-schmitt",
+    "f-portfolio", "a-bias", "a-differential", "a-amplifier", "a-layout",
+    "a-gmid-bias", "a-gmid-size", "a-gmid-headroom", "a-lc-bode", "a-degeneration",
+    "d-pwm", "d-average", "d-serial", "d-latch", "d-saturation",
+    "m-codes", "m-weight", "m-repeat",
+    "l-centroid", "l-fold", "l-body", "l-match", "l-dac", "l-noise",
+    "l-floorplan", "l-access", "l-pad-ring", "l-density", "l-via-current",
+    "p-review", "project-miller", "project-bias-reference", "project-cascode",
+    "interview-differential", "interview-input-pairs", "interview-gain",
+    "project-relaxation", "project-pll", "project-pga",
+    "tb-tia-bias", "tb-tia-ac", "tb-tia-step", "tb-opamp-bias", "tb-opamp-step",
+    "tb-verify-dc-bias", "tb-verify-input-output-range", "tb-verify-step-response",
+    "vga-beacon-timing", "vga-beacon-board", "vga-beacon-movement", "vga-beacon-collect",
+    "sc-nand2", "sc-nor2", "sc-aoi21", "sc-mux2", "sc-nand-drive", "sc-nand-input", "sc-mux-glitch", "sc-buffer-fo4",
+    "c-filter", "c-average",
+    "inverter-dc", "inverter-transient", "inverter-layout"
+  ],
+  "Hard": [
+    "d-stream-arbiter", "d-event-cdc", "d-interrupt-status", "d-uart-timing", "d-uart-route",
+    "m-sar-dynamic", "project-opamp-pvt",
+    "project-swcap-gain", "project-tunable-gmc", "sc-half-adder", "sc-tristate",
+    "a-gmid-tradeoff", "a-rejection", "a-drive", "d-pipeline",
+    "m-settling", "m-ramp",
+    "l-layout-decisions", "l-lvs", "l-eco", "l-settle", "l-supply",
+    "l-antenna", "l-isolation", "l-spiral", "l-handoff",
+    "project-opamp", "project-tia", "project-ahuja", "project-bandgap-widlar",
+    "project-bandgap-brokaw", "project-bandgap-kuijk", "project-bandgap-banba",
+    "interview-slew", "interview-noise", "interview-mismatch", "interview-comparator",
+    "interview-sar", "interview-ldo", "interview-post-layout-debug", "project-chopper",
+    "tb-opamp-ac", "sc-dff", "sc-dff-clock", "sc-xor-energy", "sc-dff-aperture",
+    "tb-verify-loop-stability", "tb-verify-rejection", "tb-verify-input-noise", "tb-verify-challenge",
+    "vga-beacon-finish",
+    "c-sar", "c-qualify", "c-temperature",
+    "inverter-drc", "inverter-lvs", "inverter-handoff"
+  ]
+}

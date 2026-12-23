@@ -191,7 +191,7 @@ def require_unused_public_tag(tag, repository, run):
 
 
 def publish(directory, version, branch, commit, run_id, attempt, repository,
-            *, root=ROOT, run=subprocess.run, public=False):
+            *, root=ROOT, run=subprocess.run, public=False, intro=''):
     from scripts.release_evidence import preflight_assets
     tag = preview_tag(version, branch, commit, run_id, attempt)
     if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repository):
@@ -208,25 +208,30 @@ def publish(directory, version, branch, commit, run_id, attempt, repository,
         require_unused_public_tag(canonical, repository, run)
     with tempfile.TemporaryDirectory(prefix='icstudio-release-notes-') as temporary:
         published_notes = Path(temporary) / notes.name
-        published_notes.write_text(rendered_notes, encoding='utf-8')
+        published_notes.write_text(intro + rendered_notes, encoding='utf-8')
         command = ['gh', 'release', 'create', tag, *[str(p.resolve()) for p in assets],
                    '--repo', repository, '--draft', '--prerelease', '--target', commit,
                    '--title', f'IC Design Studio {version} — {branch} preview ({run_id}/{attempt})',
                    '--notes-file', str(published_notes)]
         run(command, check=True)
     if public:
-        require_unused_public_tag(canonical, repository, run)
-        # Creating the ref atomically closes the check/upload race. A conflict
-        # fails without publishing or changing the prior release/tag.
-        run(['gh', 'api', '--method', 'POST', f'repos/{repository}/git/refs',
-             '-f', 'ref=refs/tags/' + canonical, '-f', 'sha=' + commit], check=True)
-        try:
-            run(['gh', 'release', 'edit', tag, '--repo', repository, '--tag', canonical,
-                 '--target', commit, '--verify-tag', '--draft=false', '--prerelease=false', '--latest',
-                 '--title', f'IC Design Studio {version}'], check=True)
-        except subprocess.CalledProcessError as exc:
-            raise ValueError('Public promotion failed after reserving ' + canonical + '. Inspect that tag and draft ' + tag + ' before retrying; neither is overwritten automatically.') from exc
+        promote_draft(tag, canonical, version, commit, repository, run)
     return canonical or tag
+
+
+def promote_draft(tag, canonical, version, commit, repository, run):
+    require_unused_public_tag(canonical, repository, run)
+    # Creating the ref atomically closes the check/upload race. A conflict
+    # fails without publishing or changing the prior release/tag.
+    run(['gh', 'api', '--method', 'POST', f'repos/{repository}/git/refs',
+         '-f', 'ref=refs/tags/' + canonical, '-f', 'sha=' + commit], check=True)
+    try:
+        run(['gh', 'release', 'edit', tag, '--repo', repository, '--tag', canonical,
+             '--target', commit, '--verify-tag', '--draft=false', '--prerelease=false', '--latest',
+             '--title', f'IC Design Studio {version}'], check=True)
+    except subprocess.CalledProcessError as exc:
+        raise ValueError('Public promotion failed after reserving ' + canonical + '. Inspect that tag and draft ' + tag + ' before retrying; neither is overwritten automatically.') from exc
+
 
 
 def main():
@@ -239,10 +244,9 @@ def main():
     parser.add_argument('--run-id', default=os.environ.get('GITHUB_RUN_ID', ''))
     parser.add_argument('--attempt', default=os.environ.get('GITHUB_RUN_ATTEMPT', ''))
     parser.add_argument('--repository', default=os.environ.get('GITHUB_REPOSITORY', ''))
-    parser.add_argument('--public', action='store_true', help='Publish a complete qualified main release as vVERSION; previews remain drafts by default.')
     args = parser.parse_args()
     print(publish(args.directory, args.version, args.branch, args.commit,
-                  args.run_id, args.attempt, args.repository, public=args.public))
+                  args.run_id, args.attempt, args.repository))
 
 
 if __name__ == '__main__':

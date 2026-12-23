@@ -47,6 +47,20 @@ The current package revisions and model source hashes are in `icstudio/assets/pd
 
 ## Switch the open project
 
+To port a schematic, select the destination kit and choose **Review Changes**.
+Studio suggests corresponding ordinary four-terminal core MOS devices across
+SKY130A, GF180MCU C/D and IHP SG13G2 when the target catalog exposes them.
+Specialty devices remain explicit choices. After a successful port, Studio
+remembers the mappings used for that pair of locked PDK revisions.
+Each suggestion can be changed before saving.
+
+Map each source model corner to the intended target corner. The port retains
+the circuit hierarchy, terminal wiring, testbench definitions, sweep values
+and limits. Review supply and bias conditions for the destination process.
+Select **Open the ported design after saving** to continue directly in the
+new project. Cross-process physical implementation starts with the target
+PDK's layout and extraction rules.
+
 1. In the editor's Project sidebar, choose **Switch project PDK…**. It is also available under **Tools → Technology**, in the command palette, and under **More** in the Student Hub. Use **Add PDK…** to register another local kit.
 2. Search by process or revision and press Return or choose **Review Changes**. Studio checks the target's declared model files in the background. Review which saved settings or views are affected.
 3. For a process-bound schematic, choose the target model for each listed source model. The picker requires the same device kind and named terminals. Review model defaults and dimensions. If the old MOS dimensions fall outside the target range, you can explicitly choose the target width and length defaults and review those values.

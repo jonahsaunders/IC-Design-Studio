@@ -77,7 +77,13 @@ class RecoveryQueue(QObject):
         try:
             receipt = future.result(timeout=10 if wait else 0)
             result = dict(metadata, hash=receipt['project_hash'], receipt=receipt, error=None)
-        except TimeoutError:
+        except TimeoutError as exc:
+            # A network drive can report its own ETIMEDOUT. That write has ended and must be cleared.
+            if future.done() and future.exception() is exc:
+                result = dict(metadata, hash=None, error=str(exc))
+                self.active, self.last_error = None, result['error']
+                self.completed.emit(result)
+                return True
             raise RuntimeError('Recovery is still writing. Wait before closing or changing projects.')
         except Exception as exc:
             result = dict(metadata, hash=None, error=str(exc))

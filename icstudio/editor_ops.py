@@ -1,5 +1,6 @@
 """Native editor transactions; all geometry uses integer nanometres."""
-from .model import clone, uid, validate, NET
+import re
+from .model import clone, digest, uid, validate, NET
 from .layout import polygon, shape_from_polygon, kdb
 from .physical_cells import transform_selection
 
@@ -118,6 +119,12 @@ def make_variant(p,cid,instance_id,name):
     p['cells'].append(q);validate(p);return q['id']
 
 
+def flattened_net(name):
+    """Turn an occurrence path such as I0[0,1]/a into a net name a shape can store."""
+    name=re.sub(r'\[(\d+),(\d+)\]/',r'[\1][\2]/',name)
+    return name if len(name)<=128 else 'N_'+digest(name)[:24]
+
+
 def flatten_instances(p,cid,ids,locked=()):
     from .design_ops import flatten_layout
     c=cell(p,cid);instances=[i for i in c.get('layout_instances',[]) if i['id'] in ids]
@@ -125,7 +132,9 @@ def flatten_instances(p,cid,ids,locked=()):
     if any(i.get('device_id') for i in instances):raise ValueError('Linked circuit instances retain hierarchy. Use a cell variant for independent edits.')
     flat=[s for s in flatten_layout(p,cid) if s['id'] in ids]
     if any(s['layer'] in locked for s in flat):raise ValueError('Unlock every affected layer before flattening.')
-    for s in flat:s['id']=uid();s.pop('source_id',None);s.pop('instance_path',None);s['device_id']=''
+    for s in flat:
+        s['id']=uid();s.pop('source_id',None);s.pop('instance_path',None);s['device_id']=''
+        if s.get('net'):s['net']=flattened_net(s['net'])
     c['shapes'].extend(flat);c['layout_instances']=[i for i in c['layout_instances'] if i['id'] not in ids];validate(p)
     return [s['id'] for s in flat]
 

@@ -1,5 +1,1099 @@
 # Chunks 1–12: progress and forecast
 
+## December 23, 2026 — First complete Windows discovery on the merged candidate
+
+[Nightly run 51395863013](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/51395863013)
+tested experimental `0b23272752bf69564e5f6a4368bfcdf5538736b6`. Ubuntu passed. Windows ran 5,372 tests
+with two failures and one error, so `0b232727` cannot qualify. The repairs below are source-tested on Linux
+and need a new Windows run.
+
+- **Window close.** A queued toolbar update could run after its window was deleted. It now belongs to the
+  window. A regression with a queued resize fails on the old source on Linux as well.
+- **Lesson view.** On a slow desktop the queued fit could replace the schematic view that a resumed lesson had
+  just restored. Restoring a view now cancels queued fits. The regression delays the fit and fails on
+  the old source. The Windows failure itself was not reproduced on Linux.
+- **Finding source.** The December 23 finding changes stored `/` in report paths on Windows. Native paths are
+  restored.
+
+Chunk 7 remains estimated at 74% with low confidence (55–82%). Other chunk estimates carry forward.
+
+## December 23, 2026 — Candidate gates, deck-finding repairs and repeated nets
+
+**Candidate.** [Draft qualification 51365344451](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/51365344451)
+selected experimental `c27ea616ae089fe65d58b3b8af811bb3c7036e0d`, which passed its
+[source run](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/51226529275).
+The physical `devices` job stopped before any check because klayout.org refused
+connections for 135 seconds. That is a download failure, not a design result.
+The Ubuntu package job then failed in complete core discovery. 42 engine-backed lesson
+checks reported a saved run without a completion record. Their fixtures call the worker
+directly and never wrote the record that the desktop run manager writes. The integrity
+check was right. The fixtures now record completion after the worker succeeds. The
+missing records also hid a lesson fault. `sc-dff-clock` was tuned while the lumped
+estimate left its capacitors unconnected. On ngspice-47 its worked solution moved from
+172.1 to 187.2 ps rise and from 124.0 to 133.1 ps fall, and no sampled sizing at the 5.8 µm width
+limit met both 185 and 128 ps. The targets are now 200 and 138 ps with a similar margin.
+The starter still fails at 221 and 165 ps. The
+nightly workflow stages the release simulators, so it no longer skips these checks.
+`c27ea616` therefore cannot qualify. Later packaging steps did not run on Ubuntu, and
+publication needs a new commit on `main` with all seven gates. The work below is not
+part of that commit.
+
+**Public 0.23.1.** Its lumped post-layout estimate has the unconnected-capacitor
+defect repaired on December 22. The new regression fails on the published source
+`66368f8d1842439fbbef262cd4da1c4e6fed35df` and passes on `c27ea616`.
+
+**Tasks V1, S1, A1 and L1, with source work for L2, L3 and A2.** Saved Magic, KLayout
+and Netgen rows are no longer dropped when a cell, scale or row cannot be read. Magic
+limits in grid units are shown in nanometres and matched to the rule layer. Basic
+SKY130A width and spacing findings and single-layer opens reach the reviewed repair,
+with preview, apply, undo and reopen checks. Net lookup by instance path is
+available to S2. The capacitor inspector shows both endpoints and each recorded instance.
+The changed `cross_probe.py` was part of the original GF180 density record, so a
+[retained manifest](validation/net-lookup-retained-source-2026-12-23/chunk4-manifest.json)
+keeps its accepted bytes.
+
+On Ubuntu 24.04 the pinned Magic 8.3.684, Netgen 1.5.300, ngspice-46 `ebdaf58e` and
+SKY130A package ran on inverter copies with seeded faults. A 70 nm gap, a 100 nm line
+and a 600 nm cut each failed first. After the previewed repair each copy passed all
+seven stages, from preflight to post-layout simulation. In two copies with several
+faults, each repair cleared its own finding and left the others reported. A copy with
+the whole output route removed was reconnected with clean DRC, but LVS still failed on
+its stranded port label, which the preview states. These are source checks of one small
+cell on one host. V3 still owns verification by an independent worker, and A2 needs a
+saved amplifier run. No process, density or installed acceptance is added. Chunk 7
+remains estimated at 74% with low confidence (55–82%). Other chunk estimates carry
+forward.
+
+## December 22, 2026 — Source repairs for results, editing and saving
+
+Source review at experimental `06019f1` on Ubuntu 24.04 with Python 3.12 and
+ngspice 42. Lumped post-layout estimates now attach parasitic capacitors when a
+schematic has drawn wires. Before this repair they were left on floating nets,
+so the estimate matched the schematic result. Reports of that estimate made in
+the desktop should be rerun. Distributed RC and Magic extraction use other code
+and were not affected. Other repairs cover waveform drawing, cell extraction,
+instance flattening, off-grid holes, bus Verilog, save names and file access.
+
+The complete core suite also stopped on an outdated fixture stub and 314 lesson
+subtests, and four desktop scripts in the installed gate expected earlier
+behavior. A non-GUI Qt application left by one test also aborted discovery after
+about 775 tests. These tests now check the current behavior. Complete discovery
+runs to the end with 5,338 tests, no failures and 78 skips. Project copies and
+undo steps are faster, failed ngspice runs state their cause first, and the
+Student Hub suite fits its original 30-second limit. Thirteen application files
+changed after the original GF180 density record, so the
+[retained manifest](validation/desktop-integrity-retained-source-2026-12-22/chunk4-manifest.json)
+preserves their accepted bytes and recorded hashes. These are source checks on
+one Linux host. Windows, hosted gates and installed packages were not run, and no
+process, density or downstream acceptance is added. Chunk 7 remains estimated
+at 74% with low confidence (55–82%). Other chunk estimates carry forward.
+
+## December 12, 2026 — Parallel development plan
+
+The [task index](../TASKS.md) splits the next SKY130A work across six independent
+starting assignments. At experimental `f5a576757f3a019c4877f77e7a9cc32a943652e3`,
+the [source run](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/49017092698)
+passed its enabled desktop and contract jobs. The next release check is
+[H1](../tasks/H1.md), a complete seven-gate run on a selected corrected SHA
+and installed observations for the exact packages. Preserve SKY26e as a
+reference while [D4](../tasks/D4.md) checks the intended shuttle profile.
+
+Dates are planning targets subject to owner capacity, tools and external access.
+This assignment plan changes no acceptance gate or qualification result.
+Chunk 7 remains estimated at 74% with low confidence (55–82%). Chunks 8–12
+remain open. The integrator records new evidence as assignments land.
+
+## December 12, 2026 — Studio Complete candidate qualification
+
+[Draft qualification run 48988743659](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48988743659)
+selected experimental commit `af8f3b7d9c4a60f72cae6287fa27f7afe6e3c7ef` after
+[PR #108](https://github.com/jonahsaunders/IC-Design-Studio/pull/108).
+The [source desktop and contract checks](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48987803332)
+passed on that merge. The release run found a [current probe mismatch](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48988743659/job/150678381965)
+in GF180 bandgap verification and [missing settings](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48988743659/job/150678429359)
+in the campaign GUI fixture. [The targeted rerun](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48989161303)
+passed the Xschem comparisons and 1,152-case recovery campaign.
+The full candidate also stopped at saved-result integrity in the equivalence
+and Beacon Run fixtures, outdated Student Hub coverage and an omitted
+ECL-2.0 license in the Docker context. [PR #109](https://github.com/jonahsaunders/IC-Design-Studio/pull/109)
+tests these paths without granting release permissions. Only a new, complete seven-gate run on a corrected
+commit can qualify that candidate. No installation, process or downstream
+acceptance follows from a targeted rerun. Chunk 7 remains an engineering
+estimate of 74% with low confidence (55–82%). Chunk 12 remains pending.
+
+## December 12, 2026 — Studio Complete 0.24.0 preparation
+
+The [design health and exploration branch](DESIGN_HEALTH.md) adds a separate
+engineering review to experimental `af8f3b7d9c4a60f72cae6287fa27f7afe6e3c7ef`.
+Local tests exercise independent project identity, four connected input benches,
+the process matrix, stale results and failed requirements. Check real solver
+outputs and replay the [archived amplifier](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48906192641)
+and [UART](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48894306733) evidence.
+[Desktop and replay checks](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48990892063)
+passed at `b89b3a6a04541c9528d02ad7b9158b2b59ca934d`. Linux ran 16 actual
+nominal jobs and measured ten metrics per point. The separate 108-job queue
+test intercepted submission. Replay used the archived results. The next
+revision adds waveform cursor indexing and optional timing of beta sessions.
+The [selected release candidate](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48988743659)
+requires repairs and another complete qualification before a draft can be tested.
+The first failure in the release run arrived after 86 seconds including queue
+time. The first [inverter job](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48988743659/job/150678375430)
+passed. [Linux runtime installation](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48990022893/job/150682185320),
+[the equivalence fault test](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48990022893/job/150682185678),
+[student regressions](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48991232072)
+and [targeted Xschem and campaign checks](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48991232129)
+passed on revisions of [the repair branch](https://github.com/jonahsaunders/IC-Design-Studio/pull/109).
+These jobs did not produce a testable Studio Complete installer.
+Next, rerun the seven gates on a corrected frozen candidate, then use
+the native observation checklist. Keep SKY 26e origin and shuttle acceptance separate.
+Chunk 7 remains estimated at 74% with low confidence (55–82%). Chunk 12 and
+downstream acceptance remain pending.
+
+Baseline `7c1541a47e0fa3e5de292cac793a6d82ddfc3587` on experimental.
+The [candidate checklist](STUDIO_COMPLETE_RC.md) covers a single desktop
+edition. The [release guide](RELEASING.md) describes whole-package validation,
+multipart delivery, review and promotion. The RC teaching example at 12 µs
+measured 1.14436 V with 10 kΩ and 0.71637 V after saving and reopening the
+20 kΩ variant in Windows Python 3.12. The original document digest was unchanged.
+These are source measurements. Initial [PR feedback](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48984491053)
+identified two desktop acceptance modules still referenced by the original
+GF180 density record. The [updated historical manifest](validation/studio-complete-retained-source-2026-12-12/chunk4-manifest.json)
+preserves both original files with their recorded hashes and retains the previous snapshot.
+
+At `4064af797ecc6f9304d90c21bbda84fb3fc0e6bf`, the offscreen source
+gallery ran the built-in RC worker in [0.27 s on Windows Server](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48984999804/job/150666420072)
+and [0.21 s on Ubuntu](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48984999804/job/150666420285).
+Timing starts with the gallery action and excludes launch, installation and human interaction.
+The [Windows and Ubuntu source checks](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48984999804)
+passed after retaining the historical modules. A separate local transport check
+reconstructed a synthetic 2,163,544,137-byte file from three pieces with the
+original SHA-256. Corrupt and missing pieces were rejected. This checks the
+previous Linux archive size, without claiming a new package was built.
+
+The candidate still needs all seven hosted gates,
+native Windows and Ubuntu observations, a signing decision, and retained
+post-upload digests. No production, physical LAN/VPN or shuttle acceptance
+was added. The SKY 26e UART remains the lead handoff. Chunk 7 remains estimated
+at 74% with low confidence (55–82%). All other chunk estimates and the process
+matrix carry forward unchanged. Chunk 12 is pending.
+
+## December 11, 2026 — Integrated project overview and desktop extraction
+
+The lead handoff remains the one-tile SKY 26e SKY130A HD UART.
+The [project overview](PROJECT_OVERVIEW.md) connects the active design,
+changes since a saved version, affected test plans, simulation history,
+layout windows, process assets and review. Related inventory items include
+PRJ-03/07, PDK-02/19, SCH-14, LAY-12, EXP-12, WAV-03/05, RF-05,
+STA-06/11 and TAP-17. These links identify the scope of this work.
+
+### Executed physical checks
+
+[Desktop job 150409625941](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48906192641/job/150409625941)
+on `c207e53fa455be9bf49455f9d942f14614f18a75` ran the SKY130A
+two-stage amplifier through Studio on Ubuntu. The matched M1/M2 edit
+at 1.1 µm followed eight nominal simulations and ten comparable readings.
+The ordinary desktop queue executed all **108** combinations of four
+testbenches, three process corners, three temperatures and three supplies.
+Every point passed the required physical stages with RC extraction and
+a schematic-to-extracted comparison. The saved project reopened with
+the same design digest. Each result retained its recorded file checksum.
+The [desktop-rc archive](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48906192641/artifacts/16587711471)
+has SHA-256 `465bacbc73da4ae9cfe4a236e14abd928f59d9f3105986a3c3c5c5d651ccfe1f`.
+
+The [machine-readable record](validation/studio-desktop-rc-2026-12-11.json)
+lists the unique test axes, exact PDK manifest, simulator and verification
+tool versions, and archive identities. The grid covers operating point,
+AC, noise and startup at nominal, SS and FF across 0, 27 and 85 °C and
+1.62, 1.8 and 1.98 V.
+
+This is a reference circuit in a source checkout. The separate UART
+review on that first workflow timed out. Yielding to the Python worker
+during UI polling kept the 40-second deadline and the original receipt
+checks. A later replay passed with the archived UART build from
+[48894306733](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48894306733).
+It exercised timing and power comparisons and the distinction between a
+port location and possible placements of a standard cell type.
+
+### Current source checks
+
+Source commit `08b4286fe367bce04523437cb2a45e2851c00a5d` builds on
+`a9a96653064747a14d9a66b0776bef16003f8895`. The
+[Windows and Ubuntu run](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48910532779)
+exercises nine overview pages, the real built-in RC experiment, two
+linked plots, one reversible edit, coverage and invalidation, two
+project windows, merged density, and JSON review round trips.
+The tests caught a deferred tab selection, a Qt signal collision when
+opening a second window and a history assertion that incorrectly
+expected undo to reuse a revision. The UI tests now check the full
+restored document except the two history fields.
+
+The Linux native checks use ngspice 42 and Icarus Verilog. They cover
+the 50 Ω two-port fixture, controlled SAR converter faults, sampled
+threshold margins and altered RF data. This ngspice build writes
+`v(s_1_1)` for an S parameter. The reader accepts that form and
+`s_1_1` while rejecting missing or ambiguous vectors. The
+[preceding integrated run](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48909025597)
+passed its Windows, Ubuntu, contract and archived UART jobs. Fourteen
+focused tests also passed in a partial Windows source checkout.
+
+The [initial independent replay](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48909556554)
+reopened the retained desktop job inputs and outputs, checked all 108
+result file hashes, evaluated the extracted group separately and exported
+an unsigned review. A separate CLI process reproduced the facts against
+the archive with `--require-extracted`. The UI replay step took about
+130 seconds including application launch, result inspection, rehashing
+and export. This prompted moving large group checks off the event loop.
+The overview now checks captured rows in a background worker for more than
+eight plan rows. Changes to the active project, queue states, pinned
+comparison or waivers invalidate the cached assessment. Small reviews
+still run inline.
+
+**Verified results on the current code commit.** The five enabled jobs
+passed. Each desktop ran eight overview service tests and the GUI
+scenarios, followed by a 145-test regression suite with no failures.
+Six were skipped on Windows and three on Ubuntu. Each reopened 2,000
+history entries with two waveform loads and passed six scheduler checks.
+Ubuntu also passed 12 native RF and mixed-signal tests, the repeated
+eight-run matched-pair experiment, the contract suite, the archived
+UART checks and the independent extraction replay.
+
+The background evidence check on the retained amplifier took 59.67 s
+while the Qt event loop handled 1,368 timer events at a requested 40 ms
+interval. The complete GUI replay step, including startup, receipt checks
+and export, took 80 s. A fresh CLI process read the run archive and
+reproduced the desktop review. The timing sample demonstrates concurrent
+event handling on this runner. It gives no bound on worst-case latency.
+A separate project-switch regression discards the previous project's
+pending review. The archived calculation used the earlier physical job,
+so this replay made no fresh extraction or manufacturing claim.
+
+| Current source artifact | Archive SHA-256 |
+| --- | --- |
+| [desktop-latency-ubuntu-24.04](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48910532779/artifacts/16587893949) | `bc17d9581ece214e2dfeeb32ae076a9abfef987af373ba075d863d8e80b3bd68` |
+| [desktop-latency-windows-2022](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48910532779/artifacts/16588318175) | `27d7c939c61e0f476dd8944908a33bcfc4856088da88725c0feffe22dc427718` |
+| [desktop-review](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48910532779/artifacts/16588739344) | `c03a54d979560185a898bfbd4319416d324f351cdafcae5ff678fc6dfda3e130` |
+| [experimental-contract-logs](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48910532779/artifacts/16588614726) | `e6b97e0b7eb6487e2c02c0b31e5c3848b77b2a52cc37430c67165f2ad8748292` |
+| [project-overview-ubuntu-24.04](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48910532779/artifacts/16588835777) | `3342ed98437b8cb8732e07814337833978d959b756284da6d151027b7f8dba28` |
+| [project-overview-windows-2022](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48910532779/artifacts/16588202940) | `20e1a17857ad3540d1d52be45ebbdd9957a6131fc5b5ef98c7277e57f7bc65e4` |
+
+### Remaining work and forecast
+
+The new application-wide roadmap is **about 50% implemented, with high
+uncertainty**. This engineering estimate reflects the connected desktop
+workflows and reproducible case checks. It does not measure commercial
+tool parity or the completion of chunks 1–12. The narrower engineering
+workspace increment is estimated **90% complete with high uncertainty**
+after closing the gap between preparing and executing the desktop
+extraction queue. **Chunk 7 remains 74% complete**, low confidence,
+**55–82%**. The process matrix and the other chunk estimates carry forward.
+Chunk 12 is pending. No target gained external acceptance.
+
+- Run the [installed Windows and Ubuntu checks](RELEASING.md) against
+  one clean candidate. Exercise view restoration, a real desktop edit,
+  physical queue, saved evidence and the retained GF180 replay on those
+  installed payloads.
+- Recheck live dispatch and download against an explicitly configured
+  UART repository. Submission, shuttle approval and silicon correlation
+  need separate authority and external evidence.
+- Extend measured coverage beyond the test fixtures. Open items include
+  asynchronous mixed-signal coupling, independent RF reference comparisons,
+  process-specific layout and extraction signoff, larger project performance,
+  and live multi-user and assistant-provider acceptance. The report hashes
+  support reproduction. They do not authenticate reviewers.
+
+The next acceptance decision depends on the installed candidate and exact
+downstream handoff. An external acceptance date cannot be forecast from
+these source checks.
+
+## December 11, 2026 — Engineering workspace and SKY 26e timing review
+
+The lead target remains one Tiny Tapeout SKY 26e tile for the SKY130A HD
+UART. Work started from `1820e8e` on `experimental`. The
+[engineering workspace](ENGINEERING_WORKSPACE.md) and
+[UART review](TINY_TAPEOUT_HANDOFF.md#run-and-inspect-a-build-from-studio)
+are accessible from Studio's menus.
+
+**UART evidence (TAP-07–12, TAP-15–17, TAP-19–22).**
+[Run 48894306733](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48894306733)
+on `57fe76fe4fe7c310694b788a6997529f9494b785` passed RTL simulation, hardening,
+mapped simulation and the 15 official prechecks. The [retained review](validation/sky26e-uart-paths-2026-12-11.json)
+records the 10 ns constraint, 1 ns I/O budget, 35 GDS cells, all 45
+required labels and three SPEFs. The detailed OpenSTA setup and hold paths
+agree with the final metrics at nine process and RC combinations. The lowest
+setup slack was +5.295155 ns at max SS, 100 °C and 1.60 V. The lowest hold
+slack was +0.113200 ns at min FF, −40 °C and 1.95 V. Estimated total power
+ranged from 136.61 to 202.77 µW across the nine reports. Those estimates
+apply to the report assumptions only.
+
+| Actions archive | SHA-256 |
+| --- | --- |
+| [studio-uart-summary](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48894306733/artifacts/16580270912) | `d2452713d46cb8b02cf5b695c819fd2a49b67dc89bd1c93bc84c2ad6c862999f` |
+| [studio-uart-source](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48894306733/artifacts/16579058074) | `50f93d02cf36c1472b8381082f472355fcf162244c64a20448d8b8ffc36b9cf3` |
+| [timing_paths](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48894306733/artifacts/16578313977) | `8152ef997b4326b13cc9e408fe9e9a73dcdc039c2775eba70cea8f667aa9615f` |
+| [studio-uart-review](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48894306733/artifacts/16578024146) | `de2317c1d56e915f4470e2cbf20030c23afdac16bf95fd0b91f2e16d5c38e073` |
+
+The verification center reopens the source and receipt, links timing stages
+and GDS pins to their views and rechecks the complete handoff before export.
+The hosted test reviewed the actual archived build. The separate GitHub CLI
+dispatch test used a simulated API and deliberately changed remote inputs.
+The user-selected remote dispatch and download still need a live end-to-end
+check on a prepared project repository.
+
+**Analog design and review (EXP-09–11, SIM-23/25, WAV-06, PEX-15, UX-01/02).**
+[Source run 48899192036](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48899192036)
+on `807f98b28ca52915515f98826299679d7d06337e` exercised the engineering
+dock, project view restoration, a saved hidden results panel, cross-probing,
+the release probe and an incomplete UART artifact. A repeat launch previously
+overwrote a newly selected view. Studio now finishes pending restoration
+before switching workspaces.
+
+The Ubuntu desktop used ngspice and the SKY130A adapter revision
+`9a491f0ebd51a0aa` for four nominal benches before and after changing
+the input-pair length to 1.1 µm. It produced ten comparable measurements
+without editing the source. Testing the follow-up edit exposed a difference
+between the prepared and committed designs. The editor now preserves
+the checked geometry and connectivity in one transaction. A simulated
+dependency failure at point 108 left the design and queue unchanged.
+The successful case prepared 108 physical inputs for the exact committed
+revision and then restored the original cells with one undo. This test
+intercepted the queue before worker execution. The earlier
+[216 schematic-to-extracted comparisons](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48881570488)
+remain separate evidence for `c818146`.
+
+The UI also exposes grouped trial distributions and correlations,
+two-port stability and delay, clocked mixed-signal crossings, verified
+capacitor-pair sums and contextual assistant prompts. The numeric checks
+use controlled inputs. They do not establish accuracy against a licensed
+reference tool, live model behavior or a measured device.
+
+Both hosted desktop jobs ran the 145-test suite without failures, with
+six skips on Windows and three on Ubuntu. Both passed the six scheduler
+checks. The seven Ubuntu contract stages passed. The [latency record](DESKTOP_RESPONSIVENESS.md#december-11-engineering-workspace-measurements)
+covers source launch, 2,000 history rows, the oldest saved waveform,
+25 RC edits and 25 offscreen paints. No installer speed claim follows
+from this sample.
+
+| Source evidence | SHA-256 |
+| --- | --- |
+| [desktop-latency-windows-2022](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48899192036/artifacts/16580919095) | `97bdf964f5b38279d95245169c4e9158766a3e30c0de75a526a43a5730cf16e6` |
+| [desktop-latency-ubuntu-24.04](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48899192036/artifacts/16580604869) | `c0e3355f05a775c2c14c9f5e4b6078b666617fa143fd7f45378907a011e4ab47` |
+| [experimental-contract-logs](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48899192036/artifacts/16580419930) | `009d5524b7c789540ae521ae700e2ebc57b33c4c4cf4db6aae3006757eb2e994` |
+
+**GF180 density (chunk 4).** [Hosted run 48883449156](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48883449156)
+on `2ff6804` completed after the previous snapshot. In both C and D,
+counter, UART and APB reproduced 911, 2,123 and 2,119 fill squares,
+respectively. All six completed the geometry, connectivity, extracted
+timing and equivalence checks and rejected their deliberate faults.
+The [replay record and artifact](GF180_BLOCK_FILL.md#december-11-hosted-result)
+use the locked hosted Linux runtime `7ee41be3`. The installed replay with
+`3f427577` remains open. WSL denied access on the development host.
+
+**Open checks and estimates.** The engineering workspace increment is
+estimated **85% complete with high uncertainty**. Chunk 7 remains at
+**74%** with low confidence and a **55–82%** range. Other process estimates
+carry forward. These are engineering estimates, independent of formal
+acceptance. No process has been promoted. Chunk 12 remains pending.
+
+- Run the [installed release checks](RELEASING.md) on the same candidate
+  for Windows and Ubuntu. Exercise the desktop's new release probe and
+  full extracted amplifier queue, including retained baseline comparisons.
+- Repeat the [integrated GF180 replay](GF180_BLOCK_FILL.md#replay-the-integrated-application)
+  with the original installed payload and retain the independent native
+  deck, macro and installation evidence.
+- On the exact SKY 26e project, verify the dispatch, downloaded package
+  identity and full handoff. Submission and written shuttle acceptance
+  remain separate decisions. There is no supported acceptance date.
+
+## December 11, 2026 — Experimental design iteration and physical evidence
+
+The lead handoff remains the SKY130A HD UART on one Tiny Tapeout SKY 26e
+tile. This work started from `cc01333` on `experimental`. The
+[desktop workflow](ANALOG_WORKSPACE.md#workspaces-and-design-review)
+and [artifact review](TINY_TAPEOUT_HANDOFF.md#review-downloaded-results-in-studio)
+are available through Studio.
+
+**Desktop and analog iteration (SIM-23/25, EXP-03/08/09/16, WAV-06, UX-01/02).**
+Completed jobs have input and result checksums. Restore checks the project,
+settings, revision and waveform data before displaying a trace. The matrix
+keeps omitted baseline points visible. Qt and ngspice applied a 42 fF
+trial to the 10/20/40 fF paired sweep, checked all four points against the
+original group and undid the edit. Windows and Ubuntu reopened 2,000 runs
+with two waveform reads and read just one more on selecting the oldest run.
+This measures file reads. Wall-clock responsiveness still needs benchmarking.
+
+On `3f33194`, the [Windows and Ubuntu source jobs](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48887522984)
+each ran a 100-test suite with no failures. Six tests were skipped on
+Windows and three on Linux. Both passed the six scheduler lifecycle checks.
+The seven Ubuntu contract groups passed, including physical checks,
+device coverage, packaging and runtime release contracts.
+
+**Digital handoff (TAP-01–04, TAP-07–12, TAP-15–17, TAP-19–22).**
+The first gate-level attempt exposed a supply connection error in the
+testbench. The [first complete timing report](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48882739335)
+had negative setup slack. Post-route repairs improved timing but
+[63 slew violations remained](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48884950214).
+The editable example now sizes its timer from the divider. Icarus compared
+it with the original for all 256 bytes and randomized reset/send sequences
+at divisors 1, 3, 4 and 9. Existing designs retain their RTL.
+
+[Run 48887015062](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48887015062)
+on `7f8766540d672fa6f66fce7cd23d9e23993d1599` passed the RTL and mapped pin
+tests, pinned hardening, all 15 official prechecks and Studio's
+[final review](validation/sky26e-uart-review-2026-12-11.json).
+KLayout read 35 cells, the 161 × 111.52 µm boundary and all 45 required
+labels. Three SPEF files covered nine timing combinations at 10 ns and
+a 1 ns I/O budget. Worst setup was +5.295 ns and hold was +0.113 ns.
+Recorded DRC, LVS, route, antenna, power grid, fanout, capacitance and
+slew counts were zero. Studio also refused the earlier evidence when an
+unavailable package feed prevented gate-level simulation.
+
+| Retained workflow artifact | SHA-256 of Actions download |
+| --- | --- |
+| [studio-uart-source](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48887015062/artifacts/16573873292) | `621be66d84fc0922b723930bbfd4b720dc6d11832277a402373dce9130cda741` |
+| [studio-uart-review](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48887015062/artifacts/16573474741) | `d1598ab68a547948cd5d288e89743b8379cf57234bb945add54ff8862fed7e67` |
+| [studio-uart-summary](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48887015062/artifacts/16573394874) | `74c4fb6b3dae2f0a7bb396d0375e9fbdb1088a46dad87cdc473ec9f923d92d85` |
+
+**Two-stage SKY130A reference (PEX-15).** [Run 48881570488](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48881570488)
+on `c818146` passed DRC, LVS and RC extraction before and after changing
+the matched input pair from 1 to 1.1 µm. It passed 108 schematic-to-extracted
+comparisons per phase across operating point, AC, noise and startup.
+The [full archive](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48881570488/artifacts/16575386896)
+has SHA-256 `99c5c4c000ec431dc92134e8cc305748f5ec5782b3a84ea0e456c74b95f279bb`.
+After upload, [the independent reader](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48887522984/attempts/2)
+verified both 108-point matrices, including physical files, waveform hashes
+and measurement comparisons. The [saved comparison](validation/sky130-amplifier-review-2026-12-11.json)
+records ten metrics in each phase. The largest absolute phase margin
+change from schematic to extracted results was 2.05° before the edit and
+2.04° after it.
+
+**GF180 density (chunk 4).** The [retained manifest](validation/desktop-review-retained-source-2026-12-11/chunk4-manifest.json)
+adds eight original source files, including the five missing on the
+integrated branch. The historical check verifies all 370 source hashes
+against the October record and lists every discrepancy on failure. The
+original runtime archive matched SHA-256 `3f4275776fcb73d658265577dd0f5840171b5711fdb21cd1e675ed80a13c9f38`.
+WSL denied access on this host. The separate [hosted replay](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48883449156)
+on `2ff6804` uses a different locked runtime (`7ee41be3`).
+The hosted six-case diagnostic was still running at this snapshot.
+Next, run [the installed replay](GF180_BLOCK_FILL.md#replay-the-integrated-application)
+with the original payload, then repeat the independent native-deck, macro
+and installation checks. The historical reference gate stays unchanged.
+
+**Forecast and remaining gates.** The scoped iteration and handoff work
+is estimated **85% complete with high uncertainty**. Chunk 7 remains an
+engineering estimate of **74%** (low confidence, **55–82%**). All other
+process estimates carry forward. These estimates are separate from
+verified acceptance. Chunk 12 remains pending. Replay the exact candidate
+on installed Windows and Ubuntu builds, retain the final package and
+reports, and obtain written acceptance for the exact submitted design
+and process. No shuttle submission was made. There is no supported
+manufacturing acceptance date.
+
+**December 3, 2026 — Experimental branch integration.** The Student Hub labs
+(`3703f4f`) and analog iteration and PDK porting (`40ca9d6`) share the
+experimental target. Both PR heads passed the Windows and Ubuntu GUI jobs
+and the macOS measurement review. Both hosted contract runs failed the GF180
+density source binding. They reported `layout_3d.py` on the Student Hub head
+and `analysis_plan.py` on the analog head. The existing density evidence
+remains tied to its recorded revision. Rerun the locked GF180 density
+qualification against the integrated source to establish fresh evidence.
+The estimates below carry forward.
+[Student Hub CI](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/46899709708) · [Analog CI](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/46900980895)
+
+**December 2, 2026 — Student and instructor review of the instrument labs
+(EDU-01, EDU-02, EDU-05, EDU-06, EDU-10).** On draft base `5b0e57b`,
+Challenge mode states measurable targets and Guided mode starts from a
+prediction and a baseline. The RTL benches report named measurements and
+check restart, exact qualification latency and stalled decimation. The
+physical checks require residual extracted coupling and matched EM fixture
+settings. The instructor guide pairs each measured artifact with a reasoning
+question. The three local model and guide checks passed. Interactive desktop
+and live openEMS acceptance are still pending. Qualification remains an
+estimated 85% with medium uncertainty.
+
+**December 2, 2026 — Student Hub instrument design labs (EDU-01, EDU-02,
+EDU-05, EDU-06, EDU-10).** On experimental base `939b0f9`, five lessons
+connect VGA tone analysis, input hysteresis and debounce, a one-bit converter,
+layout-coupled ADC errors, and an EM-derived spiral filter. Two local numerical
+tests cover aperture-dependent codes and the filter response. On PR head
+`5b0e57b`, all six instrument checks passed on Ubuntu with native Icarus. Five
+passed on Windows, where Icarus was unavailable. The larger contract suite
+still reports the pre-existing GF180 density source mismatch for
+`layout_3d.py`. Interactive lessons and a live openEMS solve are still pending.
+This lesson pass is estimated 85% complete with medium uncertainty. Process
+acceptance estimates carry forward.
+[Hosted source feedback](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/46897953808)
+
+**December 2, 2026 — Analog iteration and schematic PDK porting.** From
+experimental base `939b0f9`, Simulation Setup and the test matrix support
+isolated tuning, baseline overlays and undoable application of a trial.
+Cartesian and paired sweeps retain per-axis values. A selected schematic
+terminal can serve as a two-port loop probe. The GF180MCU-C matched-pair
+fixture records and replays process and mismatch trials. The PDK switcher
+previews device and corner mappings and can open the resulting project copy.
+Coverage includes EXP-03, EXP-05, EXP-09, SIM-09, WAV-06 and PDK-03.
+
+Windows verification passed 106 regression tests and two Qt desktop checks.
+With ngspice, the SKY130A two-stage amplifier measured 4.643 MHz unity
+crossing and 58.73° phase margin. The 60° requirement correctly failed.
+The GF180 fixture completed 204 trials plus three worst-seed replays. Its
+128 mismatch-only trials measured 2.583 mV offset sigma against a 2.446 mV
+first-order estimate. A SKY130A inverter and its GF180MCU-C port passed
+their DC output-level checks. [Recorded statistical results](validation/analog-iteration-2026-12-02.json)
+
+Engineering estimate for this workflow increment is **90% complete, medium
+uncertainty**. Remaining qualification includes native macOS keyboard and
+VoiceOver checks and representative ports across the other process pairs.
+The evidence covers schematic simulation on these fixtures. Overall release
+and tapeout estimates retain their previously recorded scope.
+
+**November 29, 2026 — 3D layout viewer second pass (LAY-23).** On experimental
+base `7dbe902`, the viewer groups camera presets, exposes keyboard navigation,
+and gives the layer stack a hideable inspector. Camera framing persists during
+display edits and refreshes of the same region. Fit uses visible geometry.
+The viewport reports stale crops and preserves the camera on renderer fallback.
+
+All eight geometry tests passed. The focused desktop check passed on Windows
+with native OpenGL and Qt's offscreen software preview. It covers PNG export,
+keyboard navigation, a synthetic pinch gesture, layer controls, and a bounded
+million-instance crop. This viewer pass is estimated 95% complete with medium
+uncertainty pending physical trackpad and VoiceOver checks on macOS. Process
+acceptance estimates carry forward.
+
+Integration check for `ace9f91`: the Windows and Ubuntu GUI jobs passed. Both
+contract jobs reported that `icstudio/layout_3d.py` changed since GF180 density
+acceptance. The retained acceptance applies to its recorded source revision.
+[Source feedback run](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/46305324615)
+
+**November 29, 2026 — Project instructions and local agent connection (AID-11, AID-12, AID-13).**
+On experimental base `7dbe902`, saved projects can provide an editable
+`AGENTS.md` to Studio's assistant, reviewers, and authenticated loopback MCP
+clients. External agents can inspect the active cell, trace nets, open the
+native schematic edit review, queue saved interactive test plans, and read
+the resulting measurements. The connection is tied to the open project.
+A changed instruction file requires scheduled reviews to be rearmed.
+
+The Windows source check compiled the edited Python modules and tests. Three
+focused tests passed for Markdown validation, MCP protocol messages, and
+connection authorization. The initial Ubuntu assistant suite also passed the
+live connection, preview, apply and undo, and a built-in simulation. Windows
+found a CRLF discrepancy between rendered and sent instructions. The reader
+now normalizes Markdown line endings, with local verification and hosted
+retests for the editor and bridge. This increment is estimated 90% complete
+with medium uncertainty pending the hosted retests and a Codex or Claude
+Code session. It does not close a numbered
+tapeout qualification gate. [Assistant guide](AI_ASSISTANT.md#connect-codex-or-claude-code)
+
+**November 29, 2026 — Student Hub converter paths (EDU-01, EDU-02, EDU-05, EDU-06, EDU-10).** On experimental base `7dbe902`, five shared schematics add 15 milestones for PWM and resistor-string DACs, dual-slope and flash ADCs, and a 3+3 segmented current-steering DAC. The guides connect each prediction to a waveform, an editable control, a worked repair, and a measured handoff. The Windows source check used the installed ngspice shared library through a local batch adapter. All 15 starter faults were rejected, all 15 repaired stages passed the saved-run grader, and an earlier design could not reuse a repaired run. Existing learning-path and reasoning checks passed. Desktop walkthrough and packaged-executable coverage are pending.
+
+**November 29, 2026 — Experimental branch integration.** The Student Hub, project investigations and simulation setup changes share one test-plan implementation. The merged tracker preserves all three workstreams. An Icarus regression reproduced and fixed an arcade grading mismatch between the template name and the game key printed by the reference bench. All eight games now pass their cumulative repair tests on Windows while unfinished checkpoints still fail. The toggle-count bench uses explicit eight-bit XOR signals for its population count. The fixed-point PI bench compares against its real-valued reference and captures the digital DUT signals for the waveform viewer. The native system-path regression passed with the repaired designs and rejected its starter faults. This is application evidence. The process acceptance estimates below carry forward.
+
+**November 29, 2026 — Second teaching pass for the Student Hub design paths
+(EDU-01, EDU-02, EDU-05, EDU-06, EDU-10).** On draft base `252680b`, all
+156 new milestones now have separately authored principles, predictions
+and evidence prompts. Guided steps expose the test method and keep the
+worked repair in Show solution. Analytical lessons retain the opening
+readings for comparison in the guide and in the reflection review. The
+ADC and PVT results show acquisition error and the 45° target respectively.
+The comparator, buck, SRAM and generated-clock fixtures expose the
+intermediate quantities needed to explain their verdicts.
+
+Focused Windows source checks cover all authored prompts, the existing
+learning paths, worked settings, the ADC aperture, and timing coverage.
+The teaching pass is estimated 95% complete with medium uncertainty
+pending native desktop interaction. No local simulations were launched.
+These checks do not close a numbered qualification gate.
+
+**November 29, 2026 — Ten Student Hub design workshops (EDU-01, EDU-02,
+EDU-05, EDU-06, EDU-10).** On draft base `494048f`, 40 milestones add a VGA
+scope and tile renderer, a UART level editor, game-synchronized audio, a
+sensor DMA, 6T SRAM, comparator trim, buck conversion, related-clock
+constraints, and a reproducible teaching handoff. The archive exercise
+exports and rereads GDS, pins, constraints and checksummed fixture evidence.
+
+Source checks covered all 20 analytical worked examples, course entry and
+progression, archive integrity, and generated constraints. Icarus compiled
+all 25 cumulative RTL variants for hardware and bench entry points without
+running them. No local simulations were launched. The instructional
+implementation is estimated 90% complete, with medium uncertainty pending
+runtime benches and native desktop verification. The teaching archive does
+not change a numbered qualification gate. See the
+[design workshops guide](STUDENT_DESIGN_WORKSHOPS.md).
+
+**November 29, 2026 — Original VGA Arcade games (EDU-01, EDU-02,
+EDU-05, EDU-06, UX-02).** On draft base `79a7105`, eight editable VGA games
+and 32 Student Hub milestones share a TinyVGA wrapper, a synchronized
+Gamepad input path, and small per-game reference benches. A Student Hub
+launcher opens a finished project independently of the graded lesson.
+
+Source checks covered course progression, the Playground source handoff,
+and all five versions of each game with compile-only Icarus. No local
+simulations were launched. The instructional implementation is estimated
+90% complete, with medium uncertainty pending execution of the game
+benches and a full-input Playground playtest. This update does not close
+a numbered qualification gate. See the [VGA Arcade guide](STUDENT_VGA_ARCADE.md).
+
+**November 29, 2026 — Ten system design paths in Student Hub (EDU-01,
+EDU-02, EDU-05, EDU-06, EDU-10).** On draft base `b71bbcf`, 40 milestones
+add scan test, logic analysis, protected memory, a programmable controller,
+switching activity, UART bring-up, fixed-point plant control, clock jitter,
+RF image rejection, and package interconnect. Twenty-one milestones use
+editable RTL plus a reference bench. Nineteen run bounded measurements
+inside the guide and retain settings across lessons in a shared workspace.
+
+Source checks cover path progression, the reference benches, and all
+nineteen analytical worked examples. Icarus compiled the starter and
+repaired RTL for all 21 milestones without running them. The instructional
+implementation is estimated 90% complete, with medium uncertainty pending
+RTL runtime checks and native desktop interaction. No local simulator runs
+were launched and no numbered qualification gate changed. See the
+[system design path guide](STUDENT_SYSTEM_PATHS.md).
+
+**November 29, 2026 — Eight extended Student Hub paths (EDU-01, EDU-02,
+EDU-05, EDU-06, EDU-10).** On draft base `d922484`, 32 milestones add
+dual-clock FIFO design, RTL verification, sensor interfaces, power-rail
+behavior, anti-aliasing and decimation, chip I/O, Kelvin sense routing,
+and RF matching. Twenty-three milestones use bounded analytical
+fixtures inside the guide. Nine use small RTL fixtures and a reference
+bench on demand. The shared experimental workspaces retain settings
+between lessons.
+
+Targeted source checks cover path progression and all analytical worked
+examples. Icarus elaborated both versions of each RTL fixture without
+running a simulation. No local simulator runs were launched
+for this update. The instructional implementation is estimated 90%
+complete with medium uncertainty until the nine RTL runtime checks and
+native desktop interaction are exercised on this candidate. This update
+does not close a numbered qualification gate. See the
+[extended path guide](STUDENT_EXTENDED_PATHS.md).
+
+**November 29, 2026 — Student Hub design sequences (EDU-01, EDU-02,
+EDU-05, EDU-06, EDU-10).** On experimental base `c6a3211`, three Digital
+paths add ten lessons covering ready/valid streams and clock crossings,
+register peripherals, and UART implementation. Mixed Signal adds a
+two-transient SAR sample-and-hold characterization, and Analog design
+projects adds a six-case SKY130 amplifier compensation comparison. Each new
+simulator sequence runs one case at a time.
+
+Native Icarus rejected the seven RTL starters and the saved-run checker
+accepted every worked repair. Source checks covered curriculum progression,
+transient deck generation, spectrum calculations and experiment run counts.
+The instructional implementation is estimated 90% complete, with medium
+uncertainty until the revised ngspice labs and the complete UART desktop
+path run against this candidate. This update does not close an existing
+qualification gate. See the [design sequence guide](STUDENT_DESIGN_SEQUENCES.md).
+
+**November 29, 2026 — Second Apple HIG pass for project investigations (UX-02, UX-10, EXP-01).**
+Starting from PR #98 at `1f667c3`, the workspace now opens directly from the
+assistant and identifies the pinned cell and revision. Cell review prioritizes
+failures and shows the measured value, limit and saved run together. Window-modal
+previews identify the action, recipients and scope. Reviewers and procedures
+show progress in the originating investigation. Text scales to 200% and the
+workspace remembers the setting. The [guide](AI_ASSISTANT.md#review-a-cell-and-trace-a-finding)
+shows the real first-pass Banba startup measurement. Design references include
+[Apple’s accessibility guidance](https://developer.apple.com/design/human-interface-guidelines/accessibility),
+[sheets](https://developer.apple.com/design/human-interface-guidelines/sheets) and
+[progress indicators](https://developer.apple.com/design/human-interface-guidelines/progress-indicators).
+
+Thirty focused Windows source and offscreen Qt tests passed, including keyboard
+confirmation and cancellation, excerpt validation, focus and selection after a
+refresh, persistent text sizing, and the six-case ngspice procedure. The Qt
+render was inspected in light and dark appearance, at a 480-pixel window width
+and with 200% text. Engineering estimate for this scoped UI pass is 100% in
+source. Native macOS and VoiceOver interaction remain unverified. The next
+manual check is to open a failed measurement on macOS, navigate its evidence
+with VoiceOver, then cancel and confirm a review sheet from the keyboard.
+
+**November 29, 2026 — Project AI Assistant workflows (UX-02, UX-10, EXP-01).**
+On experimental investigation base `a331514`, the desktop now saves named
+conversations with evidence, previews multi-device schematic changes with ERC,
+reviews cell findings and coverage, creates investigation design branches,
+runs named simulation procedures and delegates revision-bound reviews to
+independently configured models. The [assistant guide](AI_ASSISTANT.md#keep-an-investigation-with-the-project)
+includes the desktop commands and a GF180 Banba characterization walkthrough.
+
+Twenty-seven focused Windows source and offscreen desktop tests passed. The
+Banba procedure ran six real ngspice jobs and checked startup peak, endpoint
+line sensitivity and temperature drift. The desktop tests reopened a failed
+RC requirement, verified a real Git branch against the originating design,
+and checked that two background reviews returned to the original conversation.
+The dedicated assistant checks passed on hosted Ubuntu and Windows at
+`cee1de4`, including authenticated webhook dispatch to two model profiles.
+The broader contracts still report the existing GF180 density acceptance
+mismatch for `annotations.py`. Procedure results retain each job ID and its
+recorded measurements. Notification transport was tested with
+a controlled reply. Live provider accounts, delivery to a physical phone
+and packaged desktop acceptance remain open. The six requested workflows
+are estimated 100% implemented for experimental source.
+
+**November 29, 2026 — AI Assistant investigations (UX-02, UX-10, EXP-01).**
+On experimental base `c6a3211`, the assistant links recorded measurements to
+their saved traces and devices, follows a net or instance through the pinned
+hierarchy, and returns a one-change experiment to the original conversation.
+The [user guide](AI_ASSISTANT.md#walk-through-a-startup-failure) walks through
+the first-pass GF180 Banba startup check.
+
+Fourteen focused Windows source and offscreen Qt tests passed, including
+ngspice 46 startup at 27 and 85 °C, a cursor on the measured peak, a visit to
+`XDUT/XSTART`, and a reopened RC baseline/variant overlay. At 27 °C this
+runtime measured a 2.72424 V peak against the 0.75 V limit. The ngspice 42
+reference records 2.71929 V. The dedicated assistant checks passed on hosted
+Ubuntu and Windows at `025328b`. Cases requiring ngspice depend on runner
+availability. The repository-wide contracts still report the previously
+recorded GF180 density acceptance mismatch for `annotations.py`.
+Implementation of these three assistant features is estimated 100% complete
+for experimental source. Packaged desktop acceptance remains open.
+
+**November 29, 2026 — Timing, sweep and revision review (EXP-01, SIM-16, WAV-04/08).** The [measurement workflows](CALCULATOR_WORKFLOWS.md#set-up-and-review-a-measurement) extend `721ab5e` with graphical thresholds and retained crossing markers, scalar reductions with point coverage, baseline/candidate comparison and reusable CSV mappings. The desktop regression exercised two schematic picks, a reopened timing definition, eleven real ngspice points across two revisions, one unrun load/temperature condition and a reordered AC export. The focused regression suite passed 135 tests on Windows. These are Studio workflow checks against original examples. Full IC 25.1 feature parity and process qualification require separate evidence. The process estimates below carry forward.
+
+**November 29, 2026 — Calculator workflows for designers moving from ViVA IC 25.1.** The [task coverage table](CALCULATOR_WORKFLOWS.md#calculator-task-coverage) describes 147 registered Studio functions, expression entry, saved-test outputs, waveform families, portable file inputs and the batch runner. Acceptance here is the ability to perform the task. The follow-on from `12a1e58` adds empirical BER, rectangular eye-mask checks and waveform grouping. All 88 focused tests passed. A Windows Qt desktop run opened the calculator from the fixture history, saved an output, compared runs, and displayed a sweep and eye diagram using real ngspice 46 results. Full function coverage across the IC 25.1 release is unverified. The linked table records open workflows. Hosted source feedback on `12a1e58` exposed historical GF180 source hash mismatches. Sixteen original files from the recorded acceptance commit `2fe3c27` matched all sixteen recorded SHA-256 digests. The [snapshot manifest](validation/simulation-retained-source-2026-11-29/chunk4-manifest.json) binds those bytes for historical checks. This update concerns simulation usability. Existing process qualification estimates carry forward.
+
+**November 29, 2026 — Fixture simulation setup (EXP-01, SIM-16, WAV-08).** Based on `c6a3211`, the fixture editor links a DUT to multiple saved analyses, schematic outputs, directional delays and individual PVT or design-variable points. The [inverter exercise](ANALOG_WORKSPACE.md#try-the-inverter-load-sweep) records the conditions. A Windows Qt offscreen desktop run created a fixture, ran ngspice 46, inspected both crossing markers and overlaid a selected 40 fF point with nominal. All 42 focused source and Qt tests passed. The generic 20 fF reference measured 17.686 ps low-to-high and 17.643 ps high-to-low. Observed designer onboarding remains open. This is simulation-workflow evidence; process acceptance estimates for chunks 1–12 carry forward.
+
+**November 25, 2026 — Apple HIG second pass for the Student Hub analog
+workbench (EDU-01–08, UX-02).** On draft base `288edda`, contextual View
+and Edit commands reflect the active lesson and selection. Guide bookmarks
+work with the shared version history, starter-value restoration supports Undo,
+and the floating guide recovers its placement when the display layout changes.
+Blank practice and screenshare have explicit return paths. The modeless
+warm-up separates DC-path checks and estimates, and the annotation panel
+includes selectable device readings.
+
+Twenty Linux Qt offscreen desktop scenarios and 29 focused source tests
+passed. All eight new lessons ran with ngspice 46. At 200% text size, each
+warm-up and results panel stayed within its available width and exposed both
+trace summaries and copyable measurements. The second-pass implementation is
+estimated 100% complete for experimental engineering. Native acceptance
+still needs VoiceOver, Full Keyboard Access, Increase Contrast, Retina
+scaling, and two-display guide testing on macOS. The release consistency
+check still flags the retained GF180 density acceptance binding for
+`annotations.py`. See the [interface audit](STUDENT_HUB_AUDIT.md).
+
+**November 25, 2026 — Student Hub workspace and bias analysis labs
+(EDU-01–08, UX-02).** On draft base `764a462`, the Lesson Guide can bookmark
+an editor view, save and restore named versions, reset one starter parameter,
+and float to another display. The Hub includes independent blank practice
+and a screenshare layout. Studio can choose schematic device annotation
+fields, and eight labs add a DC-path and numerical-estimate warm-up.
+
+Linux with ngspice 46 exercised the eight labs through the saved-run grader.
+The worked examples measured about 363 kΩ output resistance and a 175 mV
+body-effect shift. The common-mode loop reduced 120 mV of error to about
+6 mV with the differential output preserved. The Qt offscreen probe exercised
+the workflow controls and a captured operating-region annotation. The
+requested implementation is estimated 100% complete for experimental
+engineering. Physical multi-monitor and packaged desktop acceptance are
+pending. The full release consistency check reports that `annotations.py`
+differs from its retained GF180 production evidence.
+
+**November 25, 2026 — Student Hub study tools and PLL lab (EDU-01–08,
+UX-02).** On experimental base `4af9802`, the Hub shows completion XP,
+15/30/60-minute plans, local setup readiness, a resume recap, and curriculum
+changes. The Lesson Guide includes a persistent Compact view. A new Analog
+design projects lesson grades two signed frequency steps in an editable
+phase-domain PLL.
+
+Linux source and Qt offscreen checks exercised the new study controls, progress
+migration, and the saved-result lesson flow. In ngspice 46, the tuned PLL locked
+in about 4.22 ms with 4.32% overshoot in both directions. The starter exceeded
+the overshoot limit and failed the lock target. The seven requested additions
+are estimated 100% complete for experimental engineering. Native Windows
+and packaged acceptance remain pending under the [release gates](RELEASING.md).
+
+**November 24, 2026 — Installed VGA compiler and Student Hub integration
+(EDU-01–08, EXP-01, UX-02).** On experimental base `a5364497`, source revision
+`53d7f3c9` rebuilt the pinned Verilator WebAssembly compiler and passed all 98
+simulator tests, embedded VGA rendering, and grading for all five Beacon Run
+milestones. The Windows check installed a frozen Studio shell into a fresh
+per-user directory with spaces, then ran the offline packaged probe with
+only Windows system directories on PATH. All eight presets passed. The
+installed bundle passed compiler and source archive identity checks and
+included the Educational Community License text.
+
+The requested VGA integration and Student Hub changes are estimated 100%
+complete for experimental engineering. The focused installer isolated the
+VGA path from the separate physical and simulation runtimes. Complete
+release packages still require the [desktop release gates](RELEASING.md).
+The Windows and Ubuntu GUI groups passed. Both contract groups hit the
+retained GF180 density acceptance binding for `mixed_signal.py`, already stale on `a5364497`.
+See the [VGA source and install run](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/45451754338)
+and [source feedback](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/45451754408).
+
+**November 24, 2026 — Beacon Run and VGA distribution sources
+(EDU-01–08, UX-02).** On draft base `6394e6b6`, five Digital world
+milestones share an editable TinyVGA RTL project. The Verilog exercises cover
+sync and blanking, object priority, frame-tick movement, collection, and
+collision/win/restart state. Icarus checked one full 800 × 525 frame and
+verified that each solution advances the corresponding cumulative test.
+The VGA preview receives the same applied RTL without the testbench.
+
+The source adds the full R3_CMC license and explicit PSP/JUNCAP attribution.
+Packaging calls for a pinned source build of the Verilator WASM compiler
+and verifies the compiler and its source archive before bundling. The
+instructional implementation estimate is 100%. Hosted rebuild and installed
+acceptance of the replacement compiler are in progress. See the
+[Beacon Run guide](STUDENT_BEACON_RUN.md).
+
+**November 24, 2026 — Student Hub bench reuse and cross-world paths
+(EDU-01–08, EXP-01, UX-02).** On draft base `82748e91`, the op-amp
+challenge reuses each saved source fixture, analysis, and measurement. A single
+comparison job runs the reference and the assigned variant, with the DUT
+substitution scoped to the second simulation. Results overlays the outputs,
+marks the limits, and exports the labeled plot. Windows ngspice 46 passed all
+18 checkpoints in each workflow, including six paired challenge checks per
+workflow. Offscreen Qt checks covered the comparison, plot export, route picker,
+and destination handoff. The three paths carry earned evidence through feedback
+and compensation, sensor acquisition, and RTL-to-layout review.
+
+Instructional implementation estimate is 100% for this scope. Hosted desktop
+and contract feedback for the follow-up revision is pending. On the previous
+draft revision, both desktop groups passed. Both contract groups stopped
+at the retained GF180 density acceptance binding for `mixed_signal.py`,
+which was already stale on experimental base `a5364497`.
+See the [Student Hub paths](STUDENT_HUB.md#cross-world-paths).
+
+**November 24, 2026 — Student Hub op-amp verification suite (EDU-01–08,
+EXP-01, UX-02).** On experimental base `a5364497`, the Testbenches world adds
+six characterization lessons and a three-variant diagnosis challenge. The
+shared teaching model and fixtures run in either the native saved-testbench
+editor or the ngspice program editor without a PDK. Windows ngspice 46 passed
+all 18 checkpoints in each workflow. The loaded loop crossed unity at 1.46 MHz
+with 66.7° phase margin and the input-referred noise measured 2.23 µV RMS from
+10 Hz to 100 kHz. All three variants passed the nominal DC screen and reproduced
+their assigned signatures. Offscreen Qt checks exercised both editor previews,
+worker grading, and saved results for loop, noise, and challenge cases.
+
+Instructional implementation estimate is 100% for this suite. Hosted source
+feedback and installed application checks are pending. See the [Student testbenches guide](STUDENT_TESTBENCHES.md#build-an-op-amp-verification-suite).
+
+**November 23, 2026 - Student Hub curriculum audit fixes (EDU-01-08,
+EXP-01, UX-02).** On experimental base `22eb975`, all 136 lessons have a
+follow-up practice task and concrete evidence prompts. The guide gives a
+different example from the exercise solution, and predictions before running
+remain optional. Tool requirements and suggested background are shown up
+front, with a runnable native engine check. The Windows SAR and capstone pass
+through Studio's normal launcher.
+
+Both testbench workflows inspect the saved waveform for transition balance
+and settling. The compensation lessons save measured loop comparisons, and
+Standard Cells can check DFF timing brackets and independently measure
+tri-state contention. These checks cover the Student Hub fixtures and
+desktop flows. The formal fabrication and release gates have the same status.
+
+**November 23, 2026 - Fourteen Student Hub engineering labs (EDU-01–08,
+EXP-01, UX-02).** Experimental base `3d6165b7` now has 136 distinct lessons
+across the eleven worlds. Native runs cover floating voltage, an open-drain
+pull-up, two switch loads, the weak-sensor buffer, the window detector,
+switched-capacitor gain, and two gm-C tuning settings. The balanced
+differential fixture captures the same 0.10 V reading in the saved graphical
+bench and SPICE program at 0.90 V common mode. The independent Mode 0 SPI
+bench rejects the seeded short write and passes the repaired design.
+Windows Icarus runs use a closed input pipe after the installed compiler
+crashed with a NUL input handle.
+
+Physical lessons connect three half-adder routes, compare Schmitt thresholds,
+and measure released-bus current and driven timing. The MIM route adds
+0.2727 fF instead of 1.5687 fF under the teaching coefficients. Moving the
+same decoupling capacitor reduces modeled droop from 51.51 to 16.12 mV.
+These are teaching models and fixture checks. The Windows desktop walkthroughs
+and the illustrated catalog cover each of the fourteen added lessons.
+See the [Engineering design labs](STUDENT_ENGINEERING_LABS.md).
+
+**November 23, 2026 - Seven Standard Cells characterization lessons (EDU-01–08,
+EXP-01, UX-02).** On experimental base `c817e026`, the Student Hub now lists
+122 distinct lessons. The added row-integration check rejects a 1 µm gap
+and offset, then verifies both rails and Metal 2/3 spacing at the aligned seam.
+Native SKY130/ngspice runs measured 65.70 ps NOR rising delay at 25.4 µm,
+2.72 fF effective NAND B capacitance at 73.33 ps fall delay, and mux excursions
+of 24.0 mV and 49.2 mV. The four-load buffer achieved 60.41/59.80 ps with
+7.5 µm total width. The XOR reached 43.80 fJ per transition with a 137.05 ps
+worst arc. The DFF timing sweep found adjacent passing/failing offsets of
+50/25 ps for setup and 0/−100 ps for hold at the exercise resolution.
+The desktop lesson controls and the selectable D, clock, and Q sweep
+waveforms were exercised on Windows. These are teaching-fixture measurements
+using the lesson’s estimated metal-to-ground capacitance.
+See the [Standard Cells guide](STUDENT_STANDARD_CELLS.md#row-integration-and-characterization).
+
+**November 23, 2026 — Lesson difficulty and design targets (UX-02, EXP-01).**
+On experimental base `3124ad8`, every Student Hub lesson has an authored
+Easy, Medium, or Hard rating. Map and List share a difficulty filter, and
+rating metadata leaves existing earned progress intact. Three Standard
+Cells challenges grade footprint, loaded NAND delay, and DFF clock-to-Q
+within a driver-width budget. Native ngspice 46 captured both circuit
+models for all three starters and revised designs. The starter targets
+failed while their logic samples passed. The revisions reached 12.8 µm
+inverter width, 70.44 ps NAND fall delay at 40 fF, and 172.13/123.95 ps
+DFF rise/fall delays at 40 fF with 5.5 µm combined Q driver width.
+See the [Standard Cells guide](STUDENT_STANDARD_CELLS.md#design-challenges).
+
+**November 23, 2026 — Standard Cells layout and testing (UX-02, SCH-19,
+EXP-01).** On experimental base `90cefd3`, all six lessons now start
+with model-linked SKY130 placement and two intentional routing gaps.
+The exercises align both supply rails to a common row height and check
+physical signal ports, rail continuity, width and spacing. All six layouts
+were exercised through the Windows Qt placement and route controls.
+The paired ngspice fixtures check 31 vectors or capture and hold samples
+in each model. The layout case uses ground capacitance from the current
+metal polygons and declared teaching coefficients. See the
+[illustrated Standard Cells guide](STUDENT_STANDARD_CELLS.md).
+
+**November 23, 2026 — Standard Cells lessons (UX-02, SCH-19, EXP-01).** On
+experimental base `adc84d63`, the Student Hub adds INV, NAND2, NOR2, AOI21,
+MUX2 and DFF lessons. Windows Qt offscreen exercised all six terminal repairs
+through Properties, switched to each characterization fixture, and generated
+the native SKY130 inverter layout. Its four ports and conductor connectivity
+passed the physical checkpoint. Native ngspice 46 checked 26 combinational
+input vectors and five rising-edge capture and hold samples. The illustrated
+Hub catalog now has 112 distinct lessons. See the
+[Standard Cells guide](STUDENT_STANDARD_CELLS.md).
+
+**November 23, 2026 — Illustrated Student Hub catalog (UX-02).** The
+[Student Hub guide](STUDENT_HUB.md) now covers all 106 authored lessons across
+ten worlds. Windows Qt captured one actual lesson screenshot per row and
+ten workflow screenshots. The help reader rendered all lesson entries and
+image links. The eight inverter stages use SKY130A illustrations and are
+available again for each supported PDK revision. Geometry and numerical
+acceptance continue to use the evidence recorded for each individual lesson.
+
+**November 23, 2026 — RF network and external simulation (RF-02, RF-03, RF-09,
+SIM-21).** On experimental base `fb8fb58`, Studio queues one- to eight-port
+small-signal sweeps, inspects S/Y/Z where defined and exports Touchstone.
+Native Windows ngspice 46 matched analytical one-, two- and three-port
+fixtures. The experimental ngspice PSS solver matched the driven RC
+fundamental and output amplitude. The desktop also queued a captured external
+ngspice deck and recovered the divider output from its archived dependency.
+The next reference check is harmonic balance on a working Xyce installation.
+Periodic AC/noise and general AMS need dedicated workflows and reference runs. See the [advanced simulation guide](ADVANCED_SIMULATION.md).
+
+**November 23, 2026 — Student Hub world map (UX-02).** On experimental base
+`fb8fb58`, the curriculum opens as illustrated worlds with topic routes and a
+saved Map/List preference. Windows Qt offscreen checks covered keyboard focus,
+lesson selection, earned progression, filtering and text scaling. The
+installed Icarus compiler crashed on a standalone Verilog file, blocking the
+engine-dependent Hub probe in this environment. See the [Student Hub guide](STUDENT_HUB.md).
+
+**November 23, 2026 — Nine Student Hub Layout labs (UX-02).** On the
+world-map review branch at `755855d`, the Layout curriculum now covers device
+folding, body ties, matching, DAC code levels, connectivity faults, hierarchical
+updates, settling, coupling and supply drop. Windows source checks exercised
+the repairs and measurements, and Qt offscreen verified the shared amplifier
+handoff. The GF180 process DRC/LVS checkpoints were prepared locally. Their
+full execution requires Magic/Netgen in the physical runtime, which was
+unavailable on this host. See the [Layout lab guide](STUDENT_LAYOUT_LABS.md).
+
+**November 23, 2026 — Layout integration and signoff labs (UX-02).** On
+world-map review base `9edb163`, nine new Layout labs cover floorplanning, pin
+access, pad mapping, density, antenna, via current, isolation, spiral tuning
+and GDS handoff. The shared GF180 macro reduced the measured route from a
+14.57 µm metal-1 detour to an 8.5 µm two-layer route. Independent KLayout
+readback detected the missing OUT label and verified its correction with the
+same mask geometry and hierarchy. Windows source and Qt offscreen checks
+exercised the labs and saved-project handoff. The teaching thresholds and
+stream comparison provide separate evidence from process DRC, LVS and foundry
+acceptance. See the [integration lab guide](STUDENT_LAYOUT_SIGNOFF.md).
+
+**November 23, 2026 — Student Hub signal experiments (UX-02).** On review
+base `6c69f3d`, eight editable lessons extend the Analog, Mixed Signal, Analog
+design projects and Advanced project worlds. Windows source checks ran the
+built-in solver and native ngspice, exercised starter and corrected cases, and
+rejected stale or altered waveform evidence. The ramp repair recovered all
+eight bins. The temperature monitor passed 15 held-out cases, with 2.23 °C
+maximum error in the teaching model. Qt offscreen exercised the lesson form,
+results and saved calibration. Next, run the hosted checks for the review
+commit. See the [signal experiment guide](STUDENT_SIGNAL_LABS.md).
+
+**November 23, 2026 — Student Hub knowledge-check hints (UX-02).** On
+review base `b5a73f4`, all 114 authored knowledge checks, including the eight
+CMOS inverter questions shared across process revisions, have four contextual
+student questions and answers. Windows Qt offscreen covered keyboard reveal,
+question switching and the learning record in Quick check and the Lesson Guide.
+Source coverage checked every question against the authored content. Next,
+verify the review commit in the hosted desktop workflow. See the
+[Student Hub guide](STUDENT_HUB.md#learn-beside-the-real-editor).
+
+**November 23, 2026 — Student Hub Ask AI (UX-02, UX-10).** On review base
+`2687541`, Quick check and the Lesson Guide open the existing assistant beside
+the selected question or task. Its request preview shows the authored context
+and conversation. Windows Qt tests covered first-use setup, keyboard access,
+explicit send and follow-ups through a local HTTP fixture. They also verified
+the separation of authored context from project state and reflection drafts.
+Next, verify the review commit in the hosted desktop workflow. See the
+[lesson assistant guide](AI_ASSISTANT.md#ask-about-a-lesson).
+
+**November 23, 2026 — Resisty lesson helper (UX-02).** On review base
+`df9af13`, Student Hub labels its assistant entry points Ask Resisty and shows
+the original waving resistor in the lesson assistant. Windows Qt offscreen
+checks verified the icon, lesson title, provider setup and follow-up requests.
+The avatar was checked at compact width in light and dark appearance. Next,
+verify the review commit in the hosted desktop workflow. See the
+[lesson assistant guide](AI_ASSISTANT.md#ask-about-a-lesson).
+
+**November 23, 2026 — Student Hub learning modes and solutions (UX-02).**
+On review base `ff763e0`, all 97 authored lessons have independent and guided
+modes, with separate worked references for their checkpoints. The course
+contains walkthroughs and solutions for 208 workspace checks. Windows Qt
+checks verified the per-lesson preference, reveal controls, answer feedback,
+and shared project and learning record. Nominal ngspice runs also verified the
+op-amp and TIA examples and the 130 kΩ bias reference choice. Next, verify the
+review commit in the hosted desktop workflow. See the [Student Hub guide](STUDENT_HUB.md#learn-beside-the-real-editor).
+
+**November 23, 2026 — Student Hub step images (UX-02).** On review base
+`07cb0ca`, Step by Step renders the current circuit, layout or RTL alongside
+relevant editor fields, Lesson Guide controls and supported saved results.
+Windows Qt offscreen rendered images for all 419 checkpoints across 97 authored
+lessons using the SKY130A inverter profile for the shared inverter lessons.
+A native ngspice ramp capture verified the saved ADC code-count image. The
+hosted desktop run is the next check. See the [Student Hub guide](STUDENT_HUB.md#learn-beside-the-real-editor).
+
+**November 23, 2026 — Student Hub workflow audit (UX-02).** On review base
+`75fd687`, the guide now routes students to the relevant editor and run controls,
+supports reviewing earlier captures from reflections, and advances successful
+practice without awarding credit. Windows Qt traversed 419 checkpoints across
+97 authored lessons. The usability, design-lab and inverter desktop probes
+passed with native ngspice where used. Hosted desktop checks and the existing
+process verification lanes remain the next acceptance evidence. See the
+[workflow audit](STUDENT_HUB_AUDIT.md#november-23-2026-workflow-audit).
+
+**November 23, 2026 — Student Hub Apple HIG review (UX-02).** On review base
+`0fa0dd0`, the map supports directional keyboard navigation, clearing search
+restores the prior lesson, Continue learning reopens eligible unfinished work,
+and step images fit the window with explicit zoom. Guide actions follow the
+lesson sequence. Windows Qt verified 419 checkpoints at 200% text in a
+420-pixel guide and audited light and dark text contrast. Native macOS
+accessibility and window checks remain pending. See the
+[Apple HIG review](STUDENT_HUB_AUDIT.md#november-23-2026-apple-hig-review).
+
+**November 23, 2026 — Student Hub testbench course (UX-02, EXP-01).** On
+review base `c4560be`, the Testbenches world includes nine lessons across a
+resistor divider, photodiode TIA, and two-stage op amp. Each lesson uses the
+same editable fixture and measurement limits in the saved graphical editor
+and an editable ngspice program. All 18 fixture/workflow combinations were
+run with native ngspice 46 on Windows. The two workflows agreed at each
+required sample. The measured checks include 0.5 V divider bias, about
+99.96 kΩ TIA transimpedance at 100 Hz, and about 11,319 V/V op-amp gain at
+10 Hz. Windows Qt offscreen exercised map entry, both editors, saved
+commands, visual steps, and the two solutions. The nine-lesson implementation
+is complete within this scope. Packaged desktop and native macOS acceptance
+remain open. See the [testbench course guide](STUDENT_TESTBENCHES.md).
+
+**November 20, 2026 — Measured width and spacing reviews (LAY-12, UX-02).**
+Extending the via review at `14368c3`, the assistant can preview and apply
+single-shape repairs against Studio's geometry rules. Both Student Hub fixtures
+reach 200 nm, pass the exercise checker and restore their original geometry with
+Undo. The existing foundry-deck and tapeout acceptance gates still apply.
+See the [assistant guide](AI_ASSISTANT.md#investigate-a-layout).
+
+**November 20, 2026 — AI layout review.** The assistant now uses Studio's
+geometry and connectivity checks to explain findings and review individual via
+moves. The chunk 4 manifest preserves the accepted versions of the three
+affected physical-layout files byte for byte. The retained SKY130 catalog
+authenticates the same original layout checker. The updated interface adds no
+process-signoff qualification. [Retained sources](validation/ai-layout-retained-source-2026-11-20/chunk4-manifest.json)
+
+**November 20, 2026 — Assistant investigations.** The schematic and test-plan
+menus now open saved evidence in the assistant. The chunk 4 historical source
+snapshot retains the two previously accepted interface files by their original
+hashes. The existing production acceptance applies to that recorded source.
+
 ## Windows build and public release checks
 
 **November 18, 2026.** The complete experimental tree was merged into main at
@@ -55,6 +1149,24 @@ are unchanged.
 
 ## Project PDK switching and collaboration
 
+**November 20, 2026.** The tool-setup and example-drawing pass based on
+`50a0c68e` covers UX-21 and SCH-03. Windows desktop checks exercised
+download progress, cancellation, retry and checksum rejection. The RC and
+CMOS inverter examples produced identical circuit statements and transient
+traces before and after routing their local grounds. The historical GF180
+and IHP fill checks use the original source bytes preserved in the
+[GF180 source manifest](validation/setup-progress-retained-source-2026-11-20/chunk4-manifest.json)
+and [IHP source manifest](validation/setup-progress-retained-source-2026-11-20/chunk5-manifest.json).
+
+**November 20, 2026.** The collaboration interface pass based on
+`70e181ca` covers COL-17 and COL-19. On Windows, 47 focused tests and
+12 live desktop scenarios passed. Three app windows shared a project on
+localhost. The toolbar reported the participants, both themes preserved
+the selected teammate during polling, and revoking an active invitation
+disconnected the viewer who had used it. A shared-folder session also opened
+from the toolbar and cleared its status on leave.
+[Live workspace](LIVE_COLLABORATION.md#find-your-way-around)
+
 **November 18, 2026.** Source `4e442f050513a26a0e95ad7ff691a80521a1aeed`
 adds searchable [PDK switching](PDK_GUIDE.md#switch-the-open-project) and
 updates [live and shared-folder collaboration](LIVE_COLLABORATION.md).
@@ -76,6 +1188,19 @@ The drain voltages were 0.606 V and 1.094 V, respectively. The source geometry
 and connectivity were preserved, and the target schematic used the GF180
 device and its chosen geometry defaults. This evidence covers one circuit and
 local collaboration. It adds no process qualification or LAN/VPN acceptance.
+
+## Student Hub navigation and practice
+
+**November 20, 2026.** The desktop navigation pass based on `9df2f297`
+covers EDU-04 and EDU-16. On Windows, the top-tab menu, progress filters,
+worked examples and practice answers passed focused Qt checks. The 19 Student
+Hub usability scenarios passed, including both themes and text sizes through
+200%. The workspace suite also passed its 26 gallery transitions and 272
+ordered transitions. These results cover the student desktop experience.
+The historical GF180 fill record now uses archived copies of the workspace
+navigation and visual style files. Both match the original acceptance hashes.
+[Student Hub walkthrough](STUDENT_HUB.md#learn-beside-the-real-editor) ·
+[Historical source manifest](validation/student-hub-navigation-retained-source-2026-11-20/chunk4-manifest.json)
 
 ## Student Hub analog interview labs
 

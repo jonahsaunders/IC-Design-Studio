@@ -3,7 +3,38 @@ from .digital import counter_project
 from .model import validate
 
 
-def uart_project():
+# Preserve the original counter width in the locked multi-platform regression.
+# This implementation is only selected when creating a new SKY 26e example.
+SKY26E_UART = """`timescale 1ns/1ps
+module uart_tx #(parameter integer DIVISOR = 4)(
+  input wire clk, input wire reset, input wire send, input wire [7:0] data,
+  output reg tx, output reg busy
+);
+  reg [9:0] frame;
+  reg [3:0] bit_index;
+  localparam integer TIMER_BITS = DIVISOR > 1 ? $clog2(DIVISOR) : 1;
+  localparam [TIMER_BITS-1:0] RELOAD = TIMER_BITS'(DIVISOR - 1);
+  reg [TIMER_BITS-1:0] ticks;
+  always @(posedge clk) begin
+    if (reset) begin
+      tx <= 1; busy <= 0; frame <= 10'h3ff; bit_index <= 0; ticks <= 0;
+    end else if (!busy) begin
+      if (send) begin
+        frame <= {1'b1, data, 1'b0}; tx <= 0; busy <= 1;
+        bit_index <= 0; ticks <= RELOAD;
+      end
+    end else if (ticks != 0) ticks <= ticks - 1'b1;
+    else if (bit_index == 9) begin busy <= 0; tx <= 1; end
+    else begin
+      bit_index <= bit_index + 1'b1; tx <= frame[bit_index + 1'b1];
+      ticks <= RELOAD;
+    end
+  end
+endmodule
+"""
+
+
+def uart_project(*, sky26e=False):
     p=counter_project();p['name']='Digital UART transmitter';p['cells'][0]['name']='uart_tx'
     p['digital'].update(top='uart_tx',testbench='uart_tb',tests=[
         {'name':'UART frames / Icarus','testbench':'uart_tb','simulator':'icarus'},
@@ -71,4 +102,6 @@ endmodule
 set_input_delay 1 -clock core_clk [get_ports {reset send data*}]
 set_output_delay 1 -clock core_clk [get_ports {tx busy}]
 '''}]
+    if sky26e:
+        p['digital']['files'][0]['text'] = SKY26E_UART
     return validate(p)

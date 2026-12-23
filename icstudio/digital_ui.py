@@ -225,6 +225,7 @@ class DigitalFlowWindow(QDockWidget):
         if self.config:
             self.files.addItems([f['path'] for f in self.config['files']])
         self.loading = False; self.dirty = False
+        if hasattr(self.studio,'session'): self.studio.session.changed()
         if self.files.count(): self.files.setCurrentRow(0)
         self.apply_button.setEnabled(False)
         if hasattr(self,'workspace'):self.workspace.refresh_design()
@@ -247,6 +248,8 @@ class DigitalFlowWindow(QDockWidget):
 
     def edited(self, *args):
         if not self.loading:
+            if not self.dirty and hasattr(self.studio,'session'):
+                self.studio.session.changed()
             self.dirty = True; self.apply_button.setEnabled(True)
             self.message.setText('Source edits will be saved to the project when applied or run.')
             if hasattr(self, 'vga'): self.vga.schedule()
@@ -268,6 +271,7 @@ class DigitalFlowWindow(QDockWidget):
             self.studio.commit(lambda p: set_config(p,self.cell_id,candidate), 'Edit digital sources')
             if cell_config(self.studio.project,self.cell_id) != candidate: return False
         self.base = clone(candidate); self.dirty = False; self.apply_button.setEnabled(False)
+        if hasattr(self.studio,'session'): self.studio.session.changed()
         self.refresh_runs(); return True
 
     def import_sources(self):
@@ -412,6 +416,7 @@ class DigitalFlowWindow(QDockWidget):
         if hasattr(self,'language'):self.language.stop()
         if hasattr(self,'vga'):self.vga.shutdown()
         self.dirty = False; super().closeEvent(event)
+        if hasattr(self.studio,'session'): self.studio.session.changed()
 
 
 class DigitalMixin:
@@ -511,7 +516,7 @@ class DigitalMixin:
         if not self.idle_edit() or not self.maybe_save():return
         from .digital_examples import uart_project
         from .digital_runtime import defaults
-        project=uart_project(); defaults(project)
+        project=uart_project(sky26e=True); defaults(project)
         self.set_project(project);return self.digital_window()
 
     def new_digital_apb(self):
@@ -573,7 +578,7 @@ class DigitalMixin:
 
 
 def install(studio):
-    from .tapeout_ui import export_source_dialog
+    from .tapeout_ui import export_source_dialog, review_results_dialog, harden_dialog
 
     menu = QMenu('D&igital',studio)
     studio.menuBar().insertMenu(studio.task_menus['Tools'].menuAction(),menu)
@@ -587,3 +592,5 @@ def install(studio):
         studio.action(menu,label,lambda t=target:studio.digital_window().flow.start(t))
     menu.addSeparator()
     studio.action(menu, 'Export Tiny Tapeout Source…', lambda: export_source_dialog(studio))
+    studio.action(menu, 'Run Tiny Tapeout hardening…', lambda: harden_dialog(studio))
+    studio.action(menu, 'Review Tiny Tapeout results…', lambda: review_results_dialog(studio))

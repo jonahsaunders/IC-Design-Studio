@@ -76,7 +76,9 @@ def bulk_parameters(project,cid,ids,changes):
     validate(project)
 
 def make_cell(project,cid,ids,name):
-    c=cell(project,cid);chosen=[d for d in c['devices'] if d['id'] in ids];selected={d['id'] for d in chosen}
+    c=cell(project,cid);wiring.migrate(c,project)
+    if 'wires' not in c:raise ValueError('Move overlapping pins apart before making a cell.')
+    chosen=[d for d in c['devices'] if d['id'] in ids];selected={d['id'] for d in chosen}
     if not chosen:raise ValueError('Select the circuitry to turn into a cell.')
     if not NAME.fullmatch(name) or any(v['name'].casefold()==name.casefold() for v in project['cells']):raise ValueError('Use a unique cell identifier.')
     if any(s.get('device_id') in selected for s in c['shapes']+c.get('layout_pins',[])+c.get('layout_instances',[])):raise ValueError('Detach or move the linked physical implementation before extracting these devices into a new cell.')
@@ -85,20 +87,31 @@ def make_cell(project,cid,ids,name):
     cx=round(sum(d['x'] for d in chosen)/len(chosen)/10)*10;cy=round(sum(d['y'] for d in chosen)/len(chosen)/10)*10
     child={'id':uid(),'name':name,'ports':ports,'devices':clone(chosen),'shapes':[],'parameters':clone(c.get('parameters',{}))}
     for d in child['devices']:d['x']-=cx;d['y']-=cy;d.pop('net_labels',None)
-    symbol=enriched(default_symbol(ports));symbol['pins']={n:[pt[0]-cx,pt[1]-cy] for n in ports for pt in [next(positions[(d['id'],pin)] for d in chosen for pin,value in d['nets'].items() if value==n)]}
+    symbol=enriched(default_symbol(ports));contacts={n:[pt[0]-cx,pt[1]-cy] for n in ports for pt in [next(positions[(d['id'],pin)] for d in chosen for pin,value in d['nets'].items() if value==n)]}
     # Interface pins keep the former contacts; artwork can be regenerated afterwards.
+    # A wide selection exceeds the symbol limit. Use a compact symbol connected
+    # by net labels, below the drawing so its pins cannot touch another wire.
+    ix,iy=cx,cy
+    if all(abs(v)<=500 for pt in contacts.values() for v in pt):symbol['pins']=contacts
+    else:
+        drawn=[*positions.values(),*(pt for w in c['wires'] for pt in w['points']),*c.get('junctions',[]),*(l['anchor']['point'] for l in c.get('labels',[]) if 'point' in l['anchor'])]
+        iy=round(max(pt[1] for pt in drawn)/10)*10+100-round(min(pt[1] for pt in symbol['pins'].values())/10)*10
     validate_symbol(symbol,ports);child['symbol']=symbol;project['cells'].append(child);wiring.migrate(child,project)
     internal_roots={groups[(d['id'],pin)] for d in chosen for pin,n in d['nets'].items() if n not in outside and n!='0'}
     c['devices']=[d for d in c['devices'] if d['id'] not in selected];c['wires']=[w for w in c.get('wires',[]) if groups[('wire',w['id'])] not in internal_roots]
     names={d['name'].casefold() for d in c['devices']};i=1
     while ('X'+str(i)).casefold() in names:i+=1
-    inst=device('X','X'+str(i),cx,cy,cell=child['id'],nets={n:n for n in ports},net_labels={n:n for n in ports},symbol=clone(symbol));c['devices'].append(inst)
+    inst=device('X','X'+str(i),ix,iy,cell=child['id'],nets={n:n for n in ports},net_labels={n:n for n in ports},symbol=clone(symbol));c['devices'].append(inst)
     for label in c.get('labels',[]):
         anchor=label['anchor']
         if anchor['kind']=='pin' and anchor['id'] in selected:
             olddevice=next(d for d in chosen if d['id']==anchor['id']);net=olddevice['nets'][anchor['pin']]
             if net in ports:anchor.update(id=inst['id'],pin=net)
-    net_labels.reconcile(c,old,project);wiring.rebuild(c,project);return child['id'],inst['id']
+    net_labels.reconcile(c,old,project);wiring.rebuild(c,project)
+    former={d['id']:d['nets'] for d in old['devices']}
+    if any(d['nets']!=former[d['id']] for d in c['devices'] if d is not inst) or inst['nets']!={n:n for n in ports}:
+        raise ValueError('Making this cell would change a connection outside it. Label the nets at its edge, then try again.')
+    return child['id'],inst['id']
 
 def apply_symbol(project,cid,symbol,base=None):
     c=cell(project,cid);base=base or enriched(c.get('symbol') or default_symbol(c['ports']));s=enriched(symbol);validate_symbol(s,s['pins']);order=s['pin_order'];oldports=list(c['ports'])

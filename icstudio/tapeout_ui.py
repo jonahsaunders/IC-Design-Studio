@@ -7,7 +7,7 @@ from . import digital_design, tapeout
 from .model import clone
 
 
-def export_source_dialog(studio):
+def source_snapshot(studio):
     project = studio.project
     window = getattr(studio, '_digital_window', None)
     cell_id = studio.cid
@@ -21,6 +21,22 @@ def export_source_dialog(studio):
         project = clone(project)
         digital_design.set_config(project, cell_id, config)
     tapeout.uart_inputs(project, cell_id)
+    return project, cell_id, uses_draft
+
+
+def review_results_dialog(studio):
+    from .verification_center_ui import launch
+    launch(studio)
+
+
+def harden_dialog(studio):
+    from .verification_center_ui import launch
+    launch(studio, remote=True)
+
+
+def export_source_dialog(studio):
+    project, cell_id, uses_draft = source_snapshot(studio)
+    window = getattr(studio, '_digital_window', None)
     dialog = TapeoutSourceDialog(project, cell_id, uses_draft, studio)
     if dialog.exec() == QDialog.DialogCode.Accepted:
         message = f'Saved {dialog.destination.name}. Official hardening and stream precheck are pending.'

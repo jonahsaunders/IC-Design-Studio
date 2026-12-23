@@ -3,8 +3,8 @@ from collections import defaultdict
 from .model import digest
 from .design_ops import bus_nets
 from .native_vectors import devices as vector_devices, ports as vector_ports, signals, global_nets
-DEFAULTS={'ERC.EMPTY':'error','ERC.GROUND':'error','ERC.SHORT':'error','ERC.DANGLING':'warning','ERC.DRIVERS':'warning','ERC.UNDRIVEN':'warning','ERC.BUS.WIDTH':'error','ERC.BUS.MAPPING':'warning','SYMBOL.INTERFACE':'error','SYMBOL.OVERLAP':'warning','SYMBOL.UNUSED':'warning','LAYOUT.PORTS':'warning'}
-LABELS={'ERC.EMPTY':'Empty circuit','ERC.GROUND':'Missing ground','ERC.SHORT':'All device terminals shorted','ERC.DANGLING':'Single-terminal nets','ERC.DRIVERS':'Multiple output drivers','ERC.UNDRIVEN':'Inputs without a source','ERC.BUS.WIDTH':'Incomplete bus width','ERC.BUS.MAPPING':'Bus member order / names','SYMBOL.INTERFACE':'Symbol / schematic interface','SYMBOL.OVERLAP':'Overlapping symbol pins','SYMBOL.UNUSED':'Unused cell ports','LAYOUT.PORTS':'Missing physical ports'}
+DEFAULTS={'ERC.EMPTY':'error','ERC.GROUND':'error','ERC.GROUND.NAME':'warning','ERC.SHORT':'error','ERC.DANGLING':'warning','ERC.DRIVERS':'warning','ERC.UNDRIVEN':'warning','ERC.BUS.WIDTH':'error','ERC.BUS.MAPPING':'warning','SYMBOL.INTERFACE':'error','SYMBOL.OVERLAP':'warning','SYMBOL.UNUSED':'warning','LAYOUT.PORTS':'warning'}
+LABELS={'ERC.EMPTY':'Empty circuit','ERC.GROUND':'Missing ground','ERC.GROUND.NAME':'Net name reserved for ground','ERC.SHORT':'All device terminals shorted','ERC.DANGLING':'Single-terminal nets','ERC.DRIVERS':'Multiple output drivers','ERC.UNDRIVEN':'Inputs without a source','ERC.BUS.WIDTH':'Incomplete bus width','ERC.BUS.MAPPING':'Bus member order / names','SYMBOL.INTERFACE':'Symbol / schematic interface','SYMBOL.OVERLAP':'Overlapping symbol pins','SYMBOL.UNUSED':'Unused cell ports','LAYOUT.PORTS':'Missing physical ports'}
 
 def validate_policy(policy):
     if not isinstance(policy,dict) or set(policy)-{'rules','scope'}:raise ValueError('Invalid electrical rule policy.')
@@ -67,7 +67,10 @@ def check(p,cid):
             if d['kind']=='X':walk(by[d['cell']],path+[d['id']],nets,root)
             else:
                 if len(set(nets.values()))==1:add('ERC.SHORT',c,d['name']+': all terminals share one net.',d['id'],net=next(iter(d['nets'].values())),path=path,root=root)
-                for pin,n in nets.items():counts[(root,n)].append((c,d,pin,path,d['nets'][pin]))
+                for pin,n in nets.items():
+                    if n!='0' and d['nets'][pin].casefold()=='gnd' and n not in vector_ports(by[root]['ports']):
+                        add('ERC.GROUND.NAME',c,'Net '+d['nets'][pin]+' is separate from net 0 here, but ngspice always connects that name to ground. Rename it or use net 0.',net=d['nets'][pin],path=path,root=root)
+                    counts[(root,n)].append((c,d,pin,path,d['nets'][pin]))
     walk(by[cid],[],{n:n for n in vector_ports(by[cid]['ports'])},cid)
     if policy.get('scope')=='project':
         for key,c in by.items():

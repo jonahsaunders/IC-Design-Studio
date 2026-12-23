@@ -158,8 +158,8 @@ class UsabilityNavigationTests(unittest.TestCase):
         available = [l for l in hub.data['lessons'] if not l.get('inverter_profile') or hub.inverter_profiles[l['inverter_profile']]['ready']]
         selected = [l for l in available if not l.get('inverter_profile') or l['inverter_profile']==hub.process_picker.currentData()]
         self.assertGreater(len(available),len(selected))
-        self.assertIn(f'0 of {len(selected)} lessons complete · selected inverter PDK',hub.total.text())
-        self.assertIn(f'0 of {len(available)} across all available PDK revisions',hub.total.text())
+        self.assertEqual(f'0 of {len(selected)} lessons complete',hub.total.text())
+        self.assertIn('selected inverter PDK',hub.total.toolTip())
         hub.process_picker.setCurrentIndex((hub.process_picker.currentIndex()+1)%hub.process_picker.count())
         selected = [l for l in available if not l.get('inverter_profile') or l['inverter_profile']==hub.process_picker.currentData()]
         self.assertIn(f'{sum(complete(state,l) for l in selected)} of {len(selected)} lessons complete',hub.total.text())
@@ -171,7 +171,10 @@ class UsabilityNavigationTests(unittest.TestCase):
         requested_design = QSize(self.studio._workspace_minimum_size)
         available = QRect(0,0,1920,1040)
         real_screen = self.app.primaryScreen()
+        class Signal:
+            def connect(self,_):pass
         class Screen:
+            availableGeometryChanged=Signal()
             def availableGeometry(self):return available
         with patch('icstudio.window_geometry.QGuiApplication.screens',return_value=[Screen()]):
             # A fit queued by Show must use the workspace selected before it runs.

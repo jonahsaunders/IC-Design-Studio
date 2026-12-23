@@ -23,6 +23,15 @@ def install(studio):
             window=AnalogWorkspace(studio);studio.analog_workspace=window
         window.refresh_plans();window.show();window.raise_()
         return window
+    def simulation_setup(cid=None):
+        from .simulation_setup_ui import SimulationSetup
+        if not studio.flush_inspector():return
+        window=SimulationSetup(studio,cid)
+        studio.simulation_setup_window=window
+        window.show()
+        return window
+    studio.open_simulation_setup=simulation_setup
+    studio.action(studio.task_menus['Simulate'],'Simulation setup…',simulation_setup)
     studio.open_analog_workspace=show
     # Simulate is the internal key for the user-facing Analysis menu.
     studio.action(studio.task_menus['Simulate'],'Analog design workspace…',show)

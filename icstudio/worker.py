@@ -18,6 +18,21 @@ def main(input_path,output_path):
         elif kind=='mixed_signal':
             from .mixed_signal import run
             result=run(job,Path(output_path).parent,progress)
+        elif kind=='rf_network':
+            from .rf_network import run
+            result=run(job,Path(output_path).parent,progress)
+        elif kind=='matched_pair':
+            from .matched_pair import run
+            result=run(job,Path(output_path).parent,progress)
+        elif kind=='loop_probe':
+            from .loop_probe import run
+            result=run(job,Path(output_path).parent,progress)
+        elif kind=='periodic_steady_state':
+            from .periodic_steady_state import run
+            result=run(job,Path(output_path).parent,progress)
+        elif kind=='external_simulator':
+            from .external_simulation import run
+            result=run(job,Path(output_path).parent,progress)
         elif kind=='digital':
             from .digital_flow import run
             result=run(job,Path(output_path).parent,progress)
@@ -56,6 +71,19 @@ def main(input_path,output_path):
         elif kind=='student_bandgap_lab':
             from .student_bandgap_lab import run_job
             result=run_job(p,job,Path(output_path).parent/'bandgap',progress)
+        elif kind=='student_layout_stream':
+            from .student_layout_signoff import stream_run
+            progress(.2,'Exporting and independently reading the GDS stream')
+            result=stream_run(p,job,Path(output_path).parent)
+        elif kind=='student_signal_lab':
+            from .student_signal_labs import run_job
+            result=run_job(p,job,Path(output_path).parent,progress)
+        elif kind=='student_bench_lab':
+            from .student_testbench import run
+            result=run(job,Path(output_path).parent,progress)
+        elif kind=='student_cell_layout_lab':
+            from .student_standard_cells import run
+            result=run(p,job,Path(output_path).parent,progress)
         elif kind=='study':
             from .studies import run_study
             result=run_study(p,job['cell'],job['settings']['analysis'],job['settings']['study'],job.get('engine','builtin'),job.get('executable',''),Path(output_path).parent,progress)
@@ -78,7 +106,10 @@ def main(input_path,output_path):
             from .analog_diagnostics import bias_report
             result['diagnostics']=bias_report(result)
         from .specifications import attach
-        attach(job,result)
+        if kind in ('matched_pair','loop_probe'):
+            if job.get('case'):result['case']=job['case']
+        elif kind not in ('rf_network', 'periodic_steady_state', 'external_simulator'):
+            attach(job,result)
         atomic_write(output_path,json.dumps(result,allow_nan=False)); print(json.dumps({'complete':True}),flush=True);return 0
     except Exception as e:
         print(json.dumps({'error':str(e)}),flush=True);traceback.print_exc(file=sys.stderr);return 1

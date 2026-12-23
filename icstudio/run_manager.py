@@ -2,7 +2,7 @@
 import json, os, subprocess, sys, time
 from pathlib import Path
 from PySide6.QtCore import QObject, QProcess, QTimer, Signal
-from . import job_store
+from . import job_store, run_archive
 from .model import atomic_write, clone, now, uid
 
 
@@ -22,7 +22,7 @@ class RunManager(QObject):
     def enqueue(self,job,root,name,cached=None):
         path=Path(root)/job['project']['id']/(now().replace(':','-')+'_'+uid());path.mkdir(parents=True)
         atomic_write(path/'input.json',json.dumps(job,allow_nan=False))
-        atomic_write(path/'run.json',json.dumps({'name':name,'created':now(),'order':time.time_ns()}))
+        atomic_write(path/'run.json',json.dumps({'name':name,'created':now(),'order':time.time_ns(),'summary':run_archive.header(job)}))
         row={'id':path.name,'name':name,'job':clone(job),'path':path,'state':'Queued','progress':0,'elapsed':0.,'log':'','buffer':'','process':None,'started':None}
         if cached is not None:
             result=clone(cached['result']);result['case']=clone(job.get('case',{}))
@@ -39,7 +39,8 @@ class RunManager(QObject):
         cache={}
         if reuse:
             for row in self.rows:
-                if row['state']=='Complete':cache.setdefault(cache_key(row['job']),[]).append(row)
+                if row['state']=='Complete' and (saved := row.get('job')):
+                    cache.setdefault(cache_key(saved),[]).append(row)
         self.scheduling=True;self.blockSignals(True);out=[]
         try:
             for job,name in zip(jobs,names):
@@ -56,7 +57,17 @@ class RunManager(QObject):
         try:
             for row in self.rows:
                 if len(self.processes)>=self.limit:break
-                if row['state']=='Queued':self.launch(row)
+                if row['state'] != 'Queued':
+                    continue
+                lesson = row['job'].get('student_lesson')
+                if row['job'].get('student_sequence') and any(
+                    other['state'] in ('Running', 'Stopping')
+                    and other['job'].get('student_lesson') == lesson
+                    and other['job']['project']['id'] == row['job']['project']['id']
+                    for other in self.rows
+                ):
+                    continue
+                self.launch(row)
         finally:self.scheduling=False
         self.changed.emit()
 
@@ -122,16 +133,5 @@ class RunManager(QObject):
 
     def load(self,root,project_id):
         if self.busy:raise ValueError('Stop the active simulations before switching projects.')
-        self.rows=[]
-        for path in sorted((Path(root)/project_id).glob('*/input.json'),key=lambda p:p.stat().st_mtime_ns)[-2000:]:
-            try:
-                job=json.loads(path.read_text(encoding='utf-8'));status=json.loads((path.parent/'status.json').read_text(encoding='utf-8'))
-                if job['project']['id']!=project_id:continue
-                state=status['status'].title()
-                if state in ('Running','Queued','Stopping'):state='Interrupted'
-                meta=json.loads((path.parent/'run.json').read_text(encoding='utf-8')) if (path.parent/'run.json').exists() else {}
-                row={'id':path.parent.name,'name':meta.get('name',job['settings']['type'].upper()),'job':job,'path':path.parent,'state':state,'progress':100 if state=='Complete' else 0,'elapsed':status.get('elapsed',0),'log':(path.parent/'output.log').read_text(encoding='utf-8',errors='replace') if (path.parent/'output.log').exists() else '', 'buffer':'','process':None,'started':None}
-                if state=='Complete':row['result']=job_store.read_result(path.parent/'result.json',project_id)
-                self.rows.append(row)
-            except (OSError,ValueError,KeyError):continue
+        self.rows, self.restore_errors = run_archive.restore(root, project_id)
         self.changed.emit()

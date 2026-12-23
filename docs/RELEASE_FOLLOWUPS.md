@@ -1,13 +1,13 @@
 # Release acceptance tracking
 
-The current source version is **0.23.1**; identify each candidate by its
+The Studio Complete candidate is **0.24.0**; identify each candidate by its
 full commit and asset hashes. Automated qualification and manual
 acceptance have separate completion criteria. Attach the exact source commit,
 package SHA-256 and observations; a closed issue without evidence does not
 qualify a platform or distribution policy.
 
-The [current release status](RELEASE_STATUS.md#0230-desktop-engineering-preview)
-identifies the published 0.23.0 source and release preparation run. The archived
+The [current release status](RELEASE_STATUS.md#0231-desktop-engineering-preview)
+identifies the published 0.23.1 source and publication run. The archived
 [2026-09-30 release snapshot](RELEASE_STATUS.md#archived-source-and-package-snapshot--2026-09-30)
 identifies the main/experimental drafts recorded at that date, when both were
 unpublished. The older
@@ -53,17 +53,5 @@ screenshots and sanitized logs. Leave `Not run`, failed or blocked items open.
    expected application, corresponding source and evidence assets.
    The statistical evidence must identify the same commit/run and complete the
    1,152-case numerical workload with crash recovery and resolved trial results.
-3. Prepare a draft with matching source, applications, qualification evidence and
-   checksums. Version changes on `experimental` or `main` trigger draft preparation;
-   manual dispatch remains available. Other source changes only trigger automatic
-   draft preparation when they match the paths in
-   [release-preview.yml](../.github/workflows/release-preview.yml).
-4. Review the four manual gates above and record any remaining preview limits.
-   Ordinary automatic previews remain drafts. An explicit public release request
-   publishes only after all automated gates pass; it does not mark manual
-   acceptance complete. See [public release preparation](RELEASING.md#public-release-preparation).
-
-The 0.23.0 Windows engineering preview uses the existing unsigned package recipe;
-consumer installation observations and any later signing policy remain tracked
-above. General offline editing, managed internet hosting, macOS
-qualification and broader process signoff remain separate roadmap work.
+3. Manually dispatch [Prepare desktop release](../.github/workflows/release-preview.yml) with the full commit. The workflow verifies and stages a draft. Record the run ID and consult the [candidate checklist](STUDIO_COMPLETE_RC.md).
+4. Run the native checks against these files, record the Windows signature or unsigned-preview decision and document any remaining network limitations. Review the [promotion procedure](RELEASING.md#public-release-preparation).

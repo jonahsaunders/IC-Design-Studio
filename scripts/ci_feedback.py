@@ -15,16 +15,18 @@ if __package__ in (None, ''):
     sys.path.insert(0, str(ROOT))
 
 UNIT_MODULES = (
-    'test_ci_candidate', 'test_recover_pw2dn_diagnostics', 'test_frozen_physical', 'test_ci_feedback', 'test_reference_toolchain', 'test_checkout_integrity',
+    'test_ci_candidate', 'test_recover_pw2dn_diagnostics', 'test_frozen_physical', 'test_ci_feedback', 'test_named_modules', 'test_reference_toolchain', 'test_checkout_integrity',
     'test_core', 'test_lifecycle', 'test_project_data_safety', 'test_project_versions', 'test_project_git', 'test_github_pull_requests',
     'test_workflows', 'test_project_pdk',
     'test_pdk_templates', 'test_student_physical', 'test_student_analog', 'test_student_frequency',
+    'test_student_instrument_labs', 'test_run_integrity', 'test_engineering', 'test_amplifier_review', 'test_analog_iteration',
     'test_document.RecoveryQueueTests', 'test_layout_verification',
+    'test_finding_locations', 'test_layout_repair', 'test_ai_rule_repairs', 'test_vector_cross_probe', 'test_layout_release', 'test_window_lifetime',
     'test_digital.DigitalChildEnvironmentTests', 'test_digital.YosysIntegrationTests',
     'test_analog.AnalogTests.test_capabilities_do_not_trust_catalog_or_metadata',
-    'test_digital_bundle', 'test_digital_runtime', 'test_digital_rc', 'test_tapeout',
+    'test_digital_bundle', 'test_digital_runtime', 'test_digital_rc', 'test_tapeout', 'test_tapeout_review',
     'test_desktop_resources', 'test_sky130_retained_catalog', 'test_digital_platforms',
-    'test_release_acceptance', 'test_release_evidence', 'test_release_intent',
+    'test_release_acceptance', 'test_studio_complete', 'test_complete_desktop', 'test_release_evidence', 'test_release_intent',
     'test_pdk_qualification_matrix', 'test_ihp_hv_mos_layouts', 'test_mos_grouping', 'test_sky130_li_linked', 'test_sky130_li_array_dynamic',
     'test_ihp_resistor_via_class', 'test_ihp_resistor_via_auditor', 'test_ihp_resistor_editor', 'test_ihp_guard_vias',
     'test_ihp_pmos_measured_reference', 'test_ihp_pmos_measured_reference_v2', 'test_ihp_pmos_measured_v3_readback', 'test_ihp_tap_linked', 'test_ihp_guard_corner_safe',

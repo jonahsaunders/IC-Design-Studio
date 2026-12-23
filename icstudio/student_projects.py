@@ -1,6 +1,7 @@
 """Small editable labs, with independent reference testbenches for RTL lessons."""
 from .model import clone, device, example, uid, validate
 from .student_design_labs import DIGITAL_LABS
+from .student_spi import SPI_REGISTER
 
 DIGITAL = {
     'gates': ('input wire a,b,select, output wire parity,mux',
@@ -88,9 +89,31 @@ DIGITAL = {
                if(tx!==1 || busy!==0) $fatal(1,"Mid-frame reset mismatch");'''),
 }
 DIGITAL.update(DIGITAL_LABS)
+DIGITAL["spi_register"] = SPI_REGISTER
 
 
 def digital_project(kind):
+    from . import student_beacon
+    if kind.startswith('instrument_'):
+        from .student_instrument_labs import project
+        return project(kind.removeprefix('instrument_'), repaired=True)
+    if kind == student_beacon.STARTER:
+        return student_beacon.project()
+    from .student_digital_sequence import LABS, project as sequence_project
+    if kind in LABS:
+        return sequence_project(kind, repaired=True)
+    if kind.startswith('workshop_'):
+        from .student_workshops import project
+        return project(kind.removeprefix('workshop_'), completed=4)
+    if kind.startswith('arcade_'):
+        from .student_arcade import project
+        return project(kind.removeprefix('arcade_'), completed=4)
+    if kind.startswith('system_'):
+        from .student_system_rtl import project
+        return project(kind.removeprefix('system_'), repaired=True)
+    if kind.startswith('ext_'):
+        from .student_extension_rtl import project
+        return project(kind.removeprefix('ext_'), repaired=True)
     ports, body, declarations, bindings, checks = DIGITAL[kind]
     p = example('empty'); p['name'] = 'Student lab · '+kind
     top = 'lab_'+kind
@@ -129,6 +152,21 @@ def divider(loaded=False, hierarchy=False):
 
 def create(starter, technology=None):
     from .example_schematics import arrange
+    from . import student_beacon, student_standard_cells, student_testbench
+    if starter == student_beacon.STARTER:
+        return student_beacon.project()
+    from .student_layout_labs import STARTER
+    from .student_signal_labs import STARTER as SIGNAL_STARTER
+    if starter.startswith(student_standard_cells.STARTER):
+        return student_standard_cells.create(starter.removeprefix(student_standard_cells.STARTER))
+    if starter.startswith(student_testbench.STARTER):
+        return arrange(student_testbench.create(starter.removeprefix(student_testbench.STARTER)))
+    if starter.startswith(SIGNAL_STARTER):
+        from .student_signal_circuits import project
+        return arrange(project(starter.removeprefix(SIGNAL_STARTER)))
+    if starter.startswith(STARTER):
+        from .student_layout_labs import project
+        return arrange(project(starter.removeprefix(STARTER)))
     if starter == 'bias-cascode':
         from .student_bias import project
         return arrange(project(technology))
@@ -154,13 +192,80 @@ def create(starter, technology=None):
         topic = 'Miller' if starter == 'miller-study' else 'Ahuja'
         project['name'] = f'Student · {topic} compensation study'
         return arrange(project)
+    if starter == 'opamp-pvt':
+        from .student_sequence_checks import pvt_project
+        return arrange(pvt_project(technology))
     if starter in ('analog-opamp', 'analog-tia'):
         from .student_analog import project
         return arrange(project(starter.removeprefix('analog-'), technology))
     return arrange(_create(starter))
 
 
+def lesson_workspace(project, lesson, step):
+    """Resolve the same circuit and editor used by the lesson guide."""
+    starter = lesson['starter']
+    if lesson.get('standard_cell'):
+        from .student_standard_cells import focus
+        return focus(project, lesson['standard_cell'], step)
+    if lesson.get('bench_project'):
+        from .student_testbench import workspace_key, fixture
+        return fixture(project, workspace_key(lesson, step)), 'schematic'
+    stage = lesson.get('inverter_stage')
+    if stage in ('layout', 'drc', 'lvs', 'handoff') or (stage == 'schematic' and step != 'build'):
+        return project['student_inverter']['cell'], 'schematic' if stage == 'schematic' else 'layout'
+    if any(item['id'] == step and item['kind'] == 'reflection' for item in lesson['steps']):
+        step = next((item['id'] for item in reversed(lesson['steps']) if item['kind'] == 'check'), step)
+    if lesson.get('signal_lab'):
+        from .student_signal_labs import focus
+        return focus(project, lesson['signal_lab'], step), 'schematic'
+    if lesson.get('layout_lab'):
+        from .student_layout_labs import focus
+        view = 'schematic' if (lesson['layout_lab'], step) == ('spiral-filter', 'compare') else 'layout'
+        return focus(project, lesson['layout_lab'], step), view
+    if starter == 'layout-decisions':
+        from .student_layout_decisions import focus
+        return focus(project, step), 'layout'
+    if starter in ('ahuja-study', 'miller-study'):
+        return next(c['id'] for c in project['cells'] if c['name'] == 'two_stage_opamp'), 'schematic'
+    if lesson['id'] == 'project-opamp-pvt':
+        from .student_analog import focus_cell
+        return focus_cell(project, 'opamp', 'sizing'), 'schematic'
+    if lesson.get('analog_project'):
+        from .student_analog import focus_cell
+        layout = step in ('layout', 'bias-layout', 'post-layout') or step.startswith('route-')
+        return focus_cell(project, lesson['analog_project'], step), 'layout' if layout else 'schematic'
+    return (project.get('mixed_signal', {}).get('analog_cell', project['top']),
+            'layout' if starter.startswith('layout') else 'schematic')
+
+
 def _create(starter):
+    if starter.startswith('instrument-'):
+        from .student_instrument_labs import STARTER, project
+        return project(starter.removeprefix(STARTER))
+    if starter.startswith('workshop-rtl-'):
+        from .student_workshops import project
+        return project(starter.removeprefix('workshop-rtl-'))
+    if starter.startswith('arcade-'):
+        from .student_arcade import project
+        return project(starter.removeprefix('arcade-'))
+    if starter.startswith('system-rtl-'):
+        from .student_system_rtl import project
+        return project(starter.removeprefix('system-rtl-'))
+    if starter.startswith('ext-rtl-'):
+        from .student_extension_rtl import project
+        return project(starter.removeprefix('ext-rtl-'))
+    if starter.startswith('ext-path-'):
+        from .student_extension import project
+        return project(starter.removeprefix('ext-path-'))
+    from .student_digital_sequence import LABS, project as sequence_project
+    if starter in LABS:
+        return sequence_project(starter)
+    if starter == 'uart-implementation':
+        from .student_sequences import uart_project
+        return uart_project()
+    if starter == 'sar-dynamic':
+        from .student_sequence_checks import adc_project
+        return adc_project()
     if starter in DIGITAL_LABS:
         from .student_design_labs import faulty_digital
         return faulty_digital(starter)

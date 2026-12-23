@@ -10,24 +10,33 @@ solid geometry and are not drawn in 3D.
 
 | Control | Action |
 |---|---|
-| Left drag | Orbit around the layout |
-| Shift-drag, right drag or middle drag | Pan |
-| Mouse wheel | Zoom |
+| Left drag / arrow keys | Orbit around the layout |
+| Shift-drag, right or middle drag / Shift-arrow | Pan |
+| Scroll or pinch / + or − | Zoom around the pointer or, from the keyboard, the center |
 | Fit / F | Center and fit visible geometry |
-| Isometric / 1, Top / 2, Front / 3 | Set the camera direction |
+| Isometric / 1, Top / 2, Front / 3, Right / 4 | Set the camera direction |
+| Layers | Show or hide the layer inspector |
 | Layer checkbox | Show or hide a layer |
-| Base µm / Thick. µm | Change its display elevation and thickness |
+| Show All | Restore layer visibility |
+| Populated layers only | Limit the layer list to layers with geometry |
+| Base elevation / Thickness | Edit display dimensions for the selected layer |
 | Vertical scale | Exaggerate vertical dimensions |
 | Explode gap | Separate successive layers for inspection |
-| Refresh from layout | Replace the snapshot with the current active cell |
+| Reset Stack | Restore the snapshot's heights, layer visibility, scale and gap |
+| Refresh | Capture the current active cell or 2D viewport |
 | Screenshot… | Save a clean, high-resolution PNG of the current camera view |
+
+Click or tab to the canvas to use its keyboard controls. The active preset is
+highlighted in the toolbar. Orbiting clears the preset highlight. Layer and
+stack edits keep the current framing. Use **Fit** to reframe the changed stack.
 
 The viewer is read-only. Its display controls do not change layout, PDK metadata,
 connectivity, undo history or saved project data. Edits in the main window mark
-the snapshot as stale; click Refresh to update it. Refresh retains display
-overrides within the same project and PDK. Reset restores PDK/default heights;
-closing the window discards overrides. Switching projects or changing PDK stack
-metadata resets the stack. A failed refresh clears the old geometry.
+the snapshot as stale. A cropped snapshot also becomes stale when the 2D viewport
+moves or resizes. Refresh retains layer overrides within the same project and
+PDK and keeps the framing when the cell and crop are unchanged. Reset Stack
+restores the current snapshot's PDK or default heights. Closing the window
+discards display overrides. A failed refresh clears the old geometry.
 
 Screenshots preserve the current camera, visible layers, colors and displayed
 heights. They contain the rendered layout without the surrounding controls or
@@ -86,7 +95,15 @@ Desktop OpenGL uses a depth buffer for solid occlusion. Qt's offscreen/minimal
 platforms and systems without a usable context use a software preview. Software
 preview preserves extrusion geometry and holes but sorts faces and can show
 occlusion artifacts between intersecting solids. The active renderer is shown
-below the stack controls. No additional Python package is required.
+in the canvas footer. No additional Python package is required.
+
+The viewer's toolbar grouping, visible selection and keyboard interaction
+follow Apple's [Human Interface Guidelines for toolbars][toolbars],
+[segmented controls][segments] and [accessibility][accessibility].
+
+[toolbars]: https://developer.apple.com/design/human-interface-guidelines/toolbars
+[segments]: https://developer.apple.com/design/human-interface-guidelines/segmented-controls
+[accessibility]: https://developer.apple.com/design/human-interface-guidelines/accessibility
 
 ## Verification
 

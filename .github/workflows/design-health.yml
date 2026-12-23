@@ -1,0 +1,106 @@
+name: Design health and exploration
+on:
+  pull_request:
+    paths:
+      - 'icstudio/design_health*.py'
+      - 'icstudio/design_library*.py'
+      - 'icstudio/sample_axis.py'
+      - 'icstudio/studio_wave.py'
+      - 'tests/test_sample_axis.py'
+      - 'icstudio/amplifier_explore*.py'
+      - 'icstudio/engineering_dock.py'
+      - 'tests/*design_health.py'
+      - '.github/workflows/design-health.yml'
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONPATH: tests
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - if: runner.os == 'Linux'
+        run: |
+          # Only the Ubuntu repositories supply these dependencies.
+          if test -s /etc/apt/sources.list.d/ubuntu.sources; then
+            sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update
+          else
+            sudo apt-get update
+          fi
+          sudo apt-get install -y libegl1 libopengl0 iverilog ngspice
+      - run: python -m pip install -r requirements.txt -r requirements-qualification.txt
+      - run: python scripts/benchmark_studio_interactions.py
+      - run: python -m unittest tests.test_beta_session tests.test_release_acceptance tests.test_sample_axis tests.test_design_health tests.test_engineering tests.test_two_stage_opamp tests.test_studio
+      - run: python tests/gui_studio.py build/overview
+      - run: python tests/gui_design_health.py
+      - if: runner.os == 'Linux'
+        run: |
+          python scripts/fetch_sky130_reference.py --physical-only --output build/qualification-pdk
+          python scripts/prepare_sky130_qualification.py --input build/qualification-pdk/sky130A --output build/physical-adapter/sky130A
+          python tests/gui_design_health.py build/physical-adapter/sky130A
+          python tests/gui_engineering_workspace.py build/physical-adapter/sky130A
+  replay-desktop-rc:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update
+          sudo apt-get install -y libegl1 libopengl0
+          python -m pip install -r requirements.txt -r requirements-qualification.txt
+      - uses: actions/download-artifact@v7
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48906192641
+          name: desktop-rc
+          path: build/desktop-rc
+      - run: python tests/gui_studio_replay.py build/desktop-rc build/desktop-review
+      - run: python -m icstudio.studio_api build/desktop-rc/applied.icproj --runs build/desktop-rc/runs --check build/desktop-review/review.json --require-extracted --out build/desktop-review/cli.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-review
+          path: build/desktop-review
+          if-no-files-found: error
+  uart-evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      actions: read
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update
+          sudo apt-get install -y libegl1 libopengl0
+          python -m pip install -r requirements.txt -r requirements-qualification.txt
+      - uses: actions/download-artifact@v7
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48894306733
+          pattern: 'studio-uart-{source,review}'
+          path: build/uart
+      - run: python tests/gui_verification_center.py build/uart/studio-uart-source/uart.zip build/uart/studio-uart-review

@@ -1,0 +1,281 @@
+name: Experimental design verification
+on:
+  workflow_dispatch:
+    inputs:
+      amplifier_run:
+        description: Previous run with experimental-two-stage-rc to inspect instead of rebuilding
+        type: string
+        required: false
+  push:
+    branches: [experimental]
+    paths:
+      - '.github/workflows/experimental-verification.yml'
+      - 'icstudio/*review*.py'
+      - 'icstudio/ai_entry_points.py'
+      - 'icstudio/design_workflow.py'
+      - 'icstudio/gui.py'
+      - 'icstudio/studio_*.py'
+      - 'icstudio/rf_network.py'
+      - 'icstudio/advanced_simulation_ui.py'
+      - 'tests/test_studio*.py'
+      - 'tests/gui_studio*.py'
+      - 'icstudio/engineering_workspace.py'
+      - 'icstudio/workspace_profiles.py'
+      - 'icstudio/verification_center_ui.py'
+      - 'icstudio/engineering*.py'
+      - 'icstudio/lab_*.py'
+      - 'icstudio/analog_run_ui.py'
+      - 'icstudio/test_plans.py'
+      - 'icstudio/editor_workspace.py'
+      - 'icstudio/release_probe.py'
+      - 'icstudio/case_tuning_ui.py'
+      - 'icstudio/test_plan_ui.py'
+      - 'icstudio/campaign_statistics_ui.py'
+      - 'tests/test_engineering.py'
+      - 'icstudio/handoff_bundle.py'
+      - 'icstudio/hardening_session.py'
+      - 'icstudio/timing_paths.py'
+      - 'tests/gui_verification_center.py'
+      - 'tests/gui_engineering*.py'
+      - 'icstudio/run_archive.py'
+      - 'icstudio/tapeout*.py'
+      - 'tests/test_run_integrity.py'
+      - 'tests/test_tapeout_review.py'
+      - 'tests/gui_analog_iteration.py'
+      - 'tests/gui_run_lifecycle015.py'
+      - 'icstudio/simulation_workspace.py'
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONPATH: tests
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - if: runner.os == 'Linux'
+        run: |
+          # Only the Ubuntu repositories supply these dependencies.
+          if test -s /etc/apt/sources.list.d/ubuntu.sources; then
+            sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update
+          else
+            sudo apt-get update
+          fi
+          sudo apt-get install -y libegl1 libopengl0 iverilog ngspice
+      - run: python -m pip install -r requirements.txt -r requirements-qualification.txt
+      - run: python -m unittest tests.test_studio
+      - run: python tests/gui_studio.py build/overview
+      - uses: actions/upload-artifact@v4
+        with:
+          name: project-overview-${{ matrix.os }}
+          path: build/overview
+          if-no-files-found: error
+      - if: runner.os == 'Linux'
+        run: |
+          ngspice --version
+          command -v iverilog vvp
+          python -m unittest -v tests.test_studio_signals tests.test_mixed_signal tests.test_advanced_simulation.AdvancedSimulationTests.test_series_resistor_scattering_and_undefined_impedance
+      - run: python tests/gui_engineering_workspace.py
+      - if: runner.os == 'Linux' && contains(github.event.head_commit.message, '[check-pair]')
+        name: Run the real matched-pair desktop trial with ngspice
+        run: |
+          python scripts/fetch_sky130_reference.py --physical-only --output build/qualification-pdk
+          python scripts/prepare_sky130_qualification.py --input build/qualification-pdk/sky130A --output build/physical-adapter/sky130A
+          python tests/gui_engineering_workspace.py build/physical-adapter/sky130A
+      - run: python -m unittest tests.test_run_integrity tests.test_analog_iteration tests.test_test_plans tests.test_tapeout tests.test_tapeout_review tests.test_gf180_fill_closure tests.test_pdk_qualification_matrix tests.test_two_stage_opamp tests.test_amplifier_review tests.test_ci_feedback tests.test_gf180_density_acceptance tests.test_engineering tests.test_analog_layout_closure tests.test_campaign_statistics tests.test_recovery_queue tests.test_recovery_receipts
+      - if: runner.os == 'Linux'
+        env:
+          ICSTUDIO_TEST_NGSPICE: /usr/bin/ngspice
+        run: |
+          python tests/gui_analog_iteration.py
+          python tests/gui_analog_workspace.py --out build/experimental-workspace
+      - run: python tests/gui_run_lifecycle015.py --output build/experimental-history
+      - run: python tests/gui_verification_center.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-latency-${{ matrix.os }}
+          path: build/experimental-history/report.json
+  contracts:
+    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[uart-only]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          # Only the Ubuntu repositories supply these dependencies.
+          if test -s /etc/apt/sources.list.d/ubuntu.sources; then
+            sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update
+          else
+            sudo apt-get update
+          fi
+          sudo apt-get install -y libegl1 libopengl0 iverilog
+          python -m pip install -r requirements.txt -r requirements-qualification.txt
+      - run: python scripts/ci_feedback.py --group contracts
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: experimental-contract-logs
+          path: build/ci-feedback
+  desktop-rc:
+    if: contains(github.event.head_commit.message, '[desktop-rc]')
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONPATH: tests
+      PYTHONUTF8: '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install physical engines and Python dependencies
+        run: |
+          # Only the Ubuntu repositories supply these dependencies.
+          if test -s /etc/apt/sources.list.d/ubuntu.sources; then
+            sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update
+          else
+            sudo apt-get update
+          fi
+          sudo apt-get install -y build-essential pkg-config m4 tcl-dev tk-dev libx11-dev libxrender-dev libxpm-dev libcairo2-dev libglu1-mesa-dev ngspice klayout xschem libegl1 libopengl0
+          python -m pip install -r requirements.txt -r requirements-qualification.txt
+      - run: python scripts/build_physical_engines.py --output build/physical-engines
+      - run: python scripts/fetch_sky130_reference.py --physical-only --output build/qualification-pdk
+      - run: python scripts/prepare_sky130_qualification.py --input build/qualification-pdk/sky130A --output build/physical-adapter/sky130A
+      - name: Apply the matched edit and run the full physical matrix in Studio
+        run: python -u tests/gui_engineering_rc.py build/physical-adapter/sky130A build/physical-engines/installed/bin build/desktop-rc
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-rc
+          path: build/desktop-rc
+          if-no-files-found: warn
+  amplifier:
+    # The full before/after ECO run takes much longer than desktop checks.
+    if: (github.event_name == 'workflow_dispatch' && !inputs.amplifier_run) || contains(github.event.head_commit.message, '[verify-rc]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install physical engines and Python dependencies
+        run: |
+          # Only the Ubuntu repositories supply these dependencies.
+          if test -s /etc/apt/sources.list.d/ubuntu.sources; then
+            sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update
+          else
+            sudo apt-get update
+          fi
+          sudo apt-get install -y build-essential pkg-config m4 tcl-dev tk-dev libx11-dev libxrender-dev libxpm-dev libcairo2-dev libglu1-mesa-dev ngspice klayout xschem libegl1 libopengl0
+          python -m pip install -r requirements.txt
+      - run: python scripts/build_physical_engines.py --output build/physical-engines
+      - run: python scripts/fetch_sky130_reference.py --physical-only --output build/qualification-pdk
+      - run: python scripts/prepare_sky130_qualification.py --input build/qualification-pdk/sky130A --output build/physical-adapter/sky130A
+      - run: python scripts/qualify_two_stage_opamp.py --pdk build/physical-adapter/sky130A --output build/two-stage-opamp-evidence --extraction rc --full-pvt --workers 4 --magic "$PWD/build/physical-engines/installed/bin/magic" --netgen "$PWD/build/physical-engines/installed/bin/netgen" --ngspice /usr/bin/ngspice
+      - name: Independently review the saved PVT matrix
+        run: python -m icstudio.amplifier_review build/two-stage-opamp-evidence
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: experimental-two-stage-rc
+          path: build/two-stage-opamp-evidence
+          if-no-files-found: warn
+  review-amplifier:
+    # A retained run can exercise the reader without rebuilding physical engines.
+    needs: desktop
+    if: inputs.amplifier_run || contains(github.event.head_commit.message, '[review-rc]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: icstudio
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v7
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.amplifier_run || '48881570488' }}
+          name: experimental-two-stage-rc
+          path: build/reference-rc
+      - run: python -m icstudio.amplifier_review build/reference-rc | tee build/amplifier-review.json
+        shell: bash
+      - uses: actions/upload-artifact@v7
+        with:
+          name: amplifier-review
+          path: build/amplifier-review.json
+  replay-desktop-rc:
+    if: contains(github.event.head_commit.message, '[replay-desktop-rc]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update
+          sudo apt-get install -y libegl1 libopengl0
+          python -m pip install -r requirements.txt -r requirements-qualification.txt
+      - uses: actions/download-artifact@v7
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48906192641
+          name: desktop-rc
+          path: build/desktop-rc
+      - run: python tests/gui_studio_replay.py build/desktop-rc build/desktop-review
+      - run: python -m icstudio.studio_api build/desktop-rc/applied.icproj --runs build/desktop-rc/runs --check build/desktop-review/review.json --require-extracted --out build/desktop-review/cli.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-review
+          path: build/desktop-review
+          if-no-files-found: error
+  uart-evidence:
+    if: contains(github.event.head_commit.message, '[review-uart]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      actions: read
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update
+          sudo apt-get install -y libegl1 libopengl0
+          python -m pip install -r requirements.txt -r requirements-qualification.txt
+      - uses: actions/download-artifact@v7
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48894306733
+          pattern: 'studio-uart-{source,review}'
+          path: build/uart
+      - run: python tests/gui_verification_center.py build/uart/studio-uart-source/uart.zip build/uart/studio-uart-review

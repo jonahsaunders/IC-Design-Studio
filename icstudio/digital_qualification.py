@@ -68,4 +68,8 @@ def faulty_mapping(mapped, destination, output=None):
     result=json.loads((destination/'result.json').read_text())
     result['digital_result']['artifacts']['netlist']=artifact(destination,path)
     atomic_write(destination/'result.json',json.dumps(result))
+    # This deliberately modified fixture has its own identity. Keep the
+    # original mapped run and its checksums intact for the positive control.
+    from .job_store import state
+    state(destination, 'complete', qualification_fault=True)
     return destination

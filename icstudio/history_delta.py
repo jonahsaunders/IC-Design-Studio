@@ -5,6 +5,17 @@ it never mutates a previously published project or the patch itself. Arbitrary
 editing callbacks still run on an isolated full working copy in model.History.
 """
 from copy import deepcopy
+from marshal import dumps
+
+
+def identical(before, after):
+    """Compare whole JSON branches in C. Unlike ==, this separates 1, 1.0 and True.
+
+    Format 2 writes each value and type without references or interning marks.
+    Different bytes, for example from key order, only mean "look closer".
+    """
+    try:return dumps(before,2)==dumps(after,2)
+    except ValueError:return False
 
 
 def reverse(delta):
@@ -19,6 +30,7 @@ def reverse(delta):
 
 def difference(before, after):
     if before is after:return None
+    if type(before) in (dict,list) and identical(before,after):return None
     if isinstance(before,dict) and isinstance(after,dict):
         removed={k:deepcopy(v) for k,v in before.items() if k not in after}
         added={k:deepcopy(v) for k,v in after.items() if k not in before}

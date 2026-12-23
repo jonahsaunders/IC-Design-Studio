@@ -2,9 +2,9 @@
 from array import array
 import math
 
-from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import (QColor, QImage, QMatrix4x4, QPainter, QPen, QPolygonF,
-                          QVector3D, QOpenGLContext, QOffscreenSurface, QSurfaceFormat)
+                          QPalette, QVector3D, QOpenGLContext, QOffscreenSurface, QSurfaceFormat)
 from PySide6.QtWidgets import QApplication, QWidget
 from PySide6.QtOpenGL import (QOpenGLBuffer, QOpenGLFramebufferObject,
                              QOpenGLFramebufferObjectFormat, QOpenGLShader,
@@ -14,46 +14,88 @@ from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from .view_screenshot import screenshot_size
 
 BACKGROUND = QColor('#101b2c')
+PRESETS = {'Isometric': (-35., 55.), 'Top': (0., 0.),
+           'Front': (0., 90.), 'Right': (-90., 90.)}
+PRESET_KEYS = dict(zip((Qt.Key_1, Qt.Key_2, Qt.Key_3, Qt.Key_4), PRESETS))
+ARROWS = {Qt.Key_Left: (-1, 0), Qt.Key_Right: (1, 0), Qt.Key_Up: (0, -1), Qt.Key_Down: (0, 1)}
+NAVIGATION_HELP = ('Drag or use the arrow keys to orbit. Shift-drag, right-drag or Shift-arrow to pan. '
+                   'Scroll, pinch or use + and − to zoom. F fits. Keys 1–4 select a camera view.')
 
 
 class Camera:
     """Shared orthographic camera and interactions for both renderers."""
     def setup_camera(self):
         self.mesh = None
-        self.yaw, self.pitch = -35., 55.
+        self.yaw, self.pitch = PRESETS['Isometric']
+        self.direction = 'Isometric'
         self.zoom, self.z_scale, self.explode = 1., 1., 0.
         self.pan = QPointF()
         self.radius, self.center_z = 1., 0.
+        self.center_xy = (0., 0.)
         self.setFocusPolicy(Qt.StrongFocus)
         self.setMinimumSize(320, 280)
         self.setAccessibleName('3D layout canvas')
-        self.setToolTip('Drag to orbit; Shift-drag or right-drag to pan; scroll to zoom. F fits, 1 is isometric, 2 top, 3 front.')
+        self.setAccessibleDescription(NAVIGATION_HELP)
+        self.setToolTip(NAVIGATION_HELP)
 
-    def set_mesh(self, mesh):
+    def set_mesh(self, mesh, refit=True):
         self.mesh = mesh
         self.dirty = True
-        self.fit()
+        if refit:
+            self.fit()
+        else:
+            self.update()
+
+    def copy_camera(self, other):
+        self.yaw, self.pitch, self.direction = other.yaw, other.pitch, other.direction
+        self.zoom, self.pan = other.zoom, QPointF(other.pan)
+        self.z_scale, self.explode = other.z_scale, other.explode
+        self.radius, self.center_xy, self.center_z = other.radius, other.center_xy, other.center_z
+        self.update()
 
     def layer_z(self, index, layer):
         return ((layer.z_um + index * self.explode) * self.z_scale,
                 layer.thickness_um * self.z_scale)
 
+    def visible_bounds(self):
+        if self.mesh:
+            for i, layer in enumerate(self.mesh.layers):
+                if layer.visible and layer.triangles:
+                    x0, y0, x1, y1 = layer.bounds_um or self.mesh.bounds_um
+                    z, thickness = self.layer_z(i, layer)
+                    yield x0, y0, z, x1, y1, z + thickness
+
     def fit(self):
         self.zoom, self.pan = 1., QPointF()
-        if self.mesh:
-            bounds = self.mesh.bounds_um
-            heights = [(z, z + thickness) for i, layer in enumerate(self.mesh.layers)
-                       if layer.visible and layer.triangles for z, thickness in [self.layer_z(i, layer)]]
-            low = min((z[0] for z in heights), default=0.)
-            high = max((z[1] for z in heights), default=1.)
-            self.center_z = (low + high) / 2
-            self.center_xy = ((bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2)
-            self.radius = max(.1, math.sqrt((bounds[2] - bounds[0]) ** 2 +
-                              (bounds[3] - bounds[1]) ** 2 + (high - low) ** 2) / 2) * 1.12
+        bounds = list(self.visible_bounds())
+        if bounds:
+            x0, y0, z0 = (min(b[i] for b in bounds) for i in range(3))
+            x1, y1, z1 = (max(b[i] for b in bounds) for i in range(3, 6))
+            self.center_xy = ((x0 + x1) / 2, (y0 + y1) / 2)
+            self.center_z = (z0 + z1) / 2
+            self.radius = max(.1, math.dist((x0, y0, z0), (x1, y1, z1)) / 2) * 1.12
         self.update()
 
     def preset(self, name):
-        self.yaw, self.pitch = {'Isometric': (-35., 55.), 'Top': (0., 0.), 'Front': (0., 90.)}[name]
+        self.yaw, self.pitch = PRESETS[name]
+        self.direction = name
+        self.direction_changed.emit(name)
+        self.update()
+
+    def orbit(self, yaw, pitch):
+        self.yaw = (self.yaw + yaw) % 360
+        self.pitch = max(0., min(180., self.pitch + pitch))
+        if self.direction:
+            self.direction = ''
+            self.direction_changed.emit('')
+        self.update()
+
+    def zoom_at(self, log_factor, position=None):
+        zoom = min(100., max(.05, self.zoom * math.exp(max(-8., min(8., log_factor)))))
+        center = QPointF(self.width() / 2, self.height() / 2)
+        anchor = (position if position is not None else center) - center
+        self.pan = anchor + (self.pan - anchor) * (zoom / self.zoom)
+        self.zoom = zoom
         self.update()
 
     def rotation(self):
@@ -67,13 +109,27 @@ class Camera:
         aspect = max(1, self.width()) / max(1, self.height())
         rx, ry = r * max(1, aspect), r * max(1, 1 / aspect)
         matrix = QMatrix4x4()
-        matrix.ortho(-rx, rx, -ry, ry, -self.radius * 20, self.radius * 20)
+        cx, cy = self.center_xy
+        center = (cx, cy, self.center_z)
+        # Keep depth clipping independent of the on-screen framing so display
+        # edits can move solids toward or away from the camera without refitting.
+        depth = max((math.hypot(*(max(abs(b[i] - c), abs(b[i + 3] - c))
+                                  for i, c in enumerate(center)))
+                     for b in self.visible_bounds()), default=self.radius)
+        depth = max(depth, self.radius) * 1.12
+        matrix.ortho(-rx, rx, -ry, ry, -depth, depth)
         matrix.translate(self.pan.x() * 2 * rx / max(1, self.width()),
                          -self.pan.y() * 2 * ry / max(1, self.height()), 0)
         matrix *= self.rotation()
-        cx, cy = getattr(self, 'center_xy', (0, 0))
         matrix.translate(-cx, -cy, -self.center_z)
         return matrix
+
+    def event(self, event):
+        if event.type() == QEvent.NativeGesture and event.gestureType() == Qt.ZoomNativeGesture:
+            self.zoom_at(math.log1p(max(-.99, event.value())), event.position())
+            event.accept()
+            return True
+        return super().event(event)
 
     def mousePressEvent(self, event):
         self.last_pos = event.position()
@@ -87,43 +143,69 @@ class Camera:
         self.last_pos = event.position()
         if event.buttons() & (Qt.RightButton | Qt.MiddleButton) or event.modifiers() & Qt.ShiftModifier:
             self.pan += delta
+            self.update()
         elif event.buttons() & Qt.LeftButton:
-            self.yaw = (self.yaw + delta.x() * .5) % 360
-            self.pitch = max(0., min(180., self.pitch + delta.y() * .5))
-        self.update()
+            self.orbit(delta.x() * .5, delta.y() * .5)
 
     def wheelEvent(self, event):
-        self.zoom = max(.05, min(100., self.zoom * 1.15 ** (event.angleDelta().y() / 120)))
-        self.update()
+        pixels, angle = event.pixelDelta().y(), event.angleDelta().y()
+        self.zoom_at(pixels / 300 if pixels else angle / 120 * math.log(1.15), event.position())
         event.accept()
 
     def keyPressEvent(self, event):
-        if event.key() == Qt.Key_F:
+        key = event.key()
+        if event.modifiers() & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier):
+            return super().keyPressEvent(event)
+        if key == Qt.Key_F:
             self.fit()
-        elif event.key() in (Qt.Key_1, Qt.Key_2, Qt.Key_3):
-            self.preset({Qt.Key_1: 'Isometric', Qt.Key_2: 'Top', Qt.Key_3: 'Front'}[event.key()])
+        elif key in PRESET_KEYS:
+            self.preset(PRESET_KEYS[key])
+        elif key in ARROWS:
+            x, y = ARROWS[key]
+            if event.modifiers() & Qt.ShiftModifier:
+                self.pan += QPointF(x * 20, y * 20)
+                self.update()
+            else:
+                self.orbit(x * 10, y * 10)
+        elif key in (Qt.Key_Plus, Qt.Key_Equal, Qt.Key_Minus):
+            self.zoom_at(math.log(1.15) * (-1 if key == Qt.Key_Minus else 1))
         else:
-            super().keyPressEvent(event)
+            return super().keyPressEvent(event)
+        event.accept()
+
+    def focusInEvent(self, event):
+        super().focusInEvent(event)
+        self.update()
+
+    def focusOutEvent(self, event):
+        super().focusOutEvent(event)
+        self.update()
 
     def hud(self, painter):
-        painter.setPen(QColor('#c6d5e8'))
-        painter.drawText(18, 27, '3D LAYOUT  /  ' + ('CROPPED REGION' if self.mesh and self.mesh.cropped else 'ACTIVE CELL'))
-        if not self.mesh or not self.mesh.triangle_count:
-            painter.drawText(self.rect(), Qt.AlignCenter, 'No layout geometry in this region')
-        elif not any(layer.visible and layer.triangles for layer in self.mesh.layers):
-            painter.drawText(self.rect(), Qt.AlignCenter, 'All populated layers are hidden')
-        center = QPointF(48, self.height() - 48)
+        if self.hasFocus():
+            painter.setBrush(Qt.NoBrush)
+            painter.setPen(QPen(self.palette().color(QPalette.Highlight), 2))
+            painter.drawRect(self.rect().adjusted(1, 1, -2, -2))
+        if not self.mesh or not self.mesh.triangle_count or not any(self.visible_bounds()):
+            if self.mesh:
+                painter.setPen(QColor('#c6d5e8'))
+                message = ('No layout geometry in this region' if not self.mesh.triangle_count
+                           else 'All populated layers are hidden')
+                painter.drawText(self.rect().adjusted(20, 20, -20, -20),
+                                 Qt.AlignCenter | Qt.TextWordWrap, message)
+            return
+        center = QPointF(38, self.height() - 38)
         rotation = self.rotation()
         for label, vector, color in [('X', QVector3D(1, 0, 0), '#fa8b8b'),
                                      ('Y', QVector3D(0, 1, 0), '#7cd7a9'),
                                      ('Z', QVector3D(0, 0, 1), '#85baff')]:
             v = rotation.mapVector(vector)
+            if math.hypot(v.x(), v.y()) < .1:
+                continue  # A head-on axis has no screen direction.
             end = center + QPointF(v.x() * 27, -v.y() * 27)
             painter.setPen(QPen(QColor(color), 2))
             painter.drawLine(center, end)
             painter.drawText(end + QPointF(4, -4), label)
-        painter.setPen(QColor('#8fa4be'))
-        painter.drawText(100, self.height() - 22, 'Drag: orbit   Shift / right drag: pan   Scroll: zoom   F: fit')
 
 
 def shade(color, normal):
@@ -134,6 +216,8 @@ def shade(color, normal):
 
 class SoftwareView(Camera, QWidget):
     """Portable painter fallback; intersecting solids can have ordering artifacts."""
+    direction_changed = Signal(str)
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setup_camera()
@@ -216,6 +300,7 @@ def opengl_available():
 
 class OpenGLView(Camera, QOpenGLWidget):
     failed = Signal(str)
+    direction_changed = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)

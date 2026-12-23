@@ -158,11 +158,24 @@ class SimulationWorkspaceMixin:
         # Keep the legacy busy surface for project lifecycle guards and CLI jobs.
         if self.process is None or any(self.process is r.get('process') for r in rows) or getattr(self,'_simulation_process',None) is self.process:
             self.process=manager.processes[0] if manager.processes else None;self._simulation_process=self.process
+        previous = getattr(self, '_run_table_version', None) or ()
+        version = tuple((r['id'], r['name'], r['state'], r['progress']) for r in rows)
+        if version and version == previous and not manager.busy and not self.process:
+            return
+        self._run_table_version = version
         self.simulation_runs.blockSignals(True);self.simulation_runs.setRowCount(len(rows))
         colors={'Complete':'#278461','Failed':'#d05b69','Cancelled':'#a17c3f','Running':'#468ce1','Queued':'#939daa','Stopping':'#cf933f','Interrupted':'#cf933f'}
+        from .run_archive import header
         for i,row in enumerate(rows):
+            # A progress tick only changes active jobs. Keep the other table
+            # items and their selections, even with thousands of saved runs.
+            if (i < len(previous) and previous[i] == version[i]
+                    and row['state'] not in ('Running', 'Stopping')):
+                continue
             elapsed=time.monotonic()-row['started'] if row.get('process') and row.get('started') else row['elapsed']
-            values=[row['name'],ANALYSES.get(row['job']['settings']['type'],row['job']['settings']['type']),row['job']['engine'],row['state'],f"{row['progress']}%" if row['state'] in ('Running','Complete','Stopping') else '—',f'{elapsed:.1f} s','r'+str(row['job']['project']['revision'])]
+            summary = row.get('summary') or header(row['job'])
+            kind = summary['analysis']
+            values=[row['name'],ANALYSES.get(kind,kind),summary['engine'],row['state'],f"{row['progress']}%" if row['state'] in ('Running','Complete','Stopping') else '—',f'{elapsed:.1f} s','r'+str(summary['revision'])]
             for j,value in enumerate(values):
                 item=QTableWidgetItem(value);item.setData(Qt.UserRole,row['id']);item.setToolTip(value)
                 if j==3:item.setForeground(QColor(colors.get(row['state'],'#939daa')))
@@ -186,7 +199,13 @@ class SimulationWorkspaceMixin:
     def show_run_details(self):
         rows=self.selected_simulation_runs()
         if not rows:self.simulation_details.clear();return
-        row=rows[0];job=row['job'];text=f"{row['name']} · {row['state']} · saved revision {job['project']['revision']}\n"+json.dumps(job['settings'],ensure_ascii=False)+'\n'+row['log']
+        row=rows[0]
+        try:
+            job=row['job']
+        except (ValueError,KeyError,OSError,TypeError) as exc:
+            self.simulation_details.setPlainText('Cannot restore input · '+str(exc))
+            return
+        text=f"{row['name']} · {row['state']} · saved revision {job['project']['revision']}\n"+json.dumps(job['settings'],ensure_ascii=False)+'\n'+row['log']
         if self.simulation_details.toPlainText()!=text:self.simulation_details.setPlainText(text)
 
     def simulation_finished(self,row,result):
@@ -227,9 +246,14 @@ class SimulationWorkspaceMixin:
         rows=self.selected_simulation_runs()
         if not rows:return
         result=rows[0].get('result')
-        if result is None:self.statusBar().showMessage('This run has no completed result. Its log is shown below.',6000);return
+        if result is None:
+            self.sync_runs()
+            self.log_toggle.setChecked(True)
+            self.show_run_details()
+            self.statusBar().showMessage('This run has no valid result. See its log.',6000)
+            return
         self.follow_latest.setChecked(False)
-        i=next((i for i,r in enumerate(self.jobs) if r==result),None)
+        i=next((i for i,r in enumerate(self.jobs) if r is result),None)
         if i is None:self.add_result(result)
         else:self.run_combo.setCurrentIndex(i)
         self.results_tabs.setCurrentIndex(0)
@@ -330,7 +354,24 @@ class SimulationWorkspaceMixin:
     def set_project(self,p,path=None):
         if hasattr(self,'run_manager') and self.run_manager.busy:raise ValueError('Stop the active jobs before switching projects.')
         self.plot.set_result(None)
-        super().set_project(p,path);self.run_manager.load(self.jobs_dir,self.project['id']);self.fill_simulation_plan();self.follow_latest.setChecked(True)
+        super().set_project(p,path)
+        self._run_table_version = None
+        self.run_manager.load(self.jobs_dir, self.project['id'])
+        for error in self.run_manager.restore_errors:
+            self.console.appendPlainText('Cannot restore run · ' + error)
+        recent = []
+        for row in reversed(self.run_manager.rows):
+            if row['state'] == 'Complete':
+                if result := row.get('result'):
+                    recent.append(result)
+                else:
+                    self.console.appendPlainText(row['log'])
+            if len(recent) == 2:break
+        for result in reversed(recent):
+            self.add_result(result)
+        self.sync_runs()
+        self.fill_simulation_plan()
+        self.follow_latest.setChecked(True)
 
     def apply_workspace_preset(self,name):
         super().apply_workspace_preset(name)

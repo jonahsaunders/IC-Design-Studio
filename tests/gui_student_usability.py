@@ -72,6 +72,9 @@ def main():
     before = digest(w.project)
     h.search.setFocus();QTest.keyClick(h.search, Qt.Key_Return);app.processEvents()
     assert digest(w.project) == before and g.lesson is None
+    assert h.trail.rows['f-first'].hasFocus()
+    h.mode_buttons['list'].click()
+    h.search.setFocus();QTest.keyClick(h.search, Qt.Key_Return);app.processEvents()
     assert h.lessons.hasFocus()
     assert not any(b.autoDefault() or b.isDefault() for b in h.findChildren(QPushButton))
     h.search.setText('no-such-lesson');assert not h.start.isEnabled()
@@ -120,7 +123,8 @@ def main():
     checked('Light/dark contrast and live appearance; compact layout at 100–200% text')
 
     h.select_lesson('f-first');h.start_selected();assert g.lesson['id']=='f-first'
-    g.answer.setCurrentIndex(2);g.check()
+    # Choices are shuffled for each lesson, so select the configured answer.
+    g.answer.setCurrentIndex(g.answer.findData(g.active_step['answer']));g.check()
     assert g.steps.currentIndex()==0 and g.next_button.isVisible()
     assert 'passed' in g.feedback.text();g.advance();assert g.steps.currentIndex()==1
     checked('Checkpoint result remains visible until explicit Next step')
@@ -250,7 +254,7 @@ def main():
     checked('Ahuja lesson changes the modeled loop and phase margin through keyboard-accessible controls')
 
     h.search.setText('nulling resistor');assert h.selected()['id']=='project-miller'
-    h.start_selected();assert w.cell['name']=='two_stage_opamp' and g.steps.count()==6
+    h.start_selected();assert w.cell['name']=='two_stage_opamp' and g.steps.count()==len(g.lesson['steps'])
     g.analog_action.click();study=g.frequency_dialog
     assert study.values.item(2,3).text()=='At infinity' and '202 pF' in study.legend.text()
     study.resistor.setValue(500);assert study.values.item(2,3).text().startswith('Right half plane')
@@ -320,7 +324,7 @@ def main():
     g.answer.setCurrentIndex(g.answer.findData(g.active_step['answer']));g.check()
     g.steps.setCurrentIndex(1)
     g.workspace()
-    assert w.mode_combo.currentIndex()==1 and g.controls['Run lesson'].text()=='Compare extracted interconnect'
+    assert w.mode_combo.currentIndex()==1 and g.controls['Run lesson'].text()=='Compare interconnect'
     g.run();deadline=time.monotonic()+30
     while w.run_manager.busy and time.monotonic()<deadline:QTest.qWait(20)
     assert not w.run_manager.busy and g.controls['Results'].isEnabled()
@@ -342,8 +346,9 @@ def main():
     g.grab().save(str(out/'guide-reflection.png'))
     # A wider font must reflow even when the saved text-size preference is 100%.
     g.setStyleSheet(g.styleSheet()+'\nQPushButton {font-size:24px;}')
-    g.resize(360,700);QTest.qWait(40);g.arrange_actions();QTest.qWait(40)
-    assert g.control_columns==1 and g.scroll.horizontalScrollBar().maximum()==0
+    g.resize(360,700);QTest.qWait(40)
+    assert g.scroll.horizontalScrollBar().maximum()==0
+    assert g.controls['Engine setup'].y()>g.controls['Save work'].y()
     h.apply_theme()
     for scale in (100,200):
         h.set_text_scale(scale);g.resize(420,700);QTest.qWait(40)

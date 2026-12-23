@@ -8,19 +8,85 @@ from pathlib import Path
 
 from .model import atomic_write, clone, design_digest, digest, file_digest, load_project, now, scalar
 
-RULES = {'structure','nets','value','hierarchy','layout','saved','result','current','difference',
+RULES = {'structure','nets','value','hierarchy','layout','saved','result','current','difference','standard_cell',
          'digital_sources','digital','sar','config','config_number','rtl_contains','capstone','campaign',
-         'device_metrics','layout_exercise','inverter','analog_project','layout_decisions','lc_bode'}
+         'device_metrics','layout_exercise','inverter','analog_project','layout_decisions','layout_study','signal_study','lc_bode','bench_lesson','loop_study','uart_implementation','sequence_experiment','path_experiment'}
 # Increment for a change to grading semantics. Unrelated application releases
 # must not erase a student's earned progression; exact grader identity is also
 # retained on each newly awarded evidence record.
 CHECKER_REVISION = 1
+DIFFICULTIES = ('Easy', 'Medium', 'Hard')
+LESSON_XP = dict(zip(DIFFICULTIES, (100, 150, 200)))
+
+# Credit earned under the audited rubric remains historical evidence. New
+# runs are always checked against the current lesson.
+REVIEWED_PROGRESS = {
+    "a-gmid-tradeoff": "a2345e20ed2ffd6dd7b8cebd50085d168d40f1cf33b6ec8085720128e7d8c40a",
+    "a-switch-drive": "c0a2db3a977f5be3f479a09d0ef770134caf2c0ea5ccc654ab69751f8aa2565b",
+    "tb-tia-step": "8bced99a3c98b11d1cbcdc2f1ff4c8192560f3b46c206f085a7605ff58b1c2c1",
+    "tb-opamp-step": "f77cb95e030e5339d0d6117f76c206330d4badcb7a24816ea741531c21aede7a",
+    "tb-balanced-stimulus": "61f1165fb5897625e7f2f77d85ad8a52bed1bc5d1ff5fb983437caa799a5b922",
+    "tb-divider-sweep": "a720f793ea5c2aac1fa85c38b6f88796f63d87a55c3827275ce37fd3d849d5e0",
+    "tb-opamp-ac": "0848e211e6e68b3d5d9837053de72871251c8967263ba2481ff562a9a0e1b75f",
+}
+
+
+@lru_cache(maxsize=1)
+def difficulty_map():
+    from .getting_started import resource_root
+    source = resource_root()/'examples/student-hub/difficulty.json'
+    bands = json.loads(source.read_text(encoding='utf-8'))
+    labels = {key: band for band, keys in bands.items() for key in keys}
+    if set(bands) != set(DIFFICULTIES) or len(labels) != sum(map(len,bands.values())):
+        raise ValueError('Assign each lesson exactly one difficulty.')
+    from .student_extension import difficulty
+    from .student_system_paths import difficulty as system_difficulty
+    from .student_arcade import difficulty as arcade_difficulty
+    from .student_workshops import difficulty as workshop_difficulty
+    from .student_converter_course import difficulty as converter_difficulty
+    from .student_instrument_labs import difficulty as instrument_difficulty
+    return {**labels, **difficulty(), **system_difficulty(), **arcade_difficulty(),
+            **workshop_difficulty(), **converter_difficulty(), **instrument_difficulty()}
+
+
+def difficulty_for(key):
+    try:
+        return difficulty_map()[key]
+    except KeyError as exc:
+        raise ValueError('Assign a difficulty to lesson '+key+'.') from exc
 
 
 def curriculum():
     from .getting_started import resource_root
+    from .student_layout_labs import course, lessons
+    from . import student_beacon, student_signal_labs, student_standard_cells, student_testbench
     data = json.loads((resource_root()/'examples/student-hub/curriculum.json').read_text(encoding='utf-8'))
+    data['lessons'].extend(lessons(course()))
+    data['lessons'].extend(student_signal_labs.lessons(student_signal_labs.course()))
+    data['paths'].append(dict(student_testbench.PATH))
+    data['lessons'].extend(student_testbench.lessons())
+    data['paths'].append(dict(student_standard_cells.PATH))
+    data['lessons'].extend(student_standard_cells.lessons())
+    data['lessons'].extend(student_beacon.lessons())
+    from .student_sequences import lessons as design_sequences
+    data['lessons'].extend(design_sequences())
+    from .student_extension import lessons as extended_paths
+    data['lessons'].extend(extended_paths())
+    from .student_system_paths import lessons as system_paths
+    data['lessons'].extend(system_paths())
+    from .student_arcade import lessons as arcade_lessons
+    data['lessons'].extend(arcade_lessons())
+    from .student_workshops import lessons as workshop_lessons
+    data['lessons'].extend(workshop_lessons())
+    from .student_instrument_labs import lessons as instrument_lessons
+    data['lessons'].extend(instrument_lessons())
+    from .student_loop_study import add_checkpoints
+    add_checkpoints(data['lessons'])
+    for lesson in data['lessons']:
+        lesson['difficulty'] = difficulty_for(lesson['id'])
     validate_curriculum(data)
+    from .student_paths import validate_routes
+    validate_routes(data['lessons'])
     return data
 
 
@@ -37,6 +103,8 @@ def validate_curriculum(data):
         ids.add(lesson['id'])
         if lesson['path'] not in {*paths,'capstone'}:
             raise ValueError('Unknown learning path.')
+        if lesson.get('difficulty') not in DIFFICULTIES:
+            raise ValueError('Choose Easy, Medium or Hard for every lesson.')
         if not re.fullmatch('[a-z][a-z0-9-]{1,60}',lesson['workspace']):raise ValueError('Invalid lesson workspace.')
         steps = lesson['steps']
         if not steps or len({s['id'] for s in steps}) != len(steps):raise ValueError('Steps need unique IDs.')
@@ -67,31 +135,94 @@ def checker_stamp():
                    file_digest(Path(__file__).with_name('student_inverter.py')),
                    file_digest(Path(__file__).with_name('student_analog.py')),
                    file_digest(Path(__file__).with_name('student_filters.py')),
-                   file_digest(Path(__file__).with_name('student_layout_decisions.py'))])
+                   file_digest(Path(__file__).with_name('student_layout_decisions.py')),
+                   file_digest(Path(__file__).with_name('student_layout_labs.py')),
+                   file_digest(Path(__file__).with_name('student_layout_signoff.py')),
+                   file_digest(Path(__file__).with_name('student_signal_labs.py')),
+                   file_digest(Path(__file__).with_name('student_signal_circuits.py')),
+                   file_digest(Path(__file__).with_name('student_converter_checks.py')),
+                   file_digest(Path(__file__).with_name('student_converter_circuits.py')),
+                   file_digest(Path(__file__).with_name('student_device_labs.py')),
+                   file_digest(Path(__file__).with_name('student_testbench.py')),
+                   file_digest(Path(__file__).with_name('student_opamp_verification.py')),
+                   file_digest(Path(__file__).with_name('student_paths.py')),
+                   file_digest(Path(__file__).with_name('student_beacon.py')),
+                   file_digest(Path(__file__).with_name('student_standard_cells.py')),
+                   file_digest(Path(__file__).with_name('student_cell_layout.py')),
+                   file_digest(Path(__file__).with_name('student_cell_specs.py')),
+                   file_digest(Path(__file__).with_name('student_cell_characterization.py')),
+                   file_digest(Path(__file__).with_name('student_cell_row.py')),
+                   file_digest(Path(__file__).with_name('student_circuit_challenges.py')),
+                   file_digest(Path(__file__).with_name('student_logic_cells.py')),
+                   file_digest(Path(__file__).with_name('student_layout_passives.py')),
+                   file_digest(Path(__file__).with_name('student_spi.py')),
+                   file_digest(Path(__file__).with_name('student_sequences.py')),
+                   file_digest(Path(__file__).with_name('student_extension.py')),
+                   file_digest(Path(__file__).with_name('student_extension_rtl.py')),
+                   file_digest(Path(__file__).with_name('student_path_experiments.py')),
+                   file_digest(Path(__file__).with_name('student_system_paths.py')),
+                   file_digest(Path(__file__).with_name('student_system_models.py')),
+                   file_digest(Path(__file__).with_name('student_system_rtl.py')),
+                   file_digest(Path(__file__).with_name('student_arcade.py')),
+                   file_digest(Path(__file__).with_name('student_arcade_benches.py')),
+                   file_digest(Path(__file__).with_name('student_workshops.py')),
+                   file_digest(Path(__file__).with_name('student_workshop_benches.py')),
+                   file_digest(Path(__file__).with_name('student_workshop_models.py')),
+                   file_digest(Path(__file__).with_name('student_workshop_package.py')),
+                   file_digest(Path(__file__).with_name('student_instrument_labs.py')),
+                   file_digest(Path(__file__).with_name('student_instrument_physical.py')),
+                   file_digest(Path(__file__).with_name('student_digital_sequence.py')),
+                   file_digest(Path(__file__).with_name('student_sequence_checks.py')),
+                   file_digest(Path(__file__).with_name('student_loop_study.py'))])
 
 
 def lesson_stamp(lesson):
-    return digest(dict(lesson=lesson,checker_revision=CHECKER_REVISION))
+    graded = {key:value for key,value in lesson.items() if key!='difficulty'}
+    return digest(dict(lesson=graded,checker_revision=CHECKER_REVISION))
 
 
 def earned(state, lesson):
-    record=state.get('lessons',{}).get(lesson['id'],{})
-    return record.get('steps',{}) if record.get('stamp')==lesson_stamp(lesson) else {}
+    record=state.get('lessons',{}).get(lesson['id'])
+    if not record or not record.get('stamp'):
+        return {}
+    if record['stamp']==lesson_stamp(lesson):
+        return record.get('steps',{})
+    prior = REVIEWED_PROGRESS.get(lesson['id'])
+    if prior and record.get('stamp')==prior:
+        return record.get('steps',{})
+    from .student_loop_study import legacy_lesson
+    old = legacy_lesson(lesson)
+    if old and record.get('stamp')==lesson_stamp(old):
+        # The new experiment must be earned, while earlier correct answers
+        # and written reflections retain their historical evidence.
+        return record.get('steps',{})
+    return {}
 
 
 def complete(state, lesson):
-    return all(s['id'] in earned(state,lesson) for s in lesson['steps'])
+    steps = earned(state, lesson)
+    return all(step['id'] in steps for step in lesson['steps'])
 
 
-def missing_prerequisites(state, lesson, data):
-    by_id={l['id']:l for l in data['lessons']}
+def completion_xp(state, lessons):
+    awards = dict(state.get('xp_awards', {}))
+    for lesson in lessons:
+        if lesson['id'] not in awards and complete(state, lesson):
+            awards[lesson['id']] = LESSON_XP[lesson['difficulty']]
+    return awards
+
+
+def missing_prerequisites(state, lesson, data, *, by_id=None, completed=None):
+    if by_id is None:
+        by_id={l['id']:l for l in data['lessons']}
     missing=[];visited=set()
     def visit(key):
         if key in visited:return
         visited.add(key)
         for parent in by_id[key]['requires']:
             visit(parent)
-            if not complete(state,by_id[parent]) and parent not in missing:missing.append(parent)
+            parent_complete = complete(state,by_id[parent]) if completed is None else parent in completed
+            if not parent_complete and parent not in missing:missing.append(parent)
     visit(lesson['id']);return missing
 
 
@@ -112,6 +243,9 @@ class Portfolio:
     def validate(state):
         if not isinstance(state,dict) or state.get('version')!=1 or not isinstance(state.get('workspaces'),dict) or not isinstance(state.get('lessons'),dict):
             raise ValueError('Cannot read student progress. Preserve progress.json and restore a valid learning record.')
+        awards = state.get('xp_awards', {})
+        if not isinstance(awards, dict) or any(type(xp) is not int or xp <= 0 for xp in awards.values()):
+            raise ValueError('Invalid saved lesson XP.')
         for record in state['workspaces'].values():
             if not isinstance(record,dict) or not isinstance(record.get('project_id'),str) or not isinstance(record.get('path'),str):
                 raise ValueError('Invalid saved lesson workspace.')
@@ -141,6 +275,11 @@ class Portfolio:
         state=clone(self.state);record=state['lessons'].setdefault(lesson['id'],{})
         record.setdefault('notes',{})[step['id']]=text;self.write(state)
 
+    def sync_xp(self, lessons):
+        awards = completion_xp(self.state, lessons)
+        if awards != self.state.get('xp_awards', {}):
+            self.write({**self.state, 'xp_awards': awards})
+
     def award(self, lesson, step, evidence, data):
         workspace=self.workspace(lesson)
         if not workspace or workspace['project_id']!=evidence.get('project_id'):
@@ -150,10 +289,15 @@ class Portfolio:
         if any(s['id'] not in earned(self.state,lesson) for s in previous):raise ValueError('Complete the earlier steps in this lesson first.')
         state=clone(self.state);record=state['lessons'].setdefault(lesson['id'],{})
         stamp=lesson_stamp(lesson)
-        if record.get('stamp')!=stamp:record['steps']={}
+        if record.get('stamp')!=stamp:record['steps']=clone(earned(self.state,lesson))
         record['stamp']=stamp
         record['steps'][step['id']]=dict(kind=step['kind'],earned=now(),evidence=clone(evidence))
+        awards = state.setdefault('xp_awards', {})
+        gained = 0
+        if lesson['id'] not in awards and complete(state, lesson):
+            gained = awards[lesson['id']] = LESSON_XP[lesson['difficulty']]
         self.write(state)
+        return gained
 
     def export(self, destination, data):
         payload=dict(version=1,exported=now(),curriculum=digest(data),progress=clone(self.state),projects={})
@@ -167,6 +311,32 @@ class Portfolio:
         # Run directories stay beside the application; hashes and paths identify
         # the evidence. This export is a learning record, not a signoff package.
         atomic_write(destination,json.dumps(payload,indent=2,ensure_ascii=False,allow_nan=False)+'\n')
+
+
+def tools_for_lesson(lesson):
+    from .student_signal_circuits import NATIVE
+    from .student_layout_labs import PROCESS
+    requirements = []
+    stage = lesson.get('inverter_stage')
+    kinds = [s.get('rule', {}) for s in lesson['steps']]
+    experiment = next((rule['experiment'] for rule in kinds if rule.get('type') == 'sequence_experiment'), None)
+    mixed = any(r.get('type') in {'sar','capstone','campaign'} for r in kinds)
+    if any(r.get('type') == 'uart_implementation' for r in kinds):
+        requirements.append('SKY130 HD digital platform and implementation tools')
+    if (lesson.get('bench_project') or lesson.get('signal_lab') in NATIVE
+            or (lesson.get('standard_cell') and lesson['standard_cell']!='abutment')
+            or lesson.get('analog_project') or stage in ('dc','transient','handoff') or mixed or experiment in ('adc', 'pvt')):
+        requirements.append('ngspice')
+    if lesson['path']=='digital' or mixed or any(rule.get('type') == 'digital' for rule in kinds):
+        requirements.append('Icarus Verilog')
+    if lesson.get('vga_lesson') or lesson.get('arcade_game') or lesson.get('vga_workshop'):
+        requirements.append('VGA Playground assets for live preview')
+    if stage in ('drc','lvs','handoff') or lesson.get('layout_lab') in PROCESS or any(
+            s['id']=='post-layout' for s in lesson['steps']):
+        requirements.append('Matching process verification decks and physical tools')
+    if lesson.get('layout_lab') == 'spiral-filter':
+        requirements.append('openEMS with the included teaching stack')
+    return tuple(requirements)
 
 
 def prepare_lesson(project, tools=None, toolchain='auto'):
@@ -229,12 +399,40 @@ def evaluate(step, lesson, project, rows=(), path=None, answer=None, note=''):
         if answer!=step['answer']:raise ValueError('Try again. '+step['explanation'])
         return dict(**evidence,answer=answer,explanation=step['explanation'])
     if step['kind']=='reflection':
-        if len(note.strip())<40:raise ValueError('Record your observation and reasoning in at least 40 characters.')
-        return dict(**evidence,note=note.strip(),assessment='Recorded reflection; not automatically assessed for correctness.')
+        from .student_paths import reflection_body
+        body = reflection_body(note)
+        terms = set(re.findall(r'[^\W_]+',body.casefold()))
+        if len(body)<40 or len(terms)<4:
+            raise ValueError('Record the test conditions, an observation and your reasoning in at least 40 characters.')
+        return dict(**evidence,note=note.strip(),assessment='Recorded reflection for instructor review.')
     rule=step['rule'];kind=rule['type']
+    if kind=='path_experiment':
+        from .student_path_experiments import check
+        return dict(**evidence, **check(project, rule['experiment']))
+    if kind=='uart_implementation':
+        from .student_sequence_checks import check_uart
+        return dict(**evidence, **check_uart(project, rows, rule['stage']))
+    if kind=='sequence_experiment':
+        from .student_sequence_checks import check_experiment
+        return dict(**evidence, **check_experiment(project, rows, rule['experiment']))
     if kind=='analog_project':
         from .student_analog import check
         return dict(**evidence, **check(project, lesson['analog_project'], step['id'], rows))
+    if kind=='layout_study':
+        from .student_layout_labs import check
+        return dict(**evidence, **check(project, lesson, step['id'], rows))
+    if kind=='signal_study':
+        from .student_signal_labs import check
+        return dict(**evidence, **check(project, lesson, step['id'], rows))
+    if kind=='bench_lesson':
+        from .student_testbench import check
+        return dict(**evidence, **check(project, lesson, rows, step['id']))
+    if kind=='loop_study':
+        from .student_loop_study import check
+        return dict(**evidence, loop_measurements=check(project,lesson['starter']))
+    if kind=='standard_cell':
+        from .student_standard_cells import check
+        return dict(**evidence, **check(project, lesson, step['id'], rows))
     if kind in ('layout_decisions','lc_bode'):
         if kind=='layout_decisions':
             from .student_layout_decisions import EXTRACTION_STEPS, check_geometry, check_run
@@ -258,7 +456,17 @@ def evaluate(step, lesson, project, rows=(), path=None, answer=None, note=''):
     elif kind=='value':
         value=find(rule['device'])
         for field in rule['field'].split('.'):value=value[field]
-        require(math.isclose(scalar(value),scalar(rule['value']),rel_tol=1e-9),f'Set {rule["device"]} {rule["field"]} to {rule["value"]}.')
+        numeric=scalar(value)
+        if lesson['id']=='f-debug' and rule['device']=='Rload':
+            require(numeric>0,'Use a positive load resistance.')
+            for name in ('R1','R2'):
+                require(math.isclose(scalar(find(name)['value']),1e4),'Keep the two divider resistors at 10 kΩ.')
+            evidence['load_resistance_ohm']=numeric
+        elif lesson['id'] in ('a-gmid-size','a-gmid-tradeoff') and rule['field']=='params.w':
+            require(numeric>0,'Use a positive transistor width. The next checkpoint checks the measured bias targets.')
+            evidence['device_width_m']=numeric
+        else:
+            require(math.isclose(numeric,scalar(rule['value']),rel_tol=1e-9),f'Set {rule["device"]} {rule["field"]} to {rule["value"]}.')
     elif kind=='nets':require(find(rule['device'])['nets']==rule['nets'],'Review the terminal net assignments.')
     elif kind=='hierarchy':require(len(project['cells'])>=rule['minimum'] and any(d['kind']=='X' for d in devices),'Keep the reusable cell and its instance.')
     elif kind=='layout':require(sum(len(c['shapes']) for c in project['cells'])>=rule['minimum'],'Open the lesson geometry before checking. This checks geometry presence only.')
@@ -320,7 +528,19 @@ def evaluate(step, lesson, project, rows=(), path=None, answer=None, note=''):
             require([f for f in files if f['role']=='testbench']==[wanted],'Restore the original reference testbench before earning this checkpoint.')
             require(result.get('digital_result',{}).get('stage')=='simulate','Run the reference simulation, not only compilation or synthesis.')
             log=result['digital_result']['artifacts']['log']['path']
-            require('STUDENT_CHECKS PASS '+rule['design'] in (Path(record['run'])/log).read_text(encoding='utf-8'),'The reference testbench did not finish all checks.')
+            # Arcade reference benches report the game key. The design key also identifies the project template.
+            marker = 'STUDENT_CHECKS PASS '+lesson.get('arcade_game',rule['design'])
+            output = (Path(record['run'])/log).read_text(encoding='utf-8')
+            lines = {line.strip() for line in output.splitlines()}
+            if checkpoint := rule.get('checkpoint'):
+                marker += ' '+checkpoint
+                require(marker in lines, f'The reference testbench did not pass this checkpoint ({checkpoint}). '
+                                         'Open Results and inspect the verdict for this milestone.')
+            else:
+                require(marker in lines, 'The reference testbench did not finish all checks.')
+            if lesson.get('sequence_material'):
+                evidence['test_marker'] = marker
+                evidence['sequence_summary'] = f"Reference simulation passed for {lesson['title']}."
         elif kind=='sar':
             samples=result.get('mixed_signal',{}).get('samples',[]);done=[s for s in samples if s['outputs'].get('done')==1]
             actual=[s['outputs'].get('code') for s in done];edges=[s['edge'] for s in done]

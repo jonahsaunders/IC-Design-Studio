@@ -4,7 +4,7 @@ import threading
 import time
 import unittest
 
-from PySide6.QtCore import QCoreApplication, QTimer
+from PySide6.QtCore import QTimer
 
 from icstudio.probes.host_annotations_probe import wait
 
@@ -12,7 +12,8 @@ from icstudio.probes.host_annotations_probe import wait
 class HostingWaitTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.app = QCoreApplication.instance() or QCoreApplication([])
+        from tests.qt_application import application
+        cls.app = application()
 
     def test_python_worker_and_qt_callbacks_both_progress(self):
         started, finished = threading.Event(), threading.Event()

@@ -119,3 +119,38 @@ scribe boundary, and the trial additions correctly fail that boundary rule.
 The audit deliberately keeps boundary and electrical acceptance separate.
 The [retained coverage evidence](validation/gf180-fill-coverage-2026-10-09.json)
 records matching Windows/Linux results and separate trial-layout checks.
+
+## Replay the integrated application
+
+The historical acceptance gate checks each original source hash and reports
+all discrepancies together. Retained bytes document the implementation
+used in October. They do not qualify later code. Run the following check
+with the original digital payload configured in `ICSTUDIO_DIGITAL_PAYLOAD`
+and a new output directory.
+
+```sh
+python scripts/replay_gf180_density.py --output build/gf180-replay
+```
+
+The default requires the original runtime archive beginning `3f427577` and
+its installed file inventory. The **Experimental GF180 hosted diagnostic**
+workflow selects `--hosted-diagnostic` explicitly and requires the separate
+Linux payload beginning `7ee41be3` from [run 37997720288](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/37997720288).
+It uses the checked-out Python backend. After the hosted artifact expires,
+the workflow requires a retained copy with the same identity.
+
+The replay covers C and D counter, UART and APB blocks, fill counts,
+supplemental geometry checks, final connectivity, extracted timing, formal
+equivalence and deliberate logic faults. Each run writes `replay.json`
+and stage evidence. It cannot replace the independent native-deck, macro,
+cross-platform and installation audits in the qualification matrix.
+
+### December 11 hosted result
+
+[Run 48883449156](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48883449156)
+on `2ff68041190b5804f0a978e1ca26d48701fae5fd` completed all six C/D cases with
+the hosted Linux payload. Counter, UART and APB each reached extracted
+timing and equivalence and rejected the deliberate logic change on both
+variants. The [diagnostic archive](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48883449156/artifacts/16579878484)
+has SHA-256 `4709bf6dc44f69349fec74c028ba227a1faad11301f4d2a832958823e0b0061b`.
+The replay with the original installed payload remains open.

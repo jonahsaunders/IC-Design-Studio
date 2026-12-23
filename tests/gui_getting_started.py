@@ -14,6 +14,7 @@ def main():
     parser.add_argument('--evidence', type=Path, default=ROOT / 'build/getting-started-evidence')
     parser.add_argument('--pdk-packages', type=Path)
     parser.add_argument('--full', action='store_true', help='Also run long characterization examples')
+    parser.add_argument('--first-wave-only', action='store_true', help='Run the offline gallery and worker smoke test')
     args = parser.parse_args(); out = args.evidence.resolve(); out.mkdir(parents=True, exist_ok=True)
     os.environ['XDG_DATA_HOME'] = str(out / 'profile/data')
     os.environ['XDG_CONFIG_HOME'] = str(out / 'profile/config')
@@ -35,8 +36,8 @@ def main():
     QStandardPaths.writableLocation=staticmethod(lambda kind:str(out/'profile/data'/str(kind.value)))
     w = Studio(recover=False); w.error = errors.append; w.resize(1500, 960); w.show()
     exe = find_ngspice(os.environ.get('ICSTUDIO_TEST_NGSPICE', ''))
-    if not exe: raise RuntimeError('Set ICSTUDIO_TEST_NGSPICE to a real simulator.')
-    w.settings.setValue('engine/ngspice', exe)
+    if not exe and not args.first_wave_only: raise RuntimeError('Set ICSTUDIO_TEST_NGSPICE to a real simulator.')
+    if exe: w.settings.setValue('engine/ngspice', exe)
     w.jobs_dir = out / 'runs with spaces'
     def wait(predicate, timeout=90):
         deadline = time.monotonic() + timeout
@@ -47,9 +48,51 @@ def main():
     dlg = w.start_here(); QTest.qWait(80)
     assert dlg.example_list.count() == len(examples())
     dlg.grab().save(str(out / 'start-here.png'))
+    from PySide6.QtCore import QTimer
+    from icstudio.studio_tour import SCENES
+    visited = []
+    def check_tour():
+        tour = app.activeModalWidget()
+        try:
+            assert tour and tour.timer.isActive()
+            tour.play.click()
+            assert not tour.timer.isActive()
+            for index, (_, title, caption, _) in enumerate(SCENES):
+                assert title in tour.heading.text() and caption == tour.caption.text()
+                assert not tour.preview.pixmap().isNull()
+                visited.append(index)
+                tour.forward.click()
+            assert tour.index == 0 and tour.timer.isActive()
+        except Exception as exc:
+            errors.append('Tour check failed ' + repr(exc))
+        finally:
+            if tour:
+                tour.accept()
+    QTimer.singleShot(50, check_tour)
+    dlg.tour.click()
+    assert not errors and visited == list(range(len(SCENES))), (errors, visited)
     dlg.search.setText('nothing matches this phrase'); assert dlg.example_list.count() == 0; assert not dlg.open_button.isEnabled()
     dlg.search.setText('01 ·'); assert dlg.example_list.count() == 1
     dlg.open_button.click(); assert not dlg.isVisible(); assert w.path is None
+    w.saved_hash = digest(w.project)
+    previous = w.project['id']
+    dlg = w.start_here()
+    started = time.monotonic()
+    dlg.first_wave.click()
+    assert w.project['id'] != previous and not dlg.isVisible()
+    wait(lambda: w.run_manager.busy)
+    first = w.run_manager.rows[-1]
+    assert first['state'] == 'Complete' and max(first['result']['traces']['vout']) > 1
+    elapsed = time.monotonic() - started
+    (out / 'first-waveform.json').write_text(json.dumps(
+        dict(seconds=elapsed, scope='Gallery button through completed built-in RC worker',
+             version=__version__, samples=len(first['result']['x']))))
+    if args.first_wave_only:
+        assert elapsed < 120, 'First gallery waveform exceeded two minutes'
+        w.saved_hash = digest(w.project)
+        w.close()
+        print('Gallery RC worker completed in', round(elapsed, 2), 'seconds')
+        return
     outcomes = []
     for entry in examples():
         w.saved_hash = digest(w.project)

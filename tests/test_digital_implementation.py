@@ -187,6 +187,10 @@ class DigitalImplementationTests(unittest.TestCase):
         netlist.write_text(broken)
         result=json.loads((faulty/'result.json').read_text());result['digital_result']['artifacts']['netlist']=flow.artifact(faulty,netlist)
         atomic_write(faulty/'result.json',json.dumps(result))
+        with self.assertRaisesRegex(ValueError, 'Saved result changed'):
+            job_store.read_result(faulty/'result.json',self.project['id'])
+        # Give this deliberately different, test-only upstream its own receipt.
+        job_store.state(faulty,'complete',fixture='deliberate gate-level fault')
         bad=self.run_stage(self.project,'equivalence',self.root/'inequivalent',faulty)
         self.assertEqual((self.root/'inequivalent/netlist.v').read_text(),broken,'The proof must consume the injected gate-level fault')
         self.assertEqual(bad['digital_result']['verdict'],'FAIL',(self.root/'inequivalent/engine.log').read_text()[-5000:])

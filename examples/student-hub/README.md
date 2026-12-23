@@ -1,12 +1,15 @@
 # Student Hub projects
 
-Open **View → Student Hub** for six learning paths and the advanced sensor
-acquisition project. The [course guide](../../docs/STUDENT_HUB.md) explains all
-41 core lessons, progression, evidence and model limits. The additional
-[PDK inverter course](../../docs/STUDENT_INVERTER.md) adds eight lessons per
-revision, from schematic and simulation to layout, DRC/LVS repairs and review.
+Open **View → Student Hub** for eleven worlds. The
+[illustrated course guide](../../docs/STUDENT_HUB.md) lists 328 distinct
+lessons, including the advanced sensor-acquisition project and the eight-stage
+[PDK inverter course](../../docs/STUDENT_INVERTER.md) available for each
+supported revision.
 `inverter-course.json` contains its teaching material and checkpoints;
 `icstudio.student_inverter` binds separate course instances to exact PDK content.
+
+The five [converter build paths](../../docs/STUDENT_CONVERTERS.md) each use
+one editable ngspice schematic across three measured milestones.
 
 `curriculum.json` contains the ordered lessons, prerequisite graph, instructions
 and checkpoint requirements. `study-guide.json` adds concepts, worked examples,
@@ -19,7 +22,7 @@ Foundations and Analog lessons use the included teaching solver. Digital lessons
 use Icarus through the selected Included or Custom digital toolchain; Run lesson
 opens setup when needed. Mixed Signal and the capstone require native local
 ngspice and Icarus separately. Configure and check those native tools through
-**More → Engine setup…** in the Hub. Inverter physical checkpoints can use
+**Student Hub menu → Engine setup…** in the Hub. Inverter physical checkpoints can use
 the included Magic/Netgen runtime. See
 [engine setup](../../docs/STUDENT_HUB.md#engines-and-models).
 
@@ -37,5 +40,5 @@ copy; edit saved-project RTL through the Digital workspace.
 
 The new design labs include four measured gm/ID exercises, four bounded layout
 repairs and three deliberately broken RTL projects with independent testbenches.
-Use **More → Export portfolio report** for readable HTML; the JSON learning
+Use **Student Hub menu → Export portfolio report** for readable HTML; the JSON learning
 record remains the export that embeds saved project snapshots.

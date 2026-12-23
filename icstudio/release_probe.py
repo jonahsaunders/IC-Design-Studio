@@ -35,6 +35,11 @@ def main(output):
             rc = example_copy(gallery['rc'])
             response = teaching_simulation(rc, rc['top'], rc['analysis'])['traces']['vout']
             assert max(response) > min(response), 'Packaged RC example produced no waveform'
+            from .first_waveform import exercise
+            from .studio_tour import capture, SCENES
+            report['first_waveform'] = exercise(rc)
+            assert all(capture(index).is_file() for index in range(len(SCENES)))
+            report['checks'].append('Studio Complete tour and RC edit, save, reopen and numerical comparison')
             banba = project_status(example_copy(gallery['gf180-banba-layout']))
             assert banba and banba['valid'], 'Packaged Banba evidence failed its archive checks'
             report['checks'].append('offline Help, first RC waveform and archived Banba results')
@@ -225,6 +230,9 @@ def main(output):
         from .experimental_probe import run as experimental_probe
         report['experimental']=experimental_probe(window,out)
         report['checks'].extend(report['experimental']['checks'])
+        from .engineering_probe import run as engineering_probe
+        report['engineering']=engineering_probe(window,out)
+        report['checks'].extend(report['engineering']['checks'])
         from .inductor_probe import run as inductor_probe
         report['inductor']=inductor_probe(window,out)
         report['checks'].extend(report['inductor']['checks'])

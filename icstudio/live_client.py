@@ -136,7 +136,7 @@ class LiveClient(QObject):
         state = dict(schema=2, server=self.server, workspace=self.workspace, token=self.token,
                      project=self.project, revision=self.revision, info=self.info,
                      pending=self.pending, conflict=self.conflict, server_certificate=self.server_certificate)
-        atomic_write(self.journal, json.dumps(state, allow_nan=False))
+        atomic_write(self.journal, json.dumps(state, allow_nan=False), private=True)
         self.journal.chmod(0o600)
 
     @classmethod

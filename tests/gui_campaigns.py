@@ -7,7 +7,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import tempfile
 import time
 import unittest
-from PySide6.QtCore import QProcess,Qt
+from PySide6.QtCore import QProcess,Qt,QSettings
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication,QWidget,QLabel,QDialog
 from icstudio.model import clone
@@ -20,8 +20,10 @@ from tests.test_verification_campaigns import fixture,prepare_job
 
 
 class StudioFixture(QWidget):
-    def __init__(self,project):
+    def __init__(self,project,root):
         super().__init__();self.project=project;self.dark=False;self.run_manager=RunManager(self)
+        self.settings=QSettings(str(root/'campaign.ini'), QSettings.IniFormat)
+        self.settings.setFallbacksEnabled(False)
     def prepare_simulation(self,settings,engine='builtin',project=None,cid=None):
         return prepare_job(settings,engine,project or self.project,cid or self.project['top'])
     def flush_inspector(self):return True
@@ -49,7 +51,7 @@ class CampaignGuiTests(unittest.TestCase):
         self.app.processEvents();self.assertTrue(condition(),'Timed out waiting for GUI campaign state')
 
     def test_interactive_matrix_pages_conditions_without_losing_export_data(self):
-        p,plan=fixture(85);p['test_plans']=[plan];studio=StudioFixture(p);self.windows.append(studio)
+        p,plan=fixture(85);p['test_plans']=[plan];studio=StudioFixture(p,self.root);self.windows.append(studio)
         jobs=prepare(p,plan,prepare_job)
         studio.run_manager.rows=[dict(id=str(i),job=job,state='Queued',log='') for i,job in enumerate(jobs)]
         window=TestPlanWindow(studio);self.windows.insert(0,window)
@@ -59,7 +61,7 @@ class CampaignGuiTests(unittest.TestCase):
         self.assertFalse(window.next_conditions.isEnabled());self.assertTrue(window.previous_conditions.isEnabled())
 
     def test_background_capture_uses_saved_revision_and_results_are_paged(self):
-        p,plan=fixture(105);studio=StudioFixture(p);self.windows.append(studio);note=QLabel(studio)
+        p,plan=fixture(105);studio=StudioFixture(p,self.root);self.windows.append(studio);note=QLabel(studio)
         original=clone(p)
         capture=prepare_campaign(studio,plan,self.root/'background',note)
         studio.project['name']='Edited during capture'
@@ -71,7 +73,7 @@ class CampaignGuiTests(unittest.TestCase):
         window.close();self.assertFalse(window.campaign.counts()['paused'],'Closing an inspector must not pause other workers')
 
     def test_worker_pause_reopen_resume_preserves_project_and_waveforms(self):
-        p,plan=fixture(5);studio=StudioFixture(p);self.windows.append(studio)
+        p,plan=fixture(5);studio=StudioFixture(p,self.root);self.windows.append(studio)
         campaign=create(self.root/'lifecycle',p,plan,prepare_job)
         window=CampaignWindow(studio,campaign.path);self.windows.insert(0,window);window.show();window.workers.setValue(1)
         window.run();self.until(lambda:bool(campaign.counts().get('Running')))
@@ -90,7 +92,7 @@ class CampaignGuiTests(unittest.TestCase):
     def test_escape_and_reject_pause_owned_worker_and_reopen(self):
         for route in ('escape','reject'):
             with self.subTest(route=route):
-                p,plan=fixture(5);studio=StudioFixture(p);self.windows.append(studio)
+                p,plan=fixture(5);studio=StudioFixture(p,self.root);self.windows.append(studio)
                 campaign=create(self.root/route,p,plan,prepare_job)
                 window=CampaignWindow(studio,campaign.path);self.windows.insert(0,window)
                 window.show();window.workers.setValue(1);window.run()
@@ -112,7 +114,7 @@ class CampaignGuiTests(unittest.TestCase):
         from icstudio.test_plan_ui import PlanEditor
         from icstudio.verification_campaigns import run
         p,plan=statistical_fixture(4);p['test_plans']=[plan]
-        studio=StudioFixture(p);studio.commit=lambda edit,title:edit(studio.project);self.windows.append(studio)
+        studio=StudioFixture(p,self.root);studio.commit=lambda edit,title:edit(studio.project);self.windows.append(studio)
         window=TestPlanWindow(studio);self.windows.insert(0,window)
         distribution=StatisticsEditor(window,p,plan,plan['statistics']);self.windows.insert(0,distribution)
         distribution.count.setValue(6);distribution.seed.setText('31415');distribution.save()
@@ -142,7 +144,7 @@ class CampaignGuiTests(unittest.TestCase):
         p,plan=statistical_fixture(4)
         plan['statistics'].update(kind='correlated',variations=[dict(target='R1.value',absolute_sigma=1e6)])
         p['test_plans']=[plan];original=clone(p)
-        studio=StudioFixture(p);studio.jobs_dir=self.root/'interactive';self.windows.append(studio)
+        studio=StudioFixture(p,self.root);studio.jobs_dir=self.root/'interactive';self.windows.append(studio)
         def validating_prepare(settings,engine,project,cid):
             validate(project)
             return prepare_job(settings,engine,project,cid)

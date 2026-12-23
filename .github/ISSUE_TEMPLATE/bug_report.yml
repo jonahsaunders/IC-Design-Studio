@@ -6,7 +6,7 @@ body:
     id: version
     attributes:
       label: Application version and package
-      placeholder: "0.21.0, Windows portable / source checkout"
+      placeholder: "0.24.0 Studio Complete, Windows portable, commit from Help → About"
     validations:
       required: true
   - type: input

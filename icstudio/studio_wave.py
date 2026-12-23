@@ -1,0 +1,87 @@
+"""Comparable axes, linked cursors and exact-grid residual measurements."""
+from .sample_axis import residual
+from .plot import WavePlot,analysis_kind
+from .wavecalc import plot_result
+
+
+def series(row,expression):
+    original=row.get('result') or {}
+    if not original.get('x') or not original.get('traces'):
+        raise ValueError('Select saved analog waveforms with samples.')
+    name=expression or next(iter(original['traces']))
+    result=original if name in original['traces'] else plot_result(original,name)
+    if len(result['traces'][name])!=len(result['x']):
+        raise ValueError('Inconsistent trace length.')
+    return result,name
+
+
+def link(a,b):
+    a.peer=b.peer=None
+    a.peak_sample=b.peak_sample=None
+    x,y=a.result,b.result
+    if (analysis_kind(x),x.get('x_label'))!=(analysis_kind(y),y.get('x_label')):
+        return 'Different axes. Independent plots.'
+    a.peer=b
+    b.peer=a
+    message='Linked x zoom and nearest-sample cursors. Left click for A, right click for B.'
+    if x['x']!=y['x']:
+        return message+' Different sample grids. No interpolation.'
+    u,v=a.names[0],b.names[0]
+    def unit(result,name):
+        return result.get('trace_units',{}).get(name) or result.get('plot_unit') or result.get('y_label')
+    if unit(x,u)!=unit(y,v) or (not unit(x,u) and u!=v):
+        return message+' Select comparable units to measure differences.'
+    gaps=set(x.get('trace_gaps',{}).get(u,()))|set(y.get('trace_gaps',{}).get(v,()))
+    metrics=residual(x['traces'][u],y['traces'][v],gaps)
+    if not metrics:
+        return message+' No jointly defined samples.'
+    peak,k,rms,count=metrics
+    a.peak_sample=b.peak_sample=k
+    return message+f"   Peak |B−A| {peak:.6g} at {x['x'][k]:.6g} · RMS {rms:.6g} · {count} samples"
+
+
+class LinkedPlot(WavePlot):
+    peer=None
+
+    def sync(self):
+        other=self.peer
+        if not other or not other.result:
+            return
+        other._view_bounds=(*self.bounds()[:2],*other.bounds()[2:])
+        pieces=[]
+        for attr in ('a','b'):
+            pos=getattr(self,attr)
+            nearest=None
+            if pos is not None:
+                x=self.result['x'][pos]
+                xs=other.result['x']
+                axis=other.sample_axis()
+                if axis.low<=x<=axis.high:
+                    nearest=axis.nearest(x)
+                    name=other.names[0]
+                    value=('undefined' if nearest in other.result.get('trace_gaps',{}).get(name,())
+                           else f"{other.result['traces'][name][nearest]:.6g}")
+                    pieces.append(f'{attr.upper()} · x={xs[nearest]:.6g} · {name}={value}')
+                else:
+                    pieces.append(attr.upper()+' outside sample range')
+            setattr(other,attr,nearest)
+        other.cursor_changed.emit('     '.join(pieces) or other.names[0])
+        other.update()
+
+    def mousePressEvent(self,event):
+        super().mousePressEvent(event)
+        self.sync()
+
+    def mouseMoveEvent(self,event):
+        super().mouseMoveEvent(event)
+        if self._pan:
+            self.sync()
+
+    def wheelEvent(self,event):
+        super().wheelEvent(event)
+        self.sync()
+
+    def fit_plot(self):
+        super().fit_plot()
+        if self.peer:
+            WavePlot.fit_plot(self.peer)

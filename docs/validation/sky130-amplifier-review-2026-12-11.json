@@ -1,0 +1,364 @@
+{
+  "status": "reviewed",
+  "acceptance": "not_run",
+  "process": {
+    "id": "sky130A",
+    "revision": "9a491f0ebd51a0aa"
+  },
+  "active_phase": null,
+  "phases": [
+    {
+      "name": "initial",
+      "cases": 108,
+      "largest_changes": [
+        {
+          "name": "output_bias",
+          "kind": "measurements",
+          "unit": "V",
+          "before": 0.9018874517356545,
+          "after": 0.9019420028604589,
+          "delta": 5.455112480434732e-05,
+          "before_status": "passed",
+          "after_status": "passed",
+          "detail": "",
+          "testbench": "opamp_op",
+          "condition": {
+            "corner": "ss",
+            "temperature": 0,
+            "voltage": 1.62
+          }
+        },
+        {
+          "name": "supply_current",
+          "kind": "measurements",
+          "unit": "A",
+          "before": -3.584138886963961e-05,
+          "after": -3.494116776558975e-05,
+          "delta": 9.002211040498654e-07,
+          "before_status": "passed",
+          "after_status": "passed",
+          "detail": "",
+          "testbench": "opamp_op",
+          "condition": {
+            "corner": "ss",
+            "temperature": 0,
+            "voltage": 1.62
+          }
+        },
+        {
+          "name": "static_power",
+          "kind": "specifications",
+          "unit": "W",
+          "before": 7.10114429312668e-05,
+          "after": 6.923067378981185e-05,
+          "delta": -1.7807691414549394e-06,
+          "before_status": "PASS",
+          "after_status": "PASS",
+          "detail": "",
+          "testbench": "opamp_op",
+          "condition": {
+            "corner": "ss",
+            "temperature": 0,
+            "voltage": 1.98
+          }
+        },
+        {
+          "name": "phase_margin",
+          "kind": "measurements",
+          "unit": "deg",
+          "before": 59.64635732778626,
+          "after": 57.592981387051495,
+          "delta": -2.0533759407347674,
+          "before_status": "passed",
+          "after_status": "passed",
+          "detail": "",
+          "testbench": "opamp_ac",
+          "condition": {
+            "corner": "ss",
+            "temperature": 0,
+            "voltage": 1.98
+          }
+        },
+        {
+          "name": "unity_frequency",
+          "kind": "measurements",
+          "unit": "Hz",
+          "before": 5240026.624368222,
+          "after": 4812639.718135285,
+          "delta": -427386.90623293724,
+          "before_status": "passed",
+          "after_status": "passed",
+          "detail": "",
+          "testbench": "opamp_ac",
+          "condition": {
+            "corner": "ss",
+            "temperature": 0,
+            "voltage": 1.98
+          }
+        },
+        {
+          "name": "dc_gain",
+          "kind": "specifications",
+          "unit": "dB",
+          "before": 78.45837861602713,
+          "after": 78.37779203157608,
+          "delta": -0.08058658445105493,
+          "before_status": "PASS",
+          "after_status": "PASS",
+          "detail": "",
+          "testbench": "opamp_ac",
+          "condition": {
+            "corner": "ss",
+            "temperature": 0,
+            "voltage": 1.62
+          }
+        },
+        {
+          "name": "integrated_input_noise",
+          "kind": "measurements",
+          "unit": "V",
+          "before": 0.00017280946599098853,
+          "after": 0.0001814093914352309,
+          "delta": 8.599925444242374e-06,
+          "before_status": "passed",
+          "after_status": "passed",
+          "detail": "",
+          "testbench": "opamp_noise",
+          "condition": {
+            "corner": "ss",
+            "temperature": 85,
+            "voltage": 1.62
+          }
+        },
+        {
+          "name": "integrated_output_noise",
+          "kind": "measurements",
+          "unit": "V",
+          "before": 0.00018303279180440036,
+          "after": 0.00019591808817440187,
+          "delta": 1.2885296370001507e-05,
+          "before_status": "passed",
+          "after_status": "passed",
+          "detail": "",
+          "testbench": "opamp_noise",
+          "condition": {
+            "corner": "ff",
+            "temperature": 85,
+            "voltage": 1.98
+          }
+        },
+        {
+          "name": "startup_settling",
+          "kind": "measurements",
+          "unit": "s",
+          "before": 1.535674950606283e-05,
+          "after": 1.553545577347995e-05,
+          "delta": 1.787062674171227e-07,
+          "before_status": "passed",
+          "after_status": "passed",
+          "detail": "",
+          "testbench": "opamp_startup",
+          "condition": {
+            "corner": "nominal",
+            "temperature": 0,
+            "voltage": 1.98
+          }
+        },
+        {
+          "name": "final_output",
+          "kind": "measurements",
+          "unit": "V",
+          "before": 0.9018874516503332,
+          "after": 0.9019420033074472,
+          "delta": 5.455165711398813e-05,
+          "before_status": "passed",
+          "after_status": "passed",
+          "detail": "",
+          "testbench": "opamp_startup",
+          "condition": {
+            "corner": "ss",
+            "temperature": 0,
+            "voltage": 1.62
+          }
+        }
+      ]
+    },
+    {
+      "name": "after-eco",
+      "cases": 108,
+      "largest_changes": [
+        {
+          "name": "output_bias",
+          "kind": "measurements",
+          "unit": "V",
+          "before": 0.9018773909054737,
+          "after": 0.9019319967364839,
+          "delta": 5.4605831010245964e-05,
+          "before_status": "passed",
+          "after_status": "passed",
+          "detail": "",
+          "testbench": "opamp_op",
+          "condition": {
+            "corner": "ss",
+            "temperature": 0,
+            "voltage": 1.62
+          }
+        },
+        {
+          "name": "supply_current",
+          "kind": "measurements",
+          "unit": "A",
+          "before": -3.582942966801062e-05,
+          "after": -3.492903383794932e-05,
+          "delta": 9.003958300613025e-07,
+          "before_status": "passed",
+          "after_status": "passed",
+          "detail": "",
+          "testbench": "opamp_op",
+          "condition": {
+            "corner": "ss",
+            "temperature": 0,
+            "voltage": 1.62
+          }
+        },
+        {
+          "name": "static_power",
+          "kind": "specifications",
+          "unit": "W",
+          "before": 7.098796950966033e-05,
+          "after": 6.920684291345959e-05,
+          "delta": -1.7811265962007418e-06,
+          "before_status": "PASS",
+          "after_status": "PASS",
+          "detail": "",
+          "testbench": "opamp_op",
+          "condition": {
+            "corner": "ss",
+            "temperature": 0,
+            "voltage": 1.98
+          }
+        },
+        {
+          "name": "phase_margin",
+          "kind": "measurements",
+          "unit": "deg",
+          "before": 59.741223343459765,
+          "after": 57.70064039980453,
+          "delta": -2.040582943655238,
+          "before_status": "passed",
+          "after_status": "passed",
+          "detail": "",
+          "testbench": "opamp_ac",
+          "condition": {
+            "corner": "nominal",
+            "temperature": 0,
+            "voltage": 1.98
+          }
+        },
+        {
+          "name": "unity_frequency",
+          "kind": "measurements",
+          "unit": "Hz",
+          "before": 5152123.664381,
+          "after": 4733871.019206499,
+          "delta": -418252.64517450146,
+          "before_status": "passed",
+          "after_status": "passed",
+          "detail": "",
+          "testbench": "opamp_ac",
+          "condition": {
+            "corner": "ss",
+            "temperature": 0,
+            "voltage": 1.98
+          }
+        },
+        {
+          "name": "dc_gain",
+          "kind": "specifications",
+          "unit": "dB",
+          "before": 78.52024768846763,
+          "after": 78.4432225813282,
+          "delta": -0.07702510713943411,
+          "before_status": "PASS",
+          "after_status": "PASS",
+          "detail": "",
+          "testbench": "opamp_ac",
+          "condition": {
+            "corner": "ss",
+            "temperature": 0,
+            "voltage": 1.62
+          }
+        },
+        {
+          "name": "integrated_input_noise",
+          "kind": "measurements",
+          "unit": "V",
+          "before": 0.00017401778293694333,
+          "after": 0.0001827206282414318,
+          "delta": 8.70284530448846e-06,
+          "before_status": "passed",
+          "after_status": "passed",
+          "detail": "",
+          "testbench": "opamp_noise",
+          "condition": {
+            "corner": "ss",
+            "temperature": 85,
+            "voltage": 1.62
+          }
+        },
+        {
+          "name": "integrated_output_noise",
+          "kind": "measurements",
+          "unit": "V",
+          "before": 0.0001822097458940292,
+          "after": 0.0001948416115044069,
+          "delta": 1.263186561037771e-05,
+          "before_status": "passed",
+          "after_status": "passed",
+          "detail": "",
+          "testbench": "opamp_noise",
+          "condition": {
+            "corner": "ff",
+            "temperature": 85,
+            "voltage": 1.98
+          }
+        },
+        {
+          "name": "startup_settling",
+          "kind": "measurements",
+          "unit": "s",
+          "before": 1.644002854035399e-05,
+          "after": 1.659890317801705e-05,
+          "delta": 1.5887463766306044e-07,
+          "before_status": "passed",
+          "after_status": "passed",
+          "detail": "",
+          "testbench": "opamp_startup",
+          "condition": {
+            "corner": "ss",
+            "temperature": 85,
+            "voltage": 1.8
+          }
+        },
+        {
+          "name": "final_output",
+          "kind": "measurements",
+          "unit": "V",
+          "before": 0.901877391111763,
+          "after": 0.9019319973433763,
+          "delta": 5.4606231613241185e-05,
+          "before_status": "passed",
+          "after_status": "passed",
+          "detail": "",
+          "testbench": "opamp_startup",
+          "condition": {
+            "corner": "ss",
+            "temperature": 0,
+            "voltage": 1.62
+          }
+        }
+      ]
+    }
+  ],
+  "scope": "Only the listed conditions and exact two-stage reference. External ideal bias current; process parasitics follow the recorded extraction deck. No silicon correlation or foundry signoff."
+}

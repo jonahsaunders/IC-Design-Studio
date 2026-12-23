@@ -42,7 +42,7 @@ class ReviewDrafts:
         data = json.dumps(dict(schema=1, identity=self.identity, drafts=rows), ensure_ascii=False)
         if len(data.encode('utf-8')) > MAX_BYTES: raise ValueError('Review drafts exceed the 1 MiB storage limit.')
         self.path.parent.mkdir(parents=True, exist_ok=True); self.path.parent.chmod(0o700)
-        atomic_write(self.path, data); self.path.chmod(0o600)
+        atomic_write(self.path, data, private=True); self.path.chmod(0o600)
         self.rows = rows
 
     def acknowledge(self, request):

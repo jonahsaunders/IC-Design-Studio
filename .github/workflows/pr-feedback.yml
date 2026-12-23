@@ -30,12 +30,12 @@ jobs:
             requirements-qualification.txt
       - name: Check application, runner and test syntax before installing dependencies
         run: python -c "from scripts.ci_feedback import check_syntax; print(check_syntax(), 'Python sources compiled')"
-      - name: Install desktop libraries
+      - name: Install desktop libraries and RTL simulator
         if: runner.os == 'Linux'
         run: |
           install_desktop_libraries() {
             sudo apt-get -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 update --error-on=any &&
-              sudo apt-get -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 install -y --no-install-recommends libegl1 libopengl0
+              sudo apt-get -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 install -y --no-install-recommends libegl1 libopengl0 iverilog
           }
           if ! install_desktop_libraries; then
             # Keep Ubuntu's configured suites and signing key and switch only the mirror.
@@ -44,6 +44,21 @@ jobs:
           fi
       - name: Install pinned Python dependencies
         run: python -m pip install -r requirements.txt -r requirements-qualification.txt
+      - name: Check desktop download feedback and example circuit equivalence
+        if: matrix.group == 'gui'
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m unittest tests.gui_package_download tests.gui_schematic_fit tests.test_example_schematics
+      - name: Launch the offline Studio Complete gallery and run the RC worker
+        if: matrix.group == 'gui'
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python tests/gui_getting_started.py --first-wave-only
+      - name: Check AI provider contracts and desktop assistant workflows
+        if: matrix.group == 'gui'
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m unittest tests.test_ai_assistant tests.gui_ai_assistant tests.gui_ai_investigation tests.gui_ai_schematic_edits tests.gui_ai_layout tests.gui_extracted_probe tests.test_ai_rule_repairs
       - name: Run focused contracts and GUI smoke checks
         run: python scripts/ci_feedback.py --group ${{ matrix.group }}
       - uses: actions/upload-artifact@v4
@@ -52,6 +67,7 @@ jobs:
           name: source-feedback-${{ runner.os }}-${{ matrix.group }}-${{ github.sha }}
           path: |
             build/ci-feedback
+            build/getting-started-evidence
             build/menu-audit
             build/project-hub-evidence
           if-no-files-found: ignore

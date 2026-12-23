@@ -17,7 +17,7 @@ def main():
     os.environ['XDG_DATA_HOME'] = str(out/'profile/data')
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     from PySide6.QtCore import QPoint, QPointF, QSettings, Qt
-    from PySide6.QtGui import QImage, QWheelEvent
+    from PySide6.QtGui import QImage, QNativeGestureEvent, QPointingDevice, QWheelEvent
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
     from unittest.mock import patch
@@ -50,7 +50,9 @@ def main():
         if args.require_opengl:
             assert isinstance(view, OpenGLView), dialog.backend.text() + ': ' + dialog.backend.toolTip()
             assert view.isValid() and not view.error, view.error
-        view.preset('Top');QTest.qWait(60)
+        assert dialog.camera_buttons['Isometric'].isChecked()
+        dialog.camera_buttons['Top'].click();QTest.qWait(60)
+        assert view.direction == 'Top' and dialog.camera_buttons['Top'].isChecked()
         image = view.grabFramebuffer() if isinstance(view, OpenGLView) else view.grab().toImage()
         # The ring's hole must remain background at its center in a top view.
         matrix = view.matrix()
@@ -110,24 +112,66 @@ def main():
         QTest.mousePress(view, Qt.LeftButton, pos=QPoint(200,200))
         QTest.mouseMove(view, QPoint(260,230), delay=30)
         QTest.mouseRelease(view, Qt.LeftButton, pos=QPoint(260,230))
-        assert view.yaw != yaw
+        assert view.yaw != yaw and not dialog.directions.checkedButton()
         QTest.mousePress(view, Qt.RightButton, pos=QPoint(200,200))
         QTest.mouseMove(view, QPoint(240,220), delay=30)
         QTest.mouseRelease(view, Qt.RightButton, pos=QPoint(240,220))
         assert view.pan != QPointF()
-        wheel = QWheelEvent(QPointF(200,200), QPointF(200,200), QPoint(), QPoint(0,120), Qt.NoButton, Qt.NoModifier, Qt.NoScrollPhase, False)
-        QApplication.sendEvent(view, wheel);assert view.zoom > 1
+        cursor = QPointF(200, 200)
+        ndc = QVector3D(2 * cursor.x() / view.width() - 1, 1 - 2 * cursor.y() / view.height(), 0)
+        point = view.matrix().inverted()[0].map(ndc)
+        wheel = QWheelEvent(cursor, cursor, QPoint(), QPoint(0,120), Qt.NoButton,
+                            Qt.NoModifier, Qt.NoScrollPhase, False)
+        QApplication.sendEvent(view, wheel)
+        assert view.zoom > 1 and view.matrix().map(point).distanceToPoint(ndc) < 0.0001
+        scale = view.zoom
+        pinch = QNativeGestureEvent(Qt.ZoomNativeGesture, QPointingDevice.primaryPointingDevice(),
+                                    2, cursor, cursor, cursor, .2, QPointF())
+        QApplication.sendEvent(view, pinch)
+        assert abs(view.zoom / scale - 1.2) < 0.0001
         QTest.keyClick(view, Qt.Key_F);assert view.zoom == 1 and view.pan == QPointF()
-        checks.append('orbit pan zoom and keyboard fit')
-        metal_row = next(i for i,l in enumerate(dialog.mesh.layers) if l.name == 'metal2')
-        dialog.table.item(metal_row,0).setCheckState(Qt.Unchecked)
-        assert not dialog.mesh.layers[metal_row].visible
-        dialog.table.item(metal_row,0).setCheckState(Qt.Checked)
-        dialog.table.cellWidget(metal_row,1).setValue(4.25)
-        dialog.table.cellWidget(metal_row,2).setValue(.55)
+        QTest.keyClick(view, Qt.Key_4)
+        assert view.direction == 'Right' and dialog.camera_buttons['Right'].isChecked()
+        QTest.keyClick(view, Qt.Key_Left)
+        assert not dialog.directions.checkedButton()
+        QTest.keyClick(view, Qt.Key_Right, Qt.ShiftModifier)
+        QTest.keyClick(view, Qt.Key_Plus)
+        assert view.pan.x() != 0 and view.zoom > 1
+        QTest.keyClick(view, Qt.Key_Minus)
+        assert abs(view.zoom - 1.) < 0.0001
+        checks.append('toolbar presets, keyboard orbit and pan, cursor-anchored wheel and pinch zoom')
+        width = view.width()
+        dialog.inspector_button.click();QTest.qWait(40)
+        assert not dialog.inspector.isVisible() and view.width() > width
+        dialog.inspector_button.click();QTest.qWait(40)
+        assert dialog.inspector.isVisible()
+        original_size = dialog.size()
+        dialog.resize(860, 590);QTest.qWait(40)
+        assert dialog.width() <= 900 and dialog.height() <= 620
+        assert view.width() >= view.minimumWidth() and dialog.save_button.isVisible()
+        dialog.resize(original_size);QTest.qWait(40)
+        populated_rows = dialog.table.rowCount()
+        assert 0 < populated_rows < len(dialog.mesh.layers)
+        dialog.populated_only.setChecked(False)
+        assert dialog.table.rowCount() == len(dialog.mesh.layers)
+        dialog.populated_only.setChecked(True)
+        assert dialog.table.rowCount() == populated_rows
+        metal_row = next(i for i in range(populated_rows) if dialog.table.item(i, 0).text() == 'metal2')
+        metal_index = dialog.table.item(metal_row, 0).data(Qt.UserRole)
+        dialog.table.setCurrentCell(metal_row, 0)
+        QTest.keyClick(dialog.table, Qt.Key_Space)
+        assert not dialog.mesh.layers[metal_index].visible
+        dialog.show_all.click()
+        assert dialog.mesh.layers[metal_index].visible and not dialog.show_all.isEnabled()
+        assert dialog.table.currentRow() == metal_row
+        framing = camera_state()[:5] + camera_state()[7:10]
+        dialog.base_spin.setValue(4.25)
+        dialog.thickness_spin.setValue(.55)
         dialog.z_scale_spin.setValue(1.5);dialog.explode_spin.setValue(.2)
-        assert dialog.mesh.layers[metal_row].z_um == 4.25
+        assert dialog.mesh.layers[metal_index].z_um == 4.25
+        assert camera_state()[:5] + camera_state()[7:10] == framing
         assert digest(studio.project) == before and not studio.history.undo_stack
+        view.preset('Isometric');view.fit()
         QTest.qWait(40);dialog.grab().save(str(out/'layout-3d.png'))
         with patch.object(QFileDialog, 'getSaveFileName', return_value=(str(out/'saved-view'), 'PNG')), \
                 patch.object(QMessageBox, 'question', return_value=QMessageBox.Yes):
@@ -151,11 +195,27 @@ def main():
         checks.append('PNG screenshot button, cancellation and export failure preserve the view')
         studio.commit(lambda p:p['cells'][0]['shapes'].append(rect('metal1',12000,0,1000,1000)), '3D refresh fixture')
         dialog.check_stale();assert 'changed' in dialog.status.text()
+        snapshot = dialog.snapshot
+        dialog.reset_stack()
+        assert dialog.snapshot == snapshot and dialog.mesh.shape_count == 5
+        assert 'changed' in dialog.status.text()
+        assert dialog.mesh.layers[metal_index].z_um != 4.25
+        dialog.base_spin.setValue(4.25)
+        view.zoom_at(.2, QPointF(200, 200))
+        framing = camera_state()[:10]
         dialog.refresh_button.click()
-        assert dialog.mesh.shape_count == 6 and dialog.mesh.layers[metal_row].z_um == 4.25
-        assert dialog.table.item(metal_row,3).text() == 'Custom'
-        dialog.reset_stack();assert dialog.mesh.layers[metal_row].z_um != 4.25
-        checks.append('layer controls PNG export read-only snapshot and refresh')
+        assert dialog.mesh.shape_count == 6 and dialog.mesh.layers[metal_index].z_um == 4.25
+        assert dialog.table.item(metal_row, 1).text() == 'Custom'
+        assert camera_state()[:10] == framing
+        # The new distant metal1 rectangle should stop influencing Fit when hidden.
+        view.fit()
+        full_radius = view.radius
+        metal1_row = next(i for i in range(populated_rows) if dialog.table.item(i, 0).text() == 'metal1')
+        dialog.table.item(metal1_row, 0).setCheckState(Qt.Unchecked)
+        view.fit()
+        assert view.radius < full_radius
+        dialog.reset_stack()
+        checks.append('collapsible inspector, selected layer controls, visible-only fit, and read-only refresh/reset')
         # Reuse a mirrored/rotated cell as an array, then exercise the same window
         # on a million-instance design without retaining an old successful view.
         p = fixture();tile = p['cells'][0]
@@ -178,6 +238,11 @@ def main():
         studio.layout.auto_fit=False;studio.layout.scale=.5;studio.layout.offset=QPointF(20,20)
         dialog.region.setCurrentIndex(1)
         assert dialog.mesh and dialog.mesh.cropped and dialog.mesh.shape_count < 20
+        studio.layout.offset += QPointF(10, 10)
+        dialog.check_stale()
+        assert '2D viewport changed' in dialog.status.text()
+        dialog.refresh_button.click()
+        assert 'Cropped to 2D viewport' in dialog.status.text()
         checks.append('hierarchical transforms and bounded million-instance viewport')
         dialog.close();QTest.qWait(30);assert studio._layout_3d_dialog is None
         # Reopening must allocate a fresh renderer and release the previous GL buffers.
@@ -186,6 +251,17 @@ def main():
         if args.require_opengl:
             assert isinstance(dialog.view, OpenGLView) and not dialog.view.error
         renderer = type(dialog.view).__name__
+        if isinstance(dialog.view, OpenGLView):
+            view = dialog.view
+            view.preset('Right')
+            view.pan = QPointF(27, 12)
+            view.zoom_at(.2)
+            camera_before = camera_state()[:10]
+            dialog.use_software('Test context loss')
+            view = dialog.view
+            assert type(view).__name__ == 'SoftwareView' and camera_state()[:10] == camera_before
+            assert dialog.camera_buttons['Right'].isChecked()
+            checks.append('renderer fallback preserves camera and preset selection')
         QTest.keyClick(dialog, Qt.Key_Escape);QTest.qWait(30)
         assert studio._layout_3d_dialog is None
         checks.append('close Escape and reopen resource lifecycle')

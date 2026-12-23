@@ -21,7 +21,7 @@ class DesktopResourceTests(unittest.TestCase):
             shutil.copytree(ROOT / 'examples', installed / 'examples')
             self.assertFalse((installed / 'docs/validation').exists())
             self.assertFalse((installed / 'docs/qualification/source-dispositions-2026-11-08-v1.json.gz').exists())
-            for name in ('GETTING_STARTED.md', 'USER_GUIDE.md', 'RELEASE_STATUS.md'):
+            for name in ('GETTING_STARTED.md', 'USER_GUIDE.md', 'RELEASE_STATUS.md', 'CAPABILITIES.md', 'studio-complete.mp4', 'qualification/pdk-matrix.json'):
                 self.assertEqual((installed / 'docs' / name).read_bytes(), (ROOT / 'docs' / name).read_bytes())
             self.assertTrue((installed / 'docs/images/readme/simulation-dark.png').is_file())
             with patch.object(sys, '_MEIPASS', str(installed), create=True):

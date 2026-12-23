@@ -67,6 +67,9 @@ def repaired(lesson,project):
     if lesson['starter'] in ('mux_repair','saturating_sum','pipeline_valid'):
         from icstudio.student_projects import digital_project
         project['cells'][0]['digital']=digital_project(lesson['starter'])['cells'][0]['digital']
+    if lesson['id']=='d-spi-register':
+        rtl=project['cells'][0]['digital']['files'][0]
+        rtl['text']=rtl['text'].replace('bits >= 12','bits == 16')
     return project
 
 
@@ -102,13 +105,68 @@ class StudentProgressTests(unittest.TestCase):
 
     def test_curriculum_has_executable_starters_and_valid_prerequisites(self):
         data=curriculum()
-        self.assertEqual([sum(l['path']==p['id'] for l in data['lessons']) for p in data['paths']],[6,11,9,6,5,2,20])
-        self.assertEqual(sum(l['path']=='capstone' for l in data['lessons']),4)
+        self.assertEqual([sum(l['path']==p['id'] for l in data['lessons']) for p in data['paths']],[8,30,109,35,35,2,53,21,19])
+        self.assertEqual(sum(l['path']=='capstone' for l in data['lessons']),13)
         for l in data['lessons']:validate(create(l['starter']))
         bad=clone(data);bad['lessons'][0]['requires']=['c-qualify']
         with self.assertRaisesRegex(ValueError,'Cyclic'):validate_curriculum(bad)
         bad=clone(data);bad['lessons'][0]['requires']=['missing']
         with self.assertRaisesRegex(ValueError,'Unknown prerequisite'):validate_curriculum(bad)
+
+    def test_lesson_difficulty_preserves_earned_progress(self):
+        from icstudio.student_hub import DIFFICULTIES, lesson_stamp
+        lessons=curriculum()['lessons']
+        self.assertEqual({lesson['difficulty'] for lesson in lessons},set(DIFFICULTIES))
+        original=clone(lessons[0])
+        original.pop('difficulty')
+        self.assertEqual(lesson_stamp(original),lesson_stamp(lessons[0]))
+
+    def test_completion_xp_migrates_and_survives_rechecks(self):
+        from icstudio.student_hub import LESSON_XP, completion_xp
+        lesson = curriculum()['lessons'][0]
+        data = {'lessons': [lesson]}
+        project = create(lesson['starter'])
+        xp = LESSON_XP[lesson['difficulty']]
+        with tempfile.TemporaryDirectory() as tmp:
+            store = Portfolio(tmp)
+            store.attach(lesson, project, Path(tmp)/'lesson.icproj')
+            evidence = {'project_id': project['id']}
+            for step in lesson['steps'][:-1]:
+                self.assertEqual(store.award(lesson, step, evidence, data), 0)
+            final = lesson['steps'][-1]
+            self.assertEqual(store.award(lesson, final, evidence, data), xp)
+            self.assertEqual(store.award(lesson, final, evidence, data), 0)
+            revised = clone(lesson)
+            revised['steps'][-1]['instructions'] += ' Recheck.'
+            self.assertFalse(complete(store.state, revised))
+            self.assertEqual(completion_xp(store.state, [revised]), {lesson['id']: xp})
+            legacy = clone(store.state)
+            legacy.pop('xp_awards')
+            store.write(legacy)
+            store.sync_xp([lesson])
+            self.assertEqual(Portfolio(tmp).state['xp_awards'], {lesson['id']: xp})
+
+    def test_session_options_continue_unearned_steps_within_the_budget(self):
+        from icstudio.student_hub import lesson_stamp
+        from icstudio.student_study import session_options
+
+        first, dependent = curriculum()['lessons'][:2]
+        first = {**first, 'minutes': 30}
+        lesson = {**first, 'id': 'other'}
+        step = first['steps'][0]
+        state = {'lessons': {first['id']: {'stamp': lesson_stamp(first), 'steps': {step['id']: {}}}}}
+        data = {'lessons': [first, dependent, lesson]}
+        eligible = lambda item: True
+        blockers = lambda item: ['Needs setup'] if item['id']=='other' else []
+        long_plan, = session_options(state, data, 60, first['id'], blockers, eligible)
+        self.assertEqual(long_plan[0]['id'], first['id'])
+        self.assertEqual(long_plan[1], first['steps'][1:])
+        self.assertLess(long_plan[2], first['minutes'])
+        self.assertTrue(long_plan[3])
+        short_plan, = session_options(state, data, 15, first['id'], blockers, eligible)
+        self.assertEqual(short_plan[1], first['steps'][1:2])
+        self.assertLessEqual(short_plan[2], 15)
+        self.assertFalse(short_plan[3])
 
     def test_resume_prerequisites_conflicts_and_curriculum_revisions(self):
         data=curriculum();first,second=data['lessons'][:2]
@@ -159,7 +217,11 @@ class StudentProgressTests(unittest.TestCase):
     def test_every_foundation_and_analog_checkpoint_has_a_reachable_target(self):
         with tempfile.TemporaryDirectory() as td:
             for lesson in curriculum()['lessons']:
-                if lesson['path'] not in ('foundations','analog') or lesson['starter']=='lc-bode':continue
+                if lesson['path'] not in ('foundations','analog') or lesson['starter']=='lc-bode' or lesson.get('signal_lab'):continue
+                # Design sequences use the experiment grader, not a device simulation.
+                if lesson.get('sequence_material'):
+                    self.assertIn('path_experiment', {s.get('rule',{}).get('type') for s in lesson['steps']})
+                    continue
                 p=repaired(lesson,create(lesson['starter']));root=Path(td)/lesson['id'];root.mkdir()
                 path=root/'project.icproj';save_project(p,path)
                 rows=[] if lesson['starter']=='layout' else [execute(p,root/'run')]
@@ -173,7 +235,8 @@ class StudentDigitalTests(unittest.TestCase):
     def test_all_six_reference_benches_and_tamper_detection(self):
         with tempfile.TemporaryDirectory() as td:
             for lesson in curriculum()['lessons']:
-                if lesson['path']!='digital':continue
+                if lesson['path']!='digital' or any(lesson.get(key) for key in
+                        ('vga_lesson', 'sequence_material', 'instrument_lab')):continue
                 p=repaired(lesson,create(lesson['starter']));row=execute(p,Path(td)/lesson['id'],engines())
                 evaluate(lesson['steps'][2],lesson,p,[row])
                 files=p['cells'][0]['digital']['files'];files[1]['text']=files[1]['text'].replace('initial begin','// changed reference\ninitial begin',1)
@@ -191,7 +254,11 @@ class StudentCapstoneTests(unittest.TestCase):
     def test_all_mixed_lessons_accept_the_documented_repairs(self):
         with tempfile.TemporaryDirectory() as td:
             for l in curriculum()['lessons']:
-                if l['path']!='mixed':continue
+                if l['path']!='mixed' or l.get('signal_lab') or l.get('instrument_lab'):continue
+                if l.get('sequence_material'):
+                    rules={s.get('rule',{}).get('type') for s in l['steps']}
+                    self.assertTrue(rules & {'sequence_experiment','path_experiment'},l['id'])
+                    continue
                 p=repaired(l,create(l['starter']));row=execute(p,Path(td)/l['id'],engines())
                 evaluate(l['steps'][1],l,p);evaluate(l['steps'][2],l,p,[row])
 

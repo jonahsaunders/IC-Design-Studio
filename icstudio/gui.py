@@ -18,7 +18,15 @@ class StudioCore(RecoveryUIMixin,QMainWindow):
         super().__init__();self.setWindowTitle('IC Design Studio');self.resize(1440,930);self.setMinimumSize(900,600)
         self.settings=QSettings('ICDesignStudio','Studio');self.history=History(arrange_example(example()));self.cid=self.project['top'];self.path=None;self.saved_hash=None;self.selection=[];self.net='';self.current_mode='schematic';self.jobs=[];self.result=None;self.issues=[];self.check_revision=None;self.process=None;self.active_job=None;self.rebuilding=False;self.form_fields={}
         self.data_dir=Path(QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation));self.data_dir.mkdir(parents=True,exist_ok=True);self.recovery_root=Path(self.settings.value('storage/recovery_root',str(self.data_dir/'recovery')));self.reset_recovery_status();self.recovery_dir=self.recovery_root/uid();self._recovered_from=None;self._disk_hash=None;self.jobs_dir=Path(self.settings.value('digital/jobs_dir',str(self.data_dir/'runs')));self.jobs_dir.mkdir(parents=True,exist_ok=True)
-        self.dark=self.settings.value('appearance/theme','dark')!='light';self.make_ui();self.make_actions();self.apply_theme();self.refresh(True)
+        if sys.platform=='darwin':
+            hints=QApplication.styleHints()
+            preferred=self.settings.value('appearance/theme','system')
+            if preferred in ('light','dark'):
+                hints.setColorScheme(Qt.ColorScheme.Dark if preferred=='dark' else Qt.ColorScheme.Light)
+            self.dark=hints.colorScheme()==Qt.ColorScheme.Dark
+        else:self.dark=self.settings.value('appearance/theme','dark')!='light'
+        self.make_ui();self.make_actions();self.apply_theme();self.refresh(True)
+        if sys.platform=='darwin':hints.colorSchemeChanged.connect(self.system_appearance_changed)
         if recover:QTimer.singleShot(100,self.offer_recovery)
     @property
     def project(self):return self.history.project
@@ -61,6 +69,7 @@ class StudioCore(RecoveryUIMixin,QMainWindow):
         analysis=self.menuBar().addMenu('&Analysis');self.run_action=self.action(analysis,'Run analysis…',self.run_dialog,'F5',QStyle.SP_MediaPlay);self.cancel_action=self.action(analysis,'Cancel job',self.cancel_job,'Shift+F5',QStyle.SP_MediaStop);self.action(analysis,'Electrical rule check',lambda:self.check('erc'),'F6');self.action(analysis,'Geometry DRC (generic rules)',lambda:self.check('drc'),'F7');self.action(analysis,'Device mapping audit',lambda:self.check('mapping'))
         tools=self.menuBar().addMenu('&Tools');self.action(tools,'Engine diagnostics & paths…',self.engine_dialog);self.action(tools,'Physical tools setup…',self.physical_setup);self.action(tools,'Import technology descriptor…',self.import_technology);self.action(tools,'Technology & qualification status',self.pdk_status);self.action(tools,'Convert GDS through Magic…',self.magic_dialog);self.action(tools,'Compare netlists with Netgen…',self.lvs_dialog)
         view=self.menuBar().addMenu('&View');self.action(view,'Fit design',lambda:(self.schematic.fit(),self.layout.fit()));self.theme_action=self.action(view,'Toggle light / dark',self.toggle_theme,'Ctrl+Shift+T');view.addAction(self.nav.toggleViewAction());view.addAction(self.inspector.toggleViewAction());view.addAction(self.results_dock.toggleViewAction())
+        if sys.platform=='darwin':self.action(view,'Use System Appearance',self.use_system_appearance)
         helpmenu=self.menuBar().addMenu('&Help');self.action(helpmenu,'Searchable help…',self.help_dialog,'F1');self.action(helpmenu,'About & release status',self.about)
         self.toolbar.addAction(self.undo_action);self.toolbar.addAction(self.redo_action);self.toolbar.addSeparator();self.tool_combo=QComboBox();self.tool_combo.addItems(['Select','Connect pins','Rectangle','Polygon','Path','Ruler']);self.tool_combo.currentIndexChanged.connect(self.change_tool);self.toolbar.addWidget(self.tool_combo)
         self.add_combo=QComboBox();self.add_combo.addItems(['Add device…','R · Resistor','C · Capacitor','L · Inductor','V · Voltage source','I · Current source','NMOS','PMOS']);self.add_combo.activated.connect(self.add_device);self.toolbar.addWidget(self.add_combo);self.layer_combo=QComboBox();self.layer_combo.addItems([l['name'] for l in self.project['pdk']['layers']]);self.layer_combo.setCurrentText('metal1');self.layer_combo.currentTextChanged.connect(lambda text:setattr(self.layout,'layer',text));self.toolbar.addWidget(self.layer_combo);self.toolbar.addSeparator();self.toolbar.addAction(self.run_action);self.toolbar.addAction(self.cancel_action);self.cancel_action.setEnabled(False)
@@ -72,7 +81,25 @@ class StudioCore(RecoveryUIMixin,QMainWindow):
         self.setStyleSheet(f'''QMainWindow,QDialog,QWidget {{font-family:"Inter","Segoe UI","DejaVu Sans";font-size:13px;color:{fg};background:{bg};}} QMenuBar,QMenu,QToolBar{{background:{bg};}} QToolBar{{spacing:8px;padding:9px;border-bottom:1px solid {line};}} QToolButton,QPushButton{{padding:7px 10px;border:1px solid {line};border-radius:5px;background:{bg};}} QToolButton:hover,QPushButton:hover{{background:{alt};border-color:#20a89b;}} QPushButton:default{{background:#138c82;color:white;border-color:#138c82;}} QLineEdit,QComboBox,QSpinBox{{padding:6px;border:1px solid {line};border-radius:4px;background:{alt};selection-background-color:#138c82;}} QTreeWidget,QListWidget,QTableWidget,QPlainTextEdit{{background:{bg};border:none;selection-background-color:#174e4d;selection-color:white;}} QTreeWidget::item,QListWidget::item{{padding:6px 3px;}} QDockWidget::title{{padding:10px;font-size:11px;letter-spacing:1px;color:{muted};background:{alt};}} QTabWidget::pane{{border:1px solid {line};}} QTabBar::tab{{padding:9px 16px;background:{alt};border-bottom:2px solid transparent;}} QTabBar::tab:selected{{background:{bg};border-bottom:2px solid #19a79a;}} QLabel#projectTitle{{font-size:19px;font-weight:600;}} QLabel#revisionLabel{{color:{muted};padding-left:12px;font-size:12px;}} QStatusBar{{background:{alt};border-top:1px solid {line};font-size:12px;}} QHeaderView::section{{background:{alt};padding:7px;border:none;}} QSplitter::handle{{background:{line};}} QScrollArea{{border:none;}} QProgressBar{{border:none;background:{alt};}} QProgressBar::chunk{{background:#19a79a;}}''')
         for c in (self.schematic,self.layout):c.dark=self.dark;c.update()
         self.plot.dark=self.dark;self.plot.update()
-    def toggle_theme(self):self.dark=not self.dark;self.settings.setValue('appearance/theme','dark' if self.dark else 'light');self.apply_theme()
+    def system_appearance_changed(self,scheme):
+        self.dark=scheme==Qt.ColorScheme.Dark
+        self.apply_theme()
+        for view in self.findChildren(Canvas)+self.findChildren(WavePlot):
+            view.dark=self.dark
+            view.update()
+
+    def use_system_appearance(self):
+        self.settings.remove('appearance/theme')
+        hints=QApplication.styleHints()
+        hints.unsetColorScheme()
+        self.system_appearance_changed(hints.colorScheme())
+
+    def toggle_theme(self):
+        self.dark=not self.dark
+        self.settings.setValue('appearance/theme','dark' if self.dark else 'light')
+        if sys.platform=='darwin':
+            QApplication.styleHints().setColorScheme(Qt.ColorScheme.Dark if self.dark else Qt.ColorScheme.Light)
+        self.apply_theme()
     def refresh(self,fit=False):
         self.rebuilding=True
         if not any(c['id']==self.cid for c in self.project['cells']):self.cid=self.project['top']
@@ -88,7 +115,7 @@ class StudioCore(RecoveryUIMixin,QMainWindow):
         for l in self.project['pdk']['layers']:
             it=QListWidgetItem(l['name']);it.setForeground(QColor(l['color']));it.setFlags(it.flags()|Qt.ItemIsUserCheckable);it.setCheckState(Qt.Checked if l['name'] in self.layout.visible_layers else Qt.Unchecked);self.layers.addItem(it)
         self.layers.blockSignals(False);self.undo_action.setEnabled(bool(self.history.undo_stack));self.redo_action.setEnabled(bool(self.history.redo_stack));self.update_save_status();self.rebuilding=False;self.build_inspector();self.update_result_status()
-        if fit:QTimer.singleShot(20,lambda:(self.schematic.fit(),self.layout.fit()))
+        if fit:QTimer.singleShot(20,self,lambda:(self.schematic.fit(),self.layout.fit()))
     def commit(self,fn,label='Edit'):
         self.history.commit(fn,label)
         self.queue_recovery()
@@ -117,7 +144,7 @@ class StudioCore(RecoveryUIMixin,QMainWindow):
     def select(self,ids,mode=None):
         self.selection=ids;self.current_mode=mode or self.current_mode;self.net='';self.schematic.set_data(self.cell,self.project['pdk'],ids);self.layout.set_data(self.cell,self.project['pdk'],ids,revision=self.project['revision']);self.build_inspector()
     def change_mode(self,i):
-        self.schematic.setVisible(i!=1);self.layout.setVisible(i!=0);self.current_mode='layout' if i==1 else 'schematic';QTimer.singleShot(10,lambda:(self.schematic.fit(),self.layout.fit()));self.build_inspector()
+        self.schematic.setVisible(i!=1);self.layout.setVisible(i!=0);self.current_mode='layout' if i==1 else 'schematic';QTimer.singleShot(10,self,lambda:(self.schematic.fit(),self.layout.fit()));self.build_inspector()
     def change_tool(self,i):
         tool=['select','connect','rect','polygon','path','ruler'][i];self.schematic.tool=tool if tool in ('select','connect','ruler') else 'select';self.layout.tool=tool if tool!='connect' else 'select'
         if tool in ('rect','polygon','path'):self.mode_combo.setCurrentIndex(1)
@@ -232,11 +259,11 @@ class StudioCore(RecoveryUIMixin,QMainWindow):
         self.reset_recovery_status()
         self._disk_hash=file_digest(path) if path and Path(path).is_file() else None
         self.history=History(p);self.cid=p['top'];self.path=Path(path) if path else None;self.saved_hash=digest(p) if path else None;self.selection=[];self.net='';self.jobs=[];self.result=None;self.run_combo.clear();self.plot.result=None;self.plot.update();self.traces.clear();self.layer_combo.clear();self.layer_combo.addItems([l['name'] for l in p['pdk']['layers']]);self.layout.visible_layers={l['name'] for l in p['pdk']['layers']};self.issues=[];self.checks.setRowCount(0);self.refresh(True)
-        for f in sorted((self.jobs_dir/p['id']).glob('*/result.json'),key=lambda f:f.stat().st_mtime_ns)[-30:]:
-            try:
-                r=job_store.read_result(f,p['id']);self.add_result(r)
-            except Exception as exc:
-                self.console.appendPlainText('Could not restore a saved run: '+str(exc))
+        # SimulationWorkspace restores the history once, in submission order.
+        if not hasattr(self, 'run_manager'):
+            for f in sorted((self.jobs_dir/p['id']).glob('*/result.json'),key=lambda f:f.stat().st_mtime_ns)[-2:]:
+                try:self.add_result(job_store.read_result(f, p['id']))
+                except (OSError, ValueError, KeyError) as exc:self.console.appendPlainText(str(exc))
     def maybe_save(self):
         if self.saved_hash==digest(self.project):return True
         answer=QMessageBox.question(self,'Save project?','Save changes to '+self.project['name']+'?',QMessageBox.Save|QMessageBox.Discard|QMessageBox.Cancel,QMessageBox.Save)
@@ -248,7 +275,7 @@ class StudioCore(RecoveryUIMixin,QMainWindow):
         if not ok or not self.maybe_save():return
         self.set_project(arrange_example(example({'Empty circuit':'empty','RC low-pass example':'rc','CMOS inverter example':'inverter'}[template])))
     def open_project(self):
-        path,_=QFileDialog.getOpenFileName(self,'Open project',str(self.path.parent) if self.path else '', 'IC Studio projects (*.icproj)')
+        path,_=QFileDialog.getOpenFileName(self,'Open project',str(self.path.parent) if self.path else '', 'IC Studio projects (*.icproj *.icstudio)')
         if path:
             # Do not install a snapshot taken before the Save/Discard guard.
             load_project(path)
@@ -258,8 +285,9 @@ class StudioCore(RecoveryUIMixin,QMainWindow):
         if path is None or as_new:
             name,_=QFileDialog.getSaveFileName(self,'Save project',str(path or (self.project['name']+'.icproj')),'IC Studio project (*.icproj)')
             if not name:return False
-            path=Path(name)
-            if path.suffix.lower()!='.icproj':path=path.with_suffix('.icproj')
+            from .save_names import with_extension
+            path=with_extension(self,name,'.icproj',other=('.icstudio',))
+            if path is None:return False
         if not as_new and self.path and self._disk_hash and Path(path).exists() and file_digest(path)!=self._disk_hash:raise ValueError('This project changed on disk in another application. Use Save As to preserve your edits, then review both versions.')
         if Path(path).suffix.lower()=='.icstudio':
             from .project_store import save_directory
@@ -631,6 +659,12 @@ from .digital_ui import DigitalMixin
 
 class Studio(DigitalMixin,LiveCollaborationMixin,CollaborationMixin,InteroperabilityMixin,LayoutDevelopmentMixin,OnboardingMixin,NativeWorkspaceMixin,XschemWorkflowMixin,VerificationWorkspaceMixin,PhysicalWorkspaceMixin,EngineeringWorkspaceMixin,SimulationWorkspaceMixin,HumanWorkspaceMixin,ConsistencyWorkspaceMixin,CaptureWorkspaceMixin,EditorWorkspaceMixin, LayoutToolsMixin, AnalogMixin, HierarchyMixin, SiliconMixin, LifecycleMixin, LayoutMixin, ProjectMixin, SchematicMixin, FeatureMixin, WorkspaceMixin, StudioCore):
     """Standalone desktop application with the document-focused workspace."""
+    def restoreState(self, state, version=0):
+        restored = super().restoreState(state, version)
+        if restored and getattr(self, 'app_workspaces', None):
+            self.app_workspaces.place_navigation()
+        return restored
+
     def design_widget(self):
         tabs = getattr(self, 'app_workspaces', None)
         return tabs.widget(0) if tabs else self.centralWidget()
@@ -648,6 +682,16 @@ class Studio(DigitalMixin,LiveCollaborationMixin,CollaborationMixin,Interoperabi
         tabs = getattr(self, 'app_workspaces', None)
         if tabs: tabs.setCurrentIndex(0)
 
+    def refresh(self,fit=False):
+        super().refresh(fit)
+        if hasattr(self,'session'):
+            self.session.changed()
+
+    def persist_history(self):
+        super().persist_history()
+        if hasattr(self,'session'):
+            self.session.changed()
+
     def activate_circuit_view(self,index):
         if not self.leave_digital_workspace():return False
         self.mode_combo.setCurrentIndex(index)
@@ -661,36 +705,61 @@ class Studio(DigitalMixin,LiveCollaborationMixin,CollaborationMixin,Interoperabi
 
     def apply_theme(self):
         super().apply_theme()
+        for view in self.findChildren(WavePlot):
+            view.dark=self.dark
+            view.update()
         hub=getattr(self,'_student_hub',None)
         if hub:hub.apply_theme()
+        assistant=getattr(self,'_ai_assistant',None)
+        if assistant:assistant.apply_theme()
 
     def set_project(self,project,path=None):
         result=super().set_project(project,path)
         if result is False:return False
+        assistant=getattr(self,'_ai_assistant',None)
+        if assistant:
+            assistant.reset_project()
+        if hasattr(self, '_ai_mcp'):
+            self._ai_mcp.sync_project()
         hub=getattr(self,'_student_hub',None)
         if hub:
             hub.guide.update_run_state()
             record=hub.portfolio.workspace(hub.guide.lesson) if hub.guide.lesson else None
             if not record or record['project_id']!=self.project['id']:hub.guide.hide()
-        for name in ('_mixed_signal_dialog','analog_workspace'):
+        for name in ('_mixed_signal_dialog','analog_workspace','simulation_setup_window'):
             window=getattr(self,name,None)
             if window and window.project_id!=self.project['id']:window.hide()
         return result
 
     def closeEvent(self,event):
+        from .verification_center_ui import Task
+        if any(worker.isRunning() for worker in self.findChildren(Task)):
+            self.statusBar().showMessage('Wait for the current verification or layout operation to finish before closing.',6000)
+            event.ignore()
+            return
         hub=getattr(self,'_student_hub',None)
         if hub:
             try:hub.guide.save_note()
             except Exception as exc:
                 self.error('The lesson reflection could not be saved. Keep this window open and retry.\n'+str(exc))
                 event.ignore();return
+            hub.guide.save_guide_position()
+        sharing=bool(getattr(self,'study_share_action',None) and self.study_share_action.isChecked())
+        if sharing:
+            self.study_share_action.setChecked(False)
         tabs=getattr(self,'app_workspaces',None)
         was_hub=tabs is not None and tabs.currentIndex()==1
         # Persist the design's panel arrangement, not the temporary empty
         # arrangement used while the learning page occupies the window.
         if was_hub:self.show_design_workspace()
+        if hasattr(self, 'profiles'):self.profiles.remember()
         super().closeEvent(event)
-        if was_hub and not event.isAccepted():tabs.setCurrentIndex(1)
+        if event.isAccepted():
+            if hasattr(self, '_ai_mcp'):
+                self._ai_mcp.stop()
+        else:
+            if was_hub:tabs.setCurrentIndex(1)
+            if sharing:self.study_share_action.setChecked(True)
 
     def __init__(self,*args,**kwargs):
         super().__init__(*args,**kwargs)
@@ -708,12 +777,18 @@ class Studio(DigitalMixin,LiveCollaborationMixin,CollaborationMixin,Interoperabi
         install_digital(self)
         from .mixed_signal_ui import install as install_mixed_signal
         install_mixed_signal(self)
+        from .advanced_simulation_ui import install as install_advanced_simulation
+        install_advanced_simulation(self)
         from .student_hub_ui import install as install_student_hub
         install_student_hub(self)
         from .app_workspaces import install as install_app_workspaces
         install_app_workspaces(self)
         from .project_versions_ui import install as install_versions
         install_versions(self)
+        from .ai_assistant_ui import install as install_ai_assistant
+        install_ai_assistant(self)
+        from .workspace_profiles import WorkspaceProfiles
+        self.profiles = WorkspaceProfiles(self)
         self.reindex_commands()
     connect = SchematicMixin.connect
     move = LayoutDevelopmentMixin.move

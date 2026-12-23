@@ -1,3 +1,16 @@
+# Complete discovery on experimental
+
+Pull requests run a selected third of the unit modules. The
+[core workflow](../.github/workflows/nightly-core.yml) runs all of them on Linux
+and Windows after each source push to `experimental`, so a break shows the same
+day instead of at the next release. GitHub reads schedules only from the default
+branch, so the nightly run also starts once the file is on `main`. It is a source
+check and does not replace a release gate.
+
+Name one module to run it alone, for example
+`python -m unittest tests.test_rc_hierarchy`. Modules that share fixtures now
+import the same way as they do in discovery.
+
 # Hosted source groups, November 11
 
 The hosted feedback matrix requires contracts and GUI groups on both Linux and

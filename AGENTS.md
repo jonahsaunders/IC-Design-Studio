@@ -1,5 +1,9 @@
 # IC Design Studio development priorities
 
+For parallel work, start with the [task index](TASKS.md). Take one assigned ID,
+use its write scope and send the [handoff](tasks/PROTOCOL.md#handoff-and-integration)
+to the integrator for the shared qualification update.
+
 ## Tapeout first
 
 Deliver the shortest reproducible path from an editable design to an accepted

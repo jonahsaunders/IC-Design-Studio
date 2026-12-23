@@ -1,6 +1,10 @@
 # Documentation
 
-Use the guides below for the current **0.23.1 engineering preview** source. Desktop packages have their own source identities and acceptance records; check [release status](RELEASE_STATUS.md) before applying source-only instructions to a downloaded build. Older versioned notes at the end are historical snapshots.
+**Studio Complete 0.24.0** is an engineering preview candidate. [Read the changes](UPDATE_0.24.0.md) · [Check capabilities](CAPABILITIES.md) · [Test a candidate](STUDIO_COMPLETE_RC.md) · [Watch the tour](studio-complete.mp4)
+
+[Design health, reusable templates and amplifier exploration](DESIGN_HEALTH.md)
+
+Desktop packages have their own source identities and acceptance records. Check [release status](RELEASE_STATUS.md) before applying source-only instructions to a downloaded build. Older versioned notes at the end are historical snapshots.
 
 **Quick links:** [First waveform](GETTING_STARTED.md) · [Examples](../examples/README.md) · [Feature tour](FEATURE_TOUR.md) · [Source setup](../README.md#start-in-three-steps) · [Simulation engines](../SIMULATION_SETUP.md)
 
@@ -19,6 +23,8 @@ The [SKY130 threshold-layout checks](SKY130_THRESHOLD_LAYOUTS.md) cover generate
 LVT/HVT geometry, native model recognition and six source-editor device views.
 
 ## Find a complete example
+
+For a guided investigation, see the [AI Assistant user guide](AI_ASSISTANT.md#walk-through-a-startup-failure). The walkthrough follows a failed startup measurement into the schematic and compares a one-change simulation.
 
 | Circuit | Start here | Main purpose |
 |---|---|---|
@@ -52,6 +58,7 @@ The [gallery catalog](FEATURE_TOUR.md#example-library) contains 13 guided entrie
 
 ## Analog design and simulation
 
+- [Creating simulation testbenches · illustrated walkthrough](simulation-testbenches/README.md)
 - [Integrated analog workspace](ANALOG_WORKSPACE.md)
 - [Optimization, gm/Id and device characterization](ANALOG_OPTIMIZER.md)
 - [Extraction, constraints and durable verification campaigns](ANALOG_CLOSURE.md)

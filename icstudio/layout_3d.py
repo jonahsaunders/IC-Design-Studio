@@ -26,6 +26,7 @@ class Layer:
     visible: bool = True
     custom: bool = False
     triangles: list = field(default_factory=list)
+    bounds_um: tuple | None = None
 
 
 @dataclass
@@ -130,6 +131,7 @@ def build_mesh(project, cid, box=None):
     db = kdb()
     clip = db.Region(db.Box(math.floor(window[0]), math.floor(window[1]), math.ceil(window[2]), math.ceil(window[3])))
     origin = ((window[0] + window[2]) / 2000, (window[1] + window[3]) / 2000)
+    layer_bounds = {layer.name: db.Box() for layer in layers}
     bounds = db.Box()
     count = total = 0
     for shape in rows:
@@ -146,9 +148,18 @@ def build_mesh(project, cid, box=None):
             triangles = extrude(poly, origin, MAX_TRIANGLES - total)
             total += len(triangles)
             layer.triangles.extend(triangles)
-            bounds += poly.bbox()
+            polygon_bounds = poly.bbox()
+            bounds += polygon_bounds
+            layer_bounds[layer.name] += polygon_bounds
             contributed = True
         count += contributed
-    extent = (bounds.left / 1000 - origin[0], bounds.bottom / 1000 - origin[1],
-              bounds.right / 1000 - origin[0], bounds.top / 1000 - origin[1]) if not bounds.empty() else (-.5, -.5, .5, .5)
+    def local_extent(box):
+        return (box.left / 1000 - origin[0], box.bottom / 1000 - origin[1],
+                box.right / 1000 - origin[0], box.top / 1000 - origin[1])
+
+    for layer in layers:
+        b = layer_bounds[layer.name]
+        if not b.empty():
+            layer.bounds_um = local_extent(b)
+    extent = local_extent(bounds) if not bounds.empty() else (-.5, -.5, .5, .5)
     return Mesh(layers, origin, extent, count, scene.expanded_count, box is not None, source)

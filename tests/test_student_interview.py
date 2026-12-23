@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 import json
 import unittest
 
+from icstudio import job_store
 from icstudio.model import atomic_write, clone
 from icstudio.student_hub import curriculum, evaluate
 from icstudio.student_interview import BENCHES, prepare
@@ -27,6 +28,7 @@ class InterviewLabs(unittest.TestCase):
             ip,op = folder/'input.json',folder/'result.json'
             atomic_write(ip,json.dumps(job))
             self.assertEqual(main(ip,op),0)
+            job_store.state(folder,'complete')
             rows.append(dict(state='Complete',path=folder,job=job,result=json.loads(op.read_text())))
         return evaluate(step,lesson,p,rows),rows,step
 

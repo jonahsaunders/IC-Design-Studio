@@ -212,6 +212,7 @@ class Canvas(DrawingCanvasMixin,GridMixin,EditorCanvasMixin,LabelCanvasMixin,Wir
         return context
 
     def draw_schematic(self,p,view,*,force_detail=False):
+        text_scale=max(getattr(self,'share_text_scale',1),getattr(self,'design_text_scale',1))
         self.draw_wires(p)
         if not force_detail and self.scale<.35 and len(self.cell['devices'])>50 and not self.cell.get('xschem') and not self.cell.get('electrical'):
             self.draw_schematic_overview(p,view);return
@@ -258,7 +259,18 @@ class Canvas(DrawingCanvasMixin,GridMixin,EditorCanvasMixin,LabelCanvasMixin,Wir
                 elif kind=='C':
                     p.drawLine(-16,-5,16,-5);p.drawLine(-16,5,16,5)
                 else:
-                    p.drawEllipse(QRectF(-20,-20,40,40));p.drawLine(-4,-7,4,-7);p.drawLine(0,-11,0,-3);p.drawLine(-4,8,4,8)
+                    p.drawEllipse(QRectF(-20,-20,40,40))
+                    waveform=d.get('source',{}).get('type','dc')
+                    if waveform=='pulse':
+                        p.drawPolyline(QPolygonF([QPointF(x,y) for x,y in
+                            [(-13,5),(-7,5),(-7,-5),(5,-5),(5,5),(13,5)]]))
+                    elif waveform=='sine':
+                        wave=QPainterPath(QPointF(-14,0))
+                        wave.cubicTo(-10,-10,-5,-10,0,0);wave.cubicTo(5,10,10,10,14,0);p.drawPath(wave)
+                    if waveform=='dc':
+                        p.drawLine(-4,-7,4,-7);p.drawLine(0,-11,0,-3);p.drawLine(-4,8,4,8)
+                    else:
+                        p.drawLine(-3,-13,3,-13);p.drawLine(0,-16,0,-10);p.drawLine(-3,13,3,13)
             elif kind in ('L','I'):
                 pen=self.pen(fg,1.5);pen.setCapStyle(Qt.RoundCap);pen.setJoinStyle(Qt.RoundJoin);p.setPen(pen);end=24 if kind=='L' else 20
                 p.drawLine(QPointF(0,-50),QPointF(0,-end));p.drawLine(QPointF(0,end),QPointF(0,50))
@@ -284,19 +296,52 @@ class Canvas(DrawingCanvasMixin,GridMixin,EditorCanvasMixin,LabelCanvasMixin,Wir
                 for pin,(x,y) in pos.items():p.drawLine(x,y,-40 if x<0 else 40,y)
             p.restore()
             for x,y,text,size,muted in captions(d):
-                p.setFont(QFont('Sans Serif',size));p.setPen(QColor(palette(self.dark)['muted'] if muted else fg));p.drawText(QPointF(x,y),text)
+                p.setFont(QFont('Sans Serif',round(size*text_scale)));p.setPen(QColor(palette(self.dark)['muted'] if muted else fg));p.drawText(QPointF(x,y),text)
             for pin,(x,y) in pin_positions(d).items():
                 name=d.get('net_labels',d['nets'] if 'wires' not in self.cell else {}).get(pin,'')
-                p.setFont(QFont('Sans Serif',8))
+                p.setFont(QFont('Sans Serif',round(8*text_scale)))
                 if name:p.drawText(QPointF(x+5,y-7),name)
                 connected=(d['id'],pin) in self._wired_pins or bool(name)
                 if self.net and d['nets'].get(pin)==self.net:p.setPen(self.pen(palette(self.dark)['accent'],2.5));p.setBrush(Qt.NoBrush);p.drawEllipse(QPointF(x,y),6,6)
-                p.setPen(self.pen(fg,1));p.setBrush(QColor(fg) if connected else QColor(palette(self.dark)['canvas']));p.drawEllipse(QPointF(x,y),2.2,2.2)
+                # Reserve filled dots for junctions. Terminal handles appear
+                # when wiring or selecting a component, and open pins stay visible.
+                if not connected or selected or self.tool=='connect' or name:
+                    p.setPen(self.pen(fg,1));p.setBrush(QColor(fg) if connected else QColor(palette(self.dark)['canvas']));p.drawEllipse(QPointF(x,y),2.2,2.2)
         p.setPen(QColor(palette(self.dark)['muted']));p.setFont(QFont('Sans Serif',10))
         for d in self.cell['devices']:
             text=getattr(self,'simulation_annotations',{}).get(d['id'])
-            if text:
-                p.save();p.translate(d['x']+85,d['y']+20);p.scale(1/self.scale,1/self.scale);p.setFont(QFont('Sans Serif',8));p.setPen(QColor('#6fbcad' if self.dark else '#176b5b'));p.drawText(QRectF(0,0,200,145),Qt.TextWordWrap,text);p.restore()
+            if text and view.intersects(self.bounds(d)):
+                width=min(200*text_scale,max(80,self.width()-12))
+                x=d['x']+85
+                if x*self.scale+self.offset.x()+width>self.width():
+                    x=d['x']-65-width/self.scale
+                x=max(x,(6-self.offset.x())/self.scale)
+                p.save()
+                p.setFont(QFont('Sans Serif',round(9*text_scale)))
+                flags=Qt.TextWordWrap|Qt.AlignLeft|Qt.AlignTop
+                text=f'{d["name"]}\n{text}'
+                height=QFontMetricsF(p.font()).boundingRect(QRectF(0,0,width-12,self.height()),int(flags),text).height()+10
+                y=min(d['y']+20,(self.height()-height-6-self.offset.y())/self.scale)
+                y=max(y,(25-self.offset.y())/self.scale)
+                p.translate(x,y)
+                p.scale(1/self.scale,1/self.scale)
+                colors=palette(self.dark)
+                p.setPen(QColor(colors['line']))
+                p.setBrush(QColor(colors['panel']))
+                p.drawRoundedRect(QRectF(0,0,width,height),4,4)
+                # Keep the text as the accessible state indicator. A stale
+                # bias point must never colour a newly edited device.
+                if not getattr(self,'simulation_annotation_label','').startswith('STALE'):
+                    region_colors = {'saturation':'#169e81','linear':'#db8e18',
+                                     'triode':'#db8e18','cutoff':'#d74e62'}
+                    for line in text.splitlines()[1:]:
+                        color = region_colors.get(line.lower().removesuffix(' (estimate)'))
+                        if color:
+                            p.fillRect(QRectF(0,3,3,height-6),QColor(color))
+                            break
+                p.setPen(QColor(colors['text']))
+                p.drawText(QRectF(6,5,width-12,height-10),flags,text)
+                p.restore()
         self.draw_annotations(p)
         for i,bus in enumerate(self.cell.get('buses',[])):
             p.drawText(QPointF(20,25+20*i),'Bus '+bus['name'])

@@ -670,18 +670,18 @@ References. [Tiny Tapeout local hardening](https://tinytapeout.com/guides/local-
 
 ### Verified first handoff scope
 
-The [Tiny Tapeout SKY 26e source handoff](docs/TINY_TAPEOUT_HANDOFF.md) covers
-the SKY130A HD UART on one tile. See the [qualification log](docs/QUALIFICATION_PROGRESS.md#tiny-tapeout-sky-26e-uart-source-handoff)
-for the source revision and replay results.
+The [Tiny Tapeout SKY 26e handoff](docs/TINY_TAPEOUT_HANDOFF.md) covers the
+SKY130A HD UART on one tile. The [source checks](docs/QUALIFICATION_PROGRESS.md#tiny-tapeout-sky-26e-uart-source-handoff)
+and [physical review](docs/validation/sky26e-uart-review-2026-12-11.json)
+record separate revisions. [Run 48887015062](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/48887015062)
+hardened and checked the editable example at `7f87665`.
 
-| Feature IDs | Verified for the UART source package | Remaining for physical handoff |
+| Feature IDs | Verified on this reference | Remaining for delivery |
 | --- | --- | --- |
-| TAP-01–04, TAP-14 | Named profile and pinned tool references. The official checker accepted the metadata and wrapper ports and generated the 161 × 111.52 µm tile configuration. Source simulation verified pin behavior, reset, and enable. | Verify effective tools, libraries, clock timing, pin geometry, layers, and power on the final layout. |
-| TAP-15–17, TAP-19–20 | Reproducible ZIP with source and configuration hashes. The verifier rejected a missing file, a changed file, and an invalid path. | Bind final geometry, netlists, decks, reports, and their provenance. Add comparison against current design revisions. |
-| TAP-22 | The desktop and CLI export the source and the official workflow to harden it and run downstream checks. | Run the workflow on the exact candidate, review the physical result, and submit through Tiny Tapeout. |
-
-Next on this path are hardening and final stream verification (TAP-07–12),
-then installed-app replay and external acceptance (TAP-21, TAP-23–24).
+| TAP-01–04, TAP-14 | The workflow uses pinned shuttle tools and checks the hardened PDK identity. RTL and mapped simulations exercised the UART interface, reset and enable. | Verify the current shuttle requirements and versions on the exact submission. |
+| TAP-07–12 | The 161 × 111.52 µm stream passed 15 prechecks. KLayout read the hierarchy and all 45 required labels. The nine timing corners passed at 10 ns. | Repeat downstream checks on the final candidate, including any required top-level or foundry checks outside this tile. |
+| TAP-15–17, TAP-19–20 | Jobs, provenance, input hashes, reports, GDS, netlist, LEF and three SPEF files are checked together. A changed source or missing report blocks review. | Archive the release package, exact checks and any approved waivers beyond CI retention. |
+| TAP-21–24 | Desktop and CLI can export sources and compare the downloaded workflow evidence with the current design. | Replay from installed Windows and Ubuntu builds, submit through the approved channel and retain written acceptance. |
 
 - **TAP-01.** Select a named foundry or shuttle profile for the exact process and submission type.
 - **TAP-02.** Verify the current accepted PDK, metal stack, libraries, tools, decks, and runset options.

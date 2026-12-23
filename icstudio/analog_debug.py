@@ -57,6 +57,8 @@ def convergence_hints(log):
         (r'singular matrix|floating|no dc path', 'Check floating nodes', 'Inspect the named node for a DC path to ground, missing bulk connections, and loops of ideal voltage sources.'),
         (r'timestep too small|time step too small', 'Inspect the failing time', 'Check abrupt source edges and ideal switching loops; give pulse sources finite rise/fall times and review initial bias.'),
         (r'converg|iteration limit|gmin|source stepping', 'Check operating bias', 'Run an operating-point analysis first. Check supply polarity, W/L units, model corner, and bulk terminals before changing solver tolerances.'),
+        (r'could not find include file', 'Restore the model files', 'Relink the process package or library named in the log, then run this saved input again.'),
+        (r'undefined parameter', 'Define the parameter', 'Add the named design variable, or correct its spelling in the device value or model call.'),
         (r'unknown subckt|unknown model|could not find.*model|can.t find.*model', 'Resolve the device model', 'Check the linked library, model name, corner section, and embedded model assets in this saved run.'),
     ]
     return [dict(title=title, detail=detail) for pattern, title, detail in rules if re.search(pattern, log, re.I)]

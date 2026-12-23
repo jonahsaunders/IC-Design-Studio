@@ -31,7 +31,13 @@ class RunInspector(QDialog):
         page=QWidget();layout=QVBoxLayout(page);self.tabs.addTab(page,'Verification and deltas')
         self.stages=table(['Stage','State','Details']);layout.addWidget(self.stages)
         self.comparisons=table(['Requirement','Before','After','Delta','Unit','Before status','After status','Details']);layout.addWidget(self.comparisons)
-        actions(layout,[('Schematic waveforms',lambda:self.physical_wave('schematic')),('Extracted waveforms',lambda:self.physical_wave('post-layout')),('Overlay both',self.overlay)],self.call)
+        controls=[('Schematic waveforms',lambda:self.physical_wave('schematic')),
+                  ('Extracted waveforms',lambda:self.physical_wave('post-layout')),('Overlay both',self.overlay)]
+        if self.result.get('silicon_report'):
+            from .lab_inspection import couplings
+            saved={**self.row,'result':self.result,'id':row.get('id')}
+            controls.append(('Parasitics…',lambda:couplings(studio,saved)))
+        actions(layout,controls,self.call)
         split=QSplitter();self.findings=table(['Rule','Cell / object','Details']);split.addWidget(self.findings);self.layout_canvas=Canvas('layout');self.layout_canvas.dark=studio.dark;split.addWidget(self.layout_canvas);layout.addWidget(split,2)
         self.findings.cellClicked.connect(lambda i,j:self.call(lambda:self.locate_finding(i)))
         self.findings.itemActivated.connect(lambda *_:self.call(lambda:self.locate_finding(self.findings.currentRow())))
@@ -45,6 +51,10 @@ class RunInspector(QDialog):
         self.tabs.addTab(self.requirements,'Requirements');self.requirements.cellClicked.connect(lambda i,j:self.call(lambda:self.focus_requirement(self.requirement_rows[i])))
         self.requirements.itemActivated.connect(lambda *_:self.call(lambda:self.focus_requirement(self.requirement_rows[self.requirements.currentRow()])))
         self.populate_wave();self.populate_verification()
+        from .setup_results_ui import install_outputs
+        install_outputs(self,self.tabs.widget(0).layout())
+        from .ai_entry_points import install_inspector
+        install_inspector(self,row,selectors)
         for i in range(2):
             page=self.tabs.widget(i);title=self.tabs.tabText(i);self.tabs.removeTab(i);self.tabs.insertTab(i,scroll(page),title)
         self.setMinimumSize(760,560)
@@ -63,11 +73,34 @@ class RunInspector(QDialog):
     def focus_requirement(self,definition):
         """Follow exact saved V/I references; do not guess a derived trace."""
         import ast
+        if definition.get('kind') in ('tPLH','tPHL') and not definition.get('stage'):
+            from .setup_results_ui import inspect_delay
+            from .testbenches import get
+            return inspect_delay(self,get(self.project,self.row['job']['settings']['testbench']),definition)
+        if definition.get('expression') and not definition.get('stage') and self.wave.get('x'):
+            from .timing_editor import crossing_markers
+            markers=crossing_markers(definition['expression'],self.wave)
+            if markers:
+                self.tabs.setCurrentIndex(0)
+                self.plot.set_result(self.wave,list(dict.fromkeys(n for n,x,y in markers)))
+                self.plot.markers=[]
+                for net,x,y in markers:self.plot.add_marker('X',x,y,net)
+                self.note.setText(f"{definition['name']} · {markers[1][1]-markers[0][1]:.7g} s")
+                return
         if definition.get('device'):
             index=next((i for i,r in enumerate(self.device_rows) if r['name'].casefold()==definition['device'].casefold()),None)
             if index is not None:self.select_device(index);self.devices.selectRow(index);self.tabs.setCurrentIndex(0);self.note.setText(definition['name']+' · '+self.note.text());return
         if definition.get('stage') in ('schematic','post-layout'):
             self.physical_wave(definition['stage'])
+        from .case_tuning import loop_wave
+        loop=loop_wave(self.row['job'],self.wave,definition)
+        if loop:
+            self.tabs.setCurrentIndex(0);self.plot.set_result(loop,['Loop gain'])
+            self.plot.markers=[]
+            for crossing in loop['diagnostics']['unity_crossings']:
+                self.plot.add_marker('X',crossing['frequency_Hz'],0,'Loop gain')
+            self.note.setText('Loop gain with the measured unity crossings marked.')
+            return
         probes=[]
         if definition.get('expression'):
             tree=ast.parse(definition['expression'],mode='eval')
