@@ -21,6 +21,7 @@ UNIT_MODULES = (
     'test_pdk_templates', 'test_student_physical', 'test_student_analog', 'test_student_frequency',
     'test_student_instrument_labs', 'test_run_integrity', 'test_engineering', 'test_amplifier_review', 'test_analog_iteration',
     'test_document.RecoveryQueueTests', 'test_layout_verification',
+    'test_finding_locations', 'test_layout_repair', 'test_ai_rule_repairs', 'test_vector_cross_probe',
     'test_digital.DigitalChildEnvironmentTests', 'test_digital.YosysIntegrationTests',
     'test_analog.AnalogTests.test_capabilities_do_not_trust_catalog_or_metadata',
     'test_digital_bundle', 'test_digital_runtime', 'test_digital_rc', 'test_tapeout', 'test_tapeout_review',
