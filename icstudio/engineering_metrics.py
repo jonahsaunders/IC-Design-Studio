@@ -84,23 +84,34 @@ def distributions(cases):
     return result, failures.most_common()
 
 
-def parasitics(result):
-    """Sum literal capacitors by subcircuit and node pair in the verified netlist."""
+def _extraction(result):
+    """Read the extracted netlist only if it still has its recorded checksum."""
     base = Path(result['evidence_directory']).resolve()
     key = 'parasitics/extracted.spice'
     path = (base / key).resolve()
-    expected = result['silicon_report']['provenance']['files'].get(key)
-    if not expected or not path.is_relative_to(base) or not path.is_file() or file_digest(path)!=expected:
+    files = result['silicon_report']['provenance']['files']
+    if not files.get(key) or not path.is_relative_to(base) or not path.is_file() or file_digest(path)!=files[key]:
         raise ValueError('Missing or changed extraction. Verify the layout again.')
+    return path, files
+
+
+def _capacitors(path):
+    """Return summed literal capacitors, ports and child calls of each subcircuit."""
     groups = Counter()
+    ports, calls = {}, defaultdict(list)
     cell = ''
     with path.open(encoding='utf8',errors='replace') as stream:
         for line in stream:
             parts = line.split()
             if len(parts)>1 and parts[0].lower()=='.subckt':
                 cell = parts[1]
+                ports[cell] = parts[2:]
             if parts and parts[0].lower()=='.ends':
                 cell = ''
+            if cell and parts and parts[0][0].upper()=='X':
+                named = [v for v in parts[1:] if '=' not in v]
+                if named:
+                    calls[cell].append((parts[0],named[-1]))
             if len(parts)<4 or parts[0][0].upper() != 'C':
                 continue
             try:
@@ -110,7 +121,71 @@ def parasitics(result):
             if value>0 and math.isfinite(value):
                 a,b = sorted(parts[1:3])
                 groups[(cell,a,b)] += value
-    return [(cell,a,b,c*1e15) for (cell,a,b),c in groups.most_common(250)]
+    return groups, ports, calls
+
+
+def parasitics(result):
+    """Sum literal capacitors by subcircuit and node pair in the verified netlist."""
+    path,_ = _extraction(result)
+    return [(cell,a,b,c*1e15) for (cell,a,b),c in _capacitors(path)[0].most_common(250)]
+
+
+PATH_LIMIT = 200
+
+
+def capacitor_records(result, limit=None):
+    """Describe both endpoints of every extracted capacitor pair.
+
+    Unlike the ranked list in parasitics(), this keeps the subcircuit scope, the
+    evidence digest and what is known about each endpoint. Instance paths come
+    only from subcircuit calls in the verified netlist. A node of a flattened or
+    generated name stays 'unresolved' and says why. limit shortens the list for
+    display and never changes the total or the pair count.
+    """
+    path, files = _extraction(result)
+    groups, ports, calls = _capacitors(path)
+    flattened = None
+    key = 'parasitics/rc-normalization.json'
+    record = path.parent/'rc-normalization.json'
+    if files.get(key) and record.is_file():
+        if file_digest(record)!=files[key]:
+            raise ValueError('Missing or changed extraction. Verify the layout again.')
+        flattened = json.loads(record.read_text(encoding='utf8')).get('physical_hierarchy',{}).get('flattened')
+    by = {name.casefold():name for name in ports}
+    called = {by[model.casefold()] for rows in calls.values() for _,model in rows if model.casefold() in by}
+    places, truncated = defaultdict(list), set()
+    def walk(cell, prefix, seen):
+        if len(places[cell])>=PATH_LIMIT:
+            truncated.add(cell)
+            return
+        places[cell].append(list(prefix))
+        for name,model in calls[cell]:
+            child = by.get(model.casefold())
+            if child and child not in seen:
+                walk(child,prefix+[name],seen|{child})
+    for name in ports:
+        if name not in called:
+            walk(name,[],{name})
+
+    def endpoint(cell, node):
+        if node in ('0','gnd'):
+            return dict(node=node,state='exact',reason='')
+        if node in ports.get(cell,()):
+            return dict(node=node,state='exact',reason='')
+        if node.endswith('#'):
+            return dict(node=node,state='unresolved',reason='The extractor generated this name. It has no schematic net.')
+        if '/' in node or flattened:
+            return dict(node=node,state='unresolved',reason='The layout was flattened for extraction, so this name has no recorded instance path.')
+        return dict(node=node,state='exact',reason='')
+    pairs = []
+    for (cell,a,b),value in groups.most_common():
+        ends = [endpoint(cell,a),endpoint(cell,b)]
+        paths = places.get(cell,[])
+        state = 'unresolved' if any(e['state']!='exact' for e in ends) or not paths else 'exact' if len(paths)==1 else 'candidates'
+        pairs.append(dict(subcircuit=cell,endpoints=ends,capacitance_fF=value*1e15,instance_paths=paths,
+                          paths_complete=cell not in truncated,resolution=state))
+    return dict(source='parasitics/extracted.spice',sha256=files['parasitics/extracted.spice'],flattened=flattened,
+                total_fF=sum(groups.values())*1e15,pair_count=len(pairs),pairs=pairs if limit is None else pairs[:limit])
 
 
 def two_port(result):

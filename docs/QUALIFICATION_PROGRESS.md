@@ -1,5 +1,39 @@
 # Chunks 1–12: progress and forecast
 
+## December 23, 2026 — Candidate gates, deck-finding repairs and repeated nets
+
+**Candidate.** [Draft qualification 51365344451](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/51365344451)
+selected experimental `c27ea616ae089fe65d58b3b8af811bb3c7036e0d`, which passed its
+[source run](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/51226529275).
+The physical `devices` job stopped before any check because klayout.org refused
+connections for 135 seconds. That is a download failure, not a design result.
+The run was still in progress when this entry was written. Read its final state
+before using the candidate. The work below is not part of that commit.
+
+**Public 0.23.1.** Its lumped post-layout estimate has the unconnected-capacitor
+defect repaired on December 22. The new regression fails on the published source
+`66368f8d1842439fbbef262cd4da1c4e6fed35df` and passes on `c27ea616`.
+
+**Tasks V1, S1 and A1, with part of L1 and L2.** Saved Magic, KLayout and Netgen
+rows are no longer dropped when a cell, scale or row cannot be read. Magic limits
+in grid units are shown in nanometres and matched to the rule layer. Basic SKY130A
+width and spacing findings now reach the reviewed repair. Net lookup by instance
+path and structured capacitor endpoints are available to S2 and A2. Repairing an
+open remains in L2.
+The changed `cross_probe.py` was part of the original GF180 density record, so a
+[retained manifest](validation/net-lookup-retained-source-2026-12-23/chunk4-manifest.json)
+keeps its accepted bytes.
+
+On Ubuntu 24.04 the pinned Magic 8.3.684, Netgen 1.5.300 and SKY130A package ran
+on inverter copies with seeded faults. One spacing and one width repair were each
+followed by zero Magic violations and a unique Netgen match. In two copies with
+several faults, each repair cleared its own finding and left the others reported.
+These are source checks of one small cell on one host. Post-layout simulation was
+not reached because the distribution ngspice 42 fails the RF diode check. V3 still
+owns independent verification. No process, density or installed acceptance is added.
+Chunk 7 remains estimated at 74% with low confidence (55–82%). Other chunk
+estimates carry forward.
+
 ## December 22, 2026 — Source repairs for results, editing and saving
 
 Source review at experimental `06019f1` on Ubuntu 24.04 with Python 3.12 and

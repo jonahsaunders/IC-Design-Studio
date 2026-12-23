@@ -72,3 +72,11 @@ simulator test runs when `ICSTUDIO_TEST_NGSPICE` or `ngspice` is available.
 `tests/gui_native_vectors.py --out <directory>` exercises the desktop action,
 inspector, placed labels, undo/redo and native saving, and writes a JSON report
 and screenshot.
+
+## Find a net inside a block
+
+Open **Tools → Cross-probe hierarchy…**, choose **Net occurrences** and type a
+name. `X1/sense` opens that one instance. `sense` lists every block that has a
+local net with that name, including each array member. The list never picks one
+for you. Scripts can call `cross_probe.resolve_net(project, root, net, path,
+indices)`, which reports an exact, ambiguous or missing result.

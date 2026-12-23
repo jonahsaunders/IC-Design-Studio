@@ -123,6 +123,40 @@ class LayoutAssistant(unittest.TestCase):
                 s.undo()
                 self.assertEqual(s.cell['shapes'],original)
 
+    def test_process_deck_finding_is_measured_previewed_applied_and_undone(self):
+        from icstudio.model import design_digest
+        from icstudio.verification_navigation import collect
+        from tests.repair_cases import MARKERS, cases, cell_of, write_report
+        from tests.test_silicon import technology
+        data=cases(technology())
+        case,cid,s=data['spacing'],data['cid'],self.studio
+        s.set_project(case['project'])
+        s.cid=cid
+        s.refresh(True)
+        s.activate_circuit_view(1)
+        self.assertFalse(drc(s.project,cid))  # The process package leaves its limits to the deck.
+        with tempfile.TemporaryDirectory() as folder:
+            write_report(folder,cell_of(s.project,cid)['name'],MARKERS['spacing'])
+            issues=collect(s.project,cid,folder)
+        original=clone(s.cell['shapes'])
+        w=s.ask_layout(issues[1]).layout_tools
+        self.assertEqual(w.marker['reported']['code'],'MAGIC.DRC')
+        self.assertIn('Source: Magic met1.2',w.details.toPlainText())
+        self.assertEqual(w.fix_button.text(),'Preview spacing fix')
+        w.fix_button.click()
+        dialog=w.geometry_windows[-1]
+        self.assertIn('70 → 140 nm',dialog.summary.text())
+        self.assertIn('Run physical verification again',dialog.summary.text())
+        self.assertEqual(s.cell['shapes'],original)
+        dialog.apply.click()
+        self.assertEqual([a['id'] for a,b in zip(original,s.cell['shapes']) if a!=b],case['added'])
+        self.assertIn('Run physical verification again',self.panel.status.text())
+        # The old report cannot start another edit on the changed design.
+        self.assertNotEqual(issues[1]['source_design_hash'],design_digest(s.project))
+        self.assertIsNone(s.ask_layout(issues[1]))
+        s.undo()
+        self.assertEqual(s.cell['shapes'],original)
+
     def test_spacing_cannot_apply_a_stale_locked_or_mismatched_request(self):
         s=self.studio
         s.set_project(layout_lab('layout-spacing'))

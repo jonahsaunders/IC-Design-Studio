@@ -154,7 +154,10 @@ class LayoutReleaseTests(unittest.TestCase):
         p,cid,c=self.mirror()
         with tempfile.TemporaryDirectory() as tmp:
             work=Path(tmp);(work/'drc').mkdir();(work/'drc/navigation.tsv').write_text(c['name']+'\tBad width\t0,0,20,40\t0.005\nunknown\tBad width\t0,0,1,1\t1\n');r=collect(p,cid,work)
-            self.assertEqual(len(r),1);self.assertEqual(r[0]['bbox'],[0,0,100,200]);self.assertEqual(r[0]['cell_id'],cid)
+            self.assertEqual(len(r),2);self.assertEqual(r[0]['bbox'],[0,0,100,200]);self.assertEqual(r[0]['cell_id'],cid)
+            # The unknown cell stays visible without a guessed object or location.
+            self.assertEqual(r[1]['reported_cell'],'unknown');self.assertEqual(r[1]['object'],'');self.assertNotIn('bbox',r[1])
+            self.assertEqual(r[1]['resolution'],'unresolved')
 
     def test_navigation_reads_supplemental_native_edge_pair(self):
         p,cid,c=self.mirror()

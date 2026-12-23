@@ -64,6 +64,52 @@ class AnalysisTests(unittest.TestCase):
                 metrics.parasitics(result)
 
 
+class CapacitorRecordTests(unittest.TestCase):
+    def result(self, text, normalization=None):
+        folder=TemporaryDirectory();self.addCleanup(folder.cleanup)
+        base=Path(folder.name)/'parasitics';base.mkdir()
+        (base/'extracted.spice').write_text(text)
+        files={'parasitics/extracted.spice':model.file_digest(base/'extracted.spice')}
+        if normalization is not None:
+            (base/'rc-normalization.json').write_text(json.dumps(normalization))
+            files['parasitics/rc-normalization.json']=model.file_digest(base/'rc-normalization.json')
+        return dict(evidence_directory=folder.name,silicon_report=dict(provenance=dict(files=files)))
+
+    HIERARCHY=('.subckt stage in out\nR1 in sense 1k\nC1 sense out 3f\nC2 out sense 1f\n.ends\n'
+               '.subckt other in out\nC1 sense out 2f\n.ends\n'
+               '.subckt top a b vss\nX1 a m stage\nX2 m b stage m=1\nX3 a b other\nC9 a vss 5f\n.ends top\n')
+
+    def test_scopes_stay_separate_and_reversed_pairs_add(self):
+        r=metrics.capacitor_records(self.result(self.HIERARCHY))
+        rows={p['subcircuit']:p for p in r['pairs']}
+        self.assertAlmostEqual(rows['stage']['capacitance_fF'],4)
+        self.assertAlmostEqual(rows['other']['capacitance_fF'],2)
+        self.assertEqual((rows['stage']['instance_paths'],rows['stage']['resolution']),([['X1'],['X2']],'candidates'))
+        self.assertEqual((rows['other']['instance_paths'],rows['other']['resolution']),([['X3']],'exact'))
+        self.assertEqual((rows['top']['instance_paths'],rows['top']['resolution']),([[]],'exact'))
+        self.assertAlmostEqual(r['total_fF'],11)
+
+    def test_flattened_and_generated_names_stay_unresolved(self):
+        text='.subckt top a b\nC1 a X1/sense 3f\nC2 a b 1f\nC3 b a_80_1366# 2f\n.ends\n'
+        r=metrics.capacitor_records(self.result(text,{'physical_hierarchy':{'flattened':True}}))
+        states={p['endpoints'][0]['node']+' '+p['endpoints'][1]['node']:p['resolution'] for p in r['pairs']}
+        self.assertEqual(states,{'X1/sense a':'unresolved','a b':'exact','a_80_1366# b':'unresolved'})
+        hidden=next(p for p in r['pairs'] if p['endpoints'][0]['node']=='X1/sense')
+        self.assertIn('flattened',hidden['endpoints'][0]['reason'])
+
+    def test_display_limit_keeps_totals_and_changed_evidence_is_rejected(self):
+        result=self.result(self.HIERARCHY,{'physical_hierarchy':{'flattened':False}})
+        full,short=metrics.capacitor_records(result),metrics.capacitor_records(result,1)
+        self.assertEqual((short['total_fF'],short['pair_count'],len(short['pairs'])),(full['total_fF'],3,1))
+        self.assertEqual([(p['subcircuit'],p['capacitance_fF']) for p in full['pairs']],
+                         [(row[0],row[3]) for row in metrics.parasitics(result)])
+        path=Path(result['evidence_directory'])/'parasitics/rc-normalization.json'
+        path.write_text('{"physical_hierarchy":{"flattened":true}}')
+        with self.assertRaisesRegex(ValueError,'changed extraction'):metrics.capacitor_records(result)
+        (Path(result['evidence_directory'])/'parasitics/extracted.spice').write_text(self.HIERARCHY+'* edited\n')
+        with self.assertRaisesRegex(ValueError,'changed extraction'):metrics.capacitor_records(result)
+
+
 class GeometryTests(unittest.TestCase):
     def test_arrange_unit_order_and_constraints(self):
         from icstudio.parametric import install

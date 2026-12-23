@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
 
 from . import ai_layout as physical
 from .ai_rule_repairs import rule_repair
+from .layout_repair import preview as deck_preview
 from .analog_widgets import FlowActions
 from .layout import polygon
 from .model import clone, design_digest, uid
@@ -151,6 +152,7 @@ class GeometryReview(QDialog):
                 if repair['reference']!=original['id']:summary.append('Opposing shape: '+repair['reference'])
             summary.extend(['Dashed outline shows the original. Solid outline shows the proposal.',
                             f"Cell findings {repair['before_count']} → {repair['after_count']}. Physical conductor and terminal groups match."])
+            if repair.get('recheck'):summary.append(repair['recheck'])
             self.summary=text_label('\n'.join(summary))
             layout.addWidget(self.summary)
             self.exact=QPlainTextEdit()
@@ -192,7 +194,8 @@ class GeometryReview(QDialog):
                     studio.commit(install,f'Apply reviewed {kind} repair')
                     self.accept()
                     panel.layout_tools.reload()
-                    panel.status.setText(f'{kind.title()} repair applied. Edit → Undo restores the previous geometry.')
+                    panel.status.setText(f'{kind.title()} repair applied. '+(repair['recheck']+' ' if repair.get('recheck') else '')+
+                                         'Edit → Undo restores the previous geometry.')
                 except (ValueError,RuntimeError) as exc:
                     self.status.setText(str(exc))
             self.apply.clicked.connect(commit)
@@ -329,8 +332,8 @@ class LayoutTools(QWidget):
     def reload(self, marker=None, selection=None):
         s = self.studio
         ids = list(s.selection if selection is None else selection)
-        if marker and marker.get('object'):
-            ids = [marker['object']]
+        if marker and (marker.get('object') or marker.get('objects')):
+            ids = [marker['object']] if marker.get('object') else list(marker['objects'])
         self.scope=self.marker=None
         self.problem=''
         self.wave_request=None
@@ -705,6 +708,7 @@ class LayoutTools(QWidget):
             locked=set(self.studio.layout.locked_layers)
             def proposal():
                 if issue['code']=='ENCLOSURE':return physical.via_repair(scope.project,scope.cid,issue['object'],locked)
+                if issue.get('reported'):return deck_preview(scope.project,scope.cid,issue,locked)
                 return rule_repair(scope.project,scope.cid,issue,locked)
             return self.run_work(proposal,lambda edit:self.open_geometry(scope,issue,edit),'Checking the edit against geometry and connectivity…')
         return self.open_geometry(scope,issue,None)
