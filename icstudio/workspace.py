@@ -65,7 +65,7 @@ class WindowThemeObserver(QObject):
 
 class WorkspaceMixin:
     def __init__(self,*args,**kwargs):
-        self._icons=[];self._commands=[];self._sections={};self._inspector_dirty=False;self._building_inspector=False;self._view_state={};self._active_view_key=None;self._focus_panels=None;self._selection_guard=False;self._job_state='idle'
+        self._icons=[];self._commands=[];self._sections={};self._inspector_dirty=False;self._building_inspector=False;self._view_state={};self._active_view_key=None;self._view_epoch=0;self._focus_panels=None;self._selection_guard=False;self._job_state='idle'
         super().__init__(*args,**kwargs)
         from .window_geometry import initialize_workspace_geometry, keep_visible
         initialize_workspace_geometry(self)
@@ -225,7 +225,7 @@ class WorkspaceMixin:
             it=QListWidgetItem(l['name']);it.setIcon(icon('layers',l['color']));it.setFlags(it.flags()|Qt.ItemIsUserCheckable);it.setCheckState(Qt.Checked if l['name'] in self.layout.visible_layers else Qt.Unchecked);self.layers.addItem(it)
         self.layers.blockSignals(False);self.undo_action.setEnabled(bool(self.history.undo_stack));self.redo_action.setEnabled(bool(self.history.redo_stack));self.update_save_status(current_hash);self.tech_name.setText(self.project['pdk']['name']);self.tech_detail.setText(self.project['pdk']['revision']+' · '+self.project['pdk'].get('status','unqualified'));self.rebuilding=False;self._inspector_dirty=False;self.build_inspector();self.update_result_status();self.filter_navigation();self.sync_tools()
         if not getattr(self,'analysis_dirty',False):self.load_analysis()
-        if fit:QTimer.singleShot(20,self.fit_active)
+        if fit:self.queue_view(20,self.fit_active)
 
     def refresh_outline(self):
         """Keep Qt rows alive when an edit only changes design geometry.
@@ -301,8 +301,7 @@ class WorkspaceMixin:
                     else:c.scale=saved[i][0];c.offset=QPointF(saved[i][1])+QPointF((c.width()-saved[i][2])/2,(c.height()-saved[i][3])/2);c.update()
                 elif c.isVisible():c.fit()
             self.update_canvas_footer()
-        # Bound to this window: closing it first must cancel the pending fit.
-        QTimer.singleShot(10,self,restore)
+        self.queue_view(10,restore)
     def change_mode(self,i):
         if not hasattr(self,'schematic'):return
         previous=self._active_view_key[2] if self._active_view_key else 0
@@ -362,6 +361,15 @@ class WorkspaceMixin:
         if path:self.statusBar().showMessage('Screenshot saved: '+path,8000)
         return path
 
+    def queue_view(self,delay,update):
+        """Update the canvases once pending resizes settle, unless keep_view runs first."""
+        epoch=self._view_epoch
+        # Bound to this window: closing it first must cancel the pending update.
+        QTimer.singleShot(delay,self,lambda:update() if self._view_epoch==epoch else None)
+    def keep_view(self):
+        """Keep the canvases as they are now. A slow desktop can deliver a queued fit late."""
+        self._view_epoch+=1
+        self._active_view_key=(self.project['id'],self.cid,self.mode_combo.currentIndex());self.update_canvas_footer()
     def fit_active(self):
         for c in (self.schematic,self.layout):
             if c.isVisible():c.fit()
@@ -701,7 +709,7 @@ class WorkspaceMixin:
 
     def resizeEvent(self,event):
         super().resizeEvent(event)
-        if hasattr(self,'tool_buttons'):QTimer.singleShot(0,self.adapt_tools)
+        if hasattr(self,'tool_buttons'):QTimer.singleShot(0,self,self.adapt_tools)
     def adapt_tools(self):
         self.adapt_screenshot_button()
         compact=self.toolstrip.width()<740
