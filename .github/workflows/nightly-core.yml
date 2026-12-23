@@ -1,7 +1,11 @@
 name: Nightly core tests
-# GitHub reads schedules only from the default branch. Keep this file on main;
-# it checks out and reports the current experimental commit.
+# Pushes to experimental run this at once. GitHub reads schedules only from the
+# default branch, so the nightly run starts when this file reaches main. It then
+# checks out the current experimental commit.
 on:
+  push:
+    branches: [experimental]
+    paths-ignore: ['docs/**', 'tasks/**', '*.md']
   schedule:
     - cron: '23 6 * * *'
   workflow_dispatch:

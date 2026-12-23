@@ -1,11 +1,10 @@
-# Nightly complete discovery
+# Complete discovery on experimental
 
 Pull requests run a selected third of the unit modules. The
-[nightly workflow](../.github/workflows/nightly-core.yml) runs all of them on the
-current `experimental` commit on Linux and Windows, so a break shows within a
+[core workflow](../.github/workflows/nightly-core.yml) runs all of them on Linux
+and Windows after each source push to `experimental`, so a break shows the same
 day instead of at the next release. GitHub reads schedules only from the default
-branch, so the file has to be on `main` before it runs by itself. Start it by
-hand from **Actions → Nightly core tests** at any time after that. It is a source
+branch, so the nightly run also starts once the file is on `main`. It is a source
 check and does not replace a release gate.
 
 Name one module to run it alone, for example
