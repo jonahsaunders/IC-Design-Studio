@@ -165,7 +165,7 @@ def preview(def_file, lefs):
             rect=re.search(r'\+ LAYER\s+(\S+)\s*\(\s*(-?\d+)\s+(-?\d+)\s*\)\s*\(\s*(-?\d+)\s+(-?\d+)\s*\)',record)
             if name and placement and rect:
                 x=(int(rect[2])+int(rect[4]))/2;y=(int(rect[3])+int(rect[5]))/2
-                rotations={'N':(x,y),'S':(-x,-y),'E':(y,-x),'W':(-y,x),'FN':(-x,y),'FS':(x,-y),'FE':(y,x),'FW':(-y,-x)}
+                rotations={'N':(x,y),'S':(-x,-y),'E':(y,-x),'W':(-y,x),'FN':(-x,y),'FS':(x,-y),'FE':(-y,-x),'FW':(y,x)}
                 if placement[3] not in rotations:raise ValueError('Unsupported DEF terminal orientation.')
                 x,y=rotations[placement[3]]
                 pins.append({'name':name[1],'use':use[1] if use else 'SIGNAL','layer':rect[1],
