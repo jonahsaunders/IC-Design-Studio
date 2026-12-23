@@ -675,6 +675,15 @@ class FeedbackTests(unittest.TestCase):
                     if job != 'candidate':
                         self.assertRegex(block, r'(?m)^    needs:', job)
 
+    def test_nightly_runs_complete_discovery_on_experimental_without_release_authority(self):
+        text = workflow('nightly-core')
+        self.assertIn('run: python -m unittest discover -s tests -v', text)
+        self.assertIn("github.event_name == 'schedule' && 'experimental'", text)
+        self.assertIn('os: [ubuntu-24.04, windows-2022]', text)
+        self.assertIn('permissions:\n  contents: read\n', text)
+        self.assertNotIn('continue-on-error', text)
+        self.assertNotIn('contents: write', text)
+
     def test_release_preparation_preserves_all_independent_gates_and_fresh_identity(self):
         text = workflow('release-preview')
         self.assertNotIn('  push:', text.split('permissions:', 1)[0])
