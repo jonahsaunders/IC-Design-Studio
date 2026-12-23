@@ -8,7 +8,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from icstudio import student_testbench as benches, testbenches
+from icstudio import job_store, student_testbench as benches, testbenches
 from icstudio.model import atomic_write
 from icstudio.student_hub import curriculum, evaluate
 from icstudio.student_learning import study_guide
@@ -89,6 +89,7 @@ class TestbenchLessonsTests(unittest.TestCase):
                     status = main(inp, out)
                 self.assertEqual(status, 0, log.getvalue())
                 result = json.loads(out.read_text(encoding='utf-8'))
+                job_store.state(folder, 'complete')
                 rows.append(dict(job=job, result=result, state='Complete', path=folder))
                 evidence = evaluate(step, lesson, project, rows)
                 self.assertEqual(evidence['bench_workflow'], workflow)

@@ -8,7 +8,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from icstudio import student_signal_labs as labs
+from icstudio import job_store, student_signal_labs as labs
 from icstudio.model import atomic_write, clone
 from icstudio.student_converter_checks import CONTROLS, _set, validate_field
 from icstudio.student_converter_course import PATHS, lesson_id
@@ -76,6 +76,7 @@ class StudentConverterTests(unittest.TestCase):
         self.assertEqual(status, 0, log.getvalue())
         result = json.loads(out.read_text(encoding='utf-8'))
         self.assertFalse(result['student_signal']['issue'], result['student_signal']['issue'])
+        job_store.state(path, 'complete')
         return dict(job=job, result=result, state='Complete', path=path)
 
     @unittest.skipUnless(Path(EXE).is_file(), 'Set ICSTUDIO_TEST_NGSPICE to the native ngspice executable')

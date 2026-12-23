@@ -7,8 +7,19 @@ selected experimental `c27ea616ae089fe65d58b3b8af811bb3c7036e0d`, which passed i
 [source run](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/51226529275).
 The physical `devices` job stopped before any check because klayout.org refused
 connections for 135 seconds. That is a download failure, not a design result.
-The run was still in progress when this entry was written. Read its final state
-before using the candidate. The work below is not part of that commit.
+The Ubuntu package job then failed in complete core discovery. 42 engine-backed lesson
+checks reported a saved run without a completion record. Their fixtures call the worker
+directly and never wrote the record that the desktop run manager writes. The integrity
+check was right. The fixtures now record completion after the worker succeeds. The
+missing records also hid a lesson fault. `sc-dff-clock` was tuned while the lumped
+estimate left its capacitors unconnected. On ngspice-47 its worked solution moved from
+172.1 to 187.2 ps rise and from 124.0 to 133.1 ps fall, and no sampled sizing at the 5.8 µm width
+limit met both 185 and 128 ps. The targets are now 200 and 138 ps with a similar margin.
+The starter still fails at 221 and 165 ps. The
+nightly workflow stages the release simulators, so it no longer skips these checks.
+`c27ea616` therefore cannot qualify. Later packaging steps did not run on Ubuntu, and
+publication needs a new commit on `main` with all seven gates. The work below is not
+part of that commit.
 
 **Public 0.23.1.** Its lumped post-layout estimate has the unconnected-capacitor
 defect repaired on December 22. The new regression fails on the published source

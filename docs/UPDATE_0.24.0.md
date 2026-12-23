@@ -18,6 +18,7 @@
 ## Repairs in this candidate
 
 - **Rerun lumped post-layout estimates made in the desktop.** The added capacitors were left unconnected when the schematic had drawn wires, so results matched the schematic. Distributed RC and Magic extraction were not affected.
+- The flip-flop clock-to-Q lesson has new targets, 200 ps rise and 138 ps fall. Its earlier limits were set before wiring capacitance reached the simulation, and the worked solution no longer met them.
 - Long waveforms keep every narrow pulse, zooming restores all samples and axis labels stay distinct.
 - Failed ngspice runs start with the cause, such as a missing model, include file or parameter. The full log remains below it.
 - Edits to large layouts take about half the time. In a source test, one edit to the 5,500-shape Banba reference went from 273 to 130 ms.

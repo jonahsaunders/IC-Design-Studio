@@ -15,7 +15,7 @@ integration lab starts with two routed cells ready to align.
 | --- | --- | --- |
 | Easy | Fit an inverter into a 12.8 µm cell | Width ≤ 12.8 µm and both logic levels correct with 10 fF |
 | Medium | Drive 40 fF with a faster NAND | B rising to Y falling ≤ 100 ps with A held high, plus all four truth-table vectors |
-| Hard | Meet the flip-flop clock-to-Q budget | Q rise ≤ 185 ps and Q fall ≤ 128 ps with 40 fF, combined Q driver width ≤ 5.8 µm, and capture and hold pass |
+| Hard | Meet the flip-flop clock-to-Q budget | Q rise ≤ 200 ps and Q fall ≤ 138 ps with 40 fF, combined Q driver width ≤ 5.8 µm, and capture and hold pass |
 
 Open **Size and place** to choose your starting dimensions. Adjust the
 inverter pitch, the width of each series NMOS in the NAND, or the separate
