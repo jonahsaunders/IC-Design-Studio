@@ -1,5 +1,29 @@
 # Chunks 1–12: progress and forecast
 
+## December 23, 2026 — Work after the 0.24.0 candidate: D1, S2 and R1
+
+This branch is separate from the candidate, experimental
+`0b23272752bf69564e5f6a4368bfcdf5538736b6`. [The physical gate](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/51384061994)
+passed all nine stages and the detector desktop test on `8b5e45fd2a873879986cad7ee7a7595c2ca3c5bd`.
+Later commits changed tests, two lesson targets, documents and the nightly workflow.
+That run is not one of the seven gates on a `main` candidate.
+
+- **D1.** Timing steps resolve to one instance only with a version 1 placement map that names
+  the same build and agrees with the reported cell, terminal and final stream. The archived
+  `_121_/D` and `_125_/D` steps stay approximate, because that archive has no such map.
+- **D2 blocker.** The next input is the routed DEF of the same build, with its checksum in the
+  receipt. The artifacts of UART run 48894306733 could not be opened from this host, so
+  whether one was kept is unverified. Next check: list the `GDS_logs` artifact for a final DEF.
+- **S2.** Saved results open one exact net occurrence in the live editor. An edit or undo blocks
+  the jump. Two bound files changed, and the
+  [retained manifest](validation/occurrence-navigation-retained-source-2026-12-23/chunk4-manifest.json) keeps
+  their accepted bytes.
+- **R1.** The trial scorer is tested with synthetic records only. No participant, reference
+  tool or Cadence result exists.
+
+These are source checks on one Linux host. Chunk 7 remains estimated at 74% with low
+confidence (55–82%). Other chunk estimates carry forward.
+
 ## December 23, 2026 — Candidate gates, deck-finding repairs and repeated nets
 
 **Candidate.** [Draft qualification 51365344451](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/51365344451)
