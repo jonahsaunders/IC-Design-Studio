@@ -157,6 +157,48 @@ class LayoutAssistant(unittest.TestCase):
         s.undo()
         self.assertEqual(s.cell['shapes'],original)
 
+    def test_open_net_is_previewed_applied_saved_and_undone(self):
+        from icstudio.physical import connectivity
+        from tests.repair_cases import cases
+        from tests.test_silicon import technology
+        data=cases(technology())
+        s=self.studio
+        s.set_project(data['cut']['project'])
+        s.cid=data['cid']
+        s.refresh(True)
+        s.activate_circuit_view(1)
+        issue=next(i for i in connectivity(s.project,s.cid)['issues'] if i['code']=='LVS.OPEN')
+        original=clone(s.cell['shapes'])
+        w=s.ask_layout(issue).layout_tools
+        self.assertEqual((w.marker['code'],w.net.currentText()),('OPEN','Y'))
+        self.assertEqual(w.fix_button.text(),'Preview connection fix')
+        w.fix_button.click()
+        dialog=w.geometry_windows[-1]
+        for mode in ('Before','After','Overlay'):dialog.mode.setCurrentText(mode)
+        self.assertIn('Disconnected groups 2 → 1',dialog.summary.text())
+        self.assertIn('0.94 µm',dialog.summary.text())
+        dialog.reject()
+        self.assertEqual(s.cell['shapes'],original)
+        # A locked layer blocks a preview that was already open.
+        w.fix_button.click()
+        dialog=w.geometry_windows[-1]
+        s.layout.locked_layers.add(data['layer'])
+        dialog.apply.click()
+        self.assertIn('Unlock',dialog.status.text())
+        s.layout.locked_layers.clear()
+        dialog.apply.click()
+        self.assertEqual(s.cell['shapes'][:-1],original)
+        self.assertFalse(connectivity(s.project,s.cid)['issues'])
+        self.assertIn('Run physical verification again',self.panel.status.text())
+        with tempfile.TemporaryDirectory() as folder:
+            save_project(s.project,Path(folder)/'fixed.icproj')
+            reopened=load_project(Path(folder)/'fixed.icproj')
+            self.assertFalse(connectivity(reopened,s.cid)['issues'])
+        s.undo()
+        self.assertEqual(s.cell['shapes'],original)
+        s.redo()
+        self.assertFalse(connectivity(s.project,s.cid)['issues'])
+
     def test_spacing_cannot_apply_a_stale_locked_or_mismatched_request(self):
         s=self.studio
         s.set_project(layout_lab('layout-spacing'))

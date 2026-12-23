@@ -4,7 +4,8 @@ import unittest
 from pathlib import Path
 
 from icstudio.layout import kdb, polygon, rect
-from icstudio.layout_repair import RECHECK, measure, preview
+from icstudio.layout_repair import RECHECK, measure, measure_open, preview, preview_open
+from icstudio.physical import connectivity
 from icstudio.model import clone, design_digest, uid
 from icstudio.verification_navigation import collect
 from tests.repair_cases import MARKERS, cases, cell_of, write_report
@@ -100,6 +101,92 @@ class DeckRepairs(unittest.TestCase):
         issue = self.findings(case['project'], MARKERS['spacing'])[3]
         with self.assertRaisesRegex(ValueError, 'Edit its owner'):
             preview(case['project'], self.cid, issue)
+
+
+class OpenRepairs(unittest.TestCase):
+    def setUp(self):
+        self.data = cases(technology())
+        self.cid = self.data['cid']
+
+    def finding(self, project, net='Y'):
+        return {'code': 'NETGEN.NET', 'message': 'Net ' + net, 'net': net, 'cell_id': self.cid, 'object': '',
+                'source': 'lvs/lvs.json', 'source_design_hash': design_digest(project)}
+
+    def codes(self, project):
+        return sorted(i['code'] for i in connectivity(project, self.cid)['issues'])
+
+    def test_a_cut_is_patched_across_the_gap_and_nothing_else_changes(self):
+        case = self.data['cut']
+        project = case['project']
+        before = design_digest(project)
+        marker = measure_open(project, self.cid, self.finding(project))
+        self.assertEqual((marker['bbox'], marker['disconnected_groups']), (case['gap'], 2))
+        repair = preview_open(project, self.cid, self.finding(project))
+        added = repair['proposed']
+        self.assertEqual((added['width'], added['points'], added['layer'], added['net']),
+                         (340, [[1650, 2830], [1650, 3770]], self.data['layer'], 'Y'))
+        self.assertIsNone(repair['original'])
+        self.assertEqual(repair['recheck'], RECHECK)
+        self.assertEqual(design_digest(project), before)
+        fixed = clone(project)
+        cell_of(fixed, self.cid)['shapes'].append(added)
+        self.assertEqual(self.codes(project), ['LVS.OPEN'])
+        self.assertEqual(self.codes(fixed), [])
+
+    def test_the_route_goes_around_another_net(self):
+        project = self.data['cut']['project']
+        blocker = rect(self.data['layer'], 1200, 3200, 900, 150)
+        cell_of(project, self.cid)['shapes'].append(blocker)
+        added = preview_open(project, self.cid, self.finding(project))['proposed']
+        self.assertGreater(len(added['points']), 2)
+        spacing = kdb().Region(polygon(added)).separation_check(kdb().Region(polygon(blocker)), 140)
+        self.assertTrue(spacing.is_empty())
+
+    def test_a_removed_route_is_reconnected_and_a_stranded_label_is_reported(self):
+        project = self.data['open']['project']
+        repair = preview_open(project, self.cid, self.finding(project))
+        self.assertEqual(repair['proposed']['layer'], self.data['layer'])
+        self.assertIn('Y port label is on no conductor', repair['recheck'])
+        self.assertIn(RECHECK, repair['recheck'])
+
+    def test_locked_layers_move_the_route_to_another_shared_layer_or_refuse(self):
+        project = self.data['cut']['project']
+        repair = preview_open(project, self.cid, self.finding(project), {self.data['layer']})
+        self.assertNotEqual(repair['proposed']['layer'], self.data['layer'])
+        every = {layer['name'] for layer in project['pdk']['layers']}
+        with self.assertRaisesRegex(ValueError, 'Unlock'):
+            preview_open(project, self.cid, self.finding(project), every)
+
+    def test_stale_connected_and_shared_cells_are_refused(self):
+        project = self.data['cut']['project']
+        issue = self.finding(project)
+        edited = clone(project)
+        cell_of(edited, self.cid)['shapes'].append(rect(self.data['layer'], 9000, 0, 400, 400))
+        with self.assertRaisesRegex(ValueError, 'another revision'):
+            preview_open(edited, self.cid, issue)
+        with self.assertRaisesRegex(ValueError, 'no gap'):
+            preview_open(project, self.cid, self.finding(project, 'A'))
+        with self.assertRaisesRegex(ValueError, 'Open the cell'):
+            preview_open(project, 'other', issue)
+        top = project['cells'][0]
+        self.assertNotEqual(top['id'], self.cid)
+        top['layout_instances'] = [{'id': uid(), 'name': 'U1', 'cell': self.cid, 'x': 50000, 'y': 0, 'rotation': 0}]
+        with self.assertRaisesRegex(ValueError, 'parent instances'):
+            preview_open(project, self.cid, self.finding(project))
+
+    def test_an_enclosed_end_has_no_automatic_route(self):
+        project = self.data['cut']['project']
+        shapes = cell_of(project, self.cid)['shapes']
+        # Walls on metal 1 and local interconnect separate the two halves.
+        names = {(layer['gds'], layer['datatype']): layer['name'] for layer in project['pdk']['layers']}
+        for pair in ((67, 20), (68, 20)):
+            shapes.append(rect(names[pair], -20000, 3200, 40000, 200))
+            shapes.append(rect(names[pair], -20000, -3000, 40000, 200))
+            shapes.append(rect(names[pair], -20000, 9000, 40000, 200))
+            for x in (-20000, 19800):
+                shapes.append(rect(names[pair], x, -3000, 200, 12200))
+        with self.assertRaisesRegex(ValueError, 'No checked repair'):
+            preview_open(project, self.cid, self.finding(project))
 
 
 if __name__ == '__main__':
