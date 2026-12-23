@@ -275,7 +275,7 @@ class StudioCore(RecoveryUIMixin,QMainWindow):
         if not ok or not self.maybe_save():return
         self.set_project(arrange_example(example({'Empty circuit':'empty','RC low-pass example':'rc','CMOS inverter example':'inverter'}[template])))
     def open_project(self):
-        path,_=QFileDialog.getOpenFileName(self,'Open project',str(self.path.parent) if self.path else '', 'IC Studio projects (*.icproj)')
+        path,_=QFileDialog.getOpenFileName(self,'Open project',str(self.path.parent) if self.path else '', 'IC Studio projects (*.icproj *.icstudio)')
         if path:
             # Do not install a snapshot taken before the Save/Discard guard.
             load_project(path)

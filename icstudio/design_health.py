@@ -104,7 +104,7 @@ def assemble(project, cid, assessment, local=None, uart=None, matrix=None, *, sa
         add('Simulation', 'Running', 'Queue', 'Wait for the current jobs to finish.', 'Overview')
     if local and local['identity'] == identity and local['cid'] == cid:
         rows.extend(local['items'])
-    elif cell['devices'] or not digital or cell['shapes']:
+    elif cell['devices'] or not digital or cell['shapes'] or cell.get('layout_instances'):
         add('Local checks', 'Stale' if local else 'Not run', cell['name'],
             'Run electrical and available geometry checks for the active cell.', 'scan')
     if cell.get('opamp_reference') and not cell.get('opamp_layout'):

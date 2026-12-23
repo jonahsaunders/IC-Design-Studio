@@ -563,6 +563,14 @@
     "team_review_ui.py": {
       "path": "docs/validation/desktop-integrity-retained-source-2026-12-22/team_review_ui.py.txt",
       "sha256": "579302d43ff8c623a15739f6a6358c65c375fe65eb582cc5ecced35506f7375e"
+    },
+    "analog_debug.py": {
+      "path": "docs/validation/desktop-integrity-retained-source-2026-12-22/analog_debug.py.txt",
+      "sha256": "0a719a05a04723a09a02779b303d58cc3fb98c893dfe07f6d85b2f9116de33ce"
+    },
+    "history_delta.py": {
+      "path": "docs/validation/desktop-integrity-retained-source-2026-12-22/history_delta.py.txt",
+      "sha256": "67423f55117df83b903103856934e70ecc2d90900adead5a012dafa73c257878"
     }
   },
   "explanation": "Preserve the exact historical saved-testbench implementation before the CMIM LVS and capacitance-graph repair. This retains historical reference scope only; no new full GF180/IHP production qualification is inferred.",
@@ -804,7 +812,9 @@
       "recovery.py",
       "recovery_queue.py",
       "review_drafts.py",
-      "team_review_ui.py"
+      "team_review_ui.py",
+      "analog_debug.py",
+      "history_delta.py"
     ],
     "scope": "Original GF180 reference bytes only. The December 22 editing, extraction-estimate and save repairs have separate source tests. No density or process acceptance is implied."
   }

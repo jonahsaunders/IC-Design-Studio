@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 try:
-    from PySide6.QtCore import QSettings, Qt, QTimer, QUrl
+    from PySide6.QtCore import QEvent, QSettings, Qt, QTimer, QUrl
     from PySide6.QtGui import QFont, QFontDatabase
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication, QDialogButtonBox, QLabel, QPlainTextEdit, QPushButton, QScrollArea
@@ -59,6 +59,11 @@ class StudentHubMenuTests(unittest.TestCase):
         self.hub.reject()
         self.studio.close()
         self.app.processEvents()
+        # Closing only hides a window. Release it, or every later test repaints
+        # and finally destroys the widgets of all earlier ones.
+        studio, self.studio, self.hub, self.spaces = self.studio, None, None, None
+        studio.deleteLater()
+        self.app.sendPostedEvents(None, QEvent.DeferredDelete)
         self.callbacks.close()
         self.folder.cleanup()
 

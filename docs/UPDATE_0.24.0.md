@@ -11,6 +11,17 @@
 - In [Engineering workspace](ENGINEERING_WORKSPACE.md), compare an amplifier pair, inspect a saved extraction and restore a split view. Physical runs require matching process assets and tools.
 - [Review a SKY130A UART](TINY_TAPEOUT_HANDOFF.md) from the desktop, inspect timing and power and compare the design with a saved handoff. Archived prechecks cover the reference design. Submission and external approval remain separate.
 
+## Repairs in this candidate
+
+- **Rerun lumped post-layout estimates made in the desktop.** The added capacitors were left unconnected when the schematic had drawn wires, so results matched the schematic. Distributed RC and Magic extraction were not affected.
+- Long waveforms keep every narrow pulse, zooming restores all samples and axis labels stay distinct.
+- Failed ngspice runs start with the cause, such as a missing model, include file or parameter. The full log remains below it.
+- Edits to large layouts take about half the time. In a source test, one edit to the 5,500-shape Banba reference went from 273 to 130 ms.
+- Save As keeps names such as `amp v1.2` and asks before replacing another file. Saving keeps file permissions and follows links on Linux.
+- Wide selections can become a cell, and flattened instances keep their internal net names.
+- Escape closes Design workflow while its first check is still running.
+- Checks report off-grid holes and nets named `gnd` that are separate from net 0. Verilog export connects every bus bit.
+
 ## Installation and upgrades
 
 Back up valuable projects before upgrading. Keep the entire application folder together. Install to the existing Windows location or extract a portable copy to a fresh directory. Preserve your projects and settings. On Windows the included implementation tools use a private WSL 2 distribution. Linux targets Ubuntu 24.04. Leave space for the full archive plus extraction, runtime files and results.

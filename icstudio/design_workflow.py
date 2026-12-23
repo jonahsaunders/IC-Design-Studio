@@ -40,6 +40,7 @@ class DesignWorkflow(QWidget):
             choice.currentTextChanged.connect(choice.setToolTip)
         self.plan.currentIndexChanged.connect(self.refresh)
         self.corner=QLabel();self.corner.setWordWrap(True);root.addWidget(self.corner);self.corner.hide()
+        self.awaiting_focus=False
         self.next_action=QPushButton('Checking design…');self.next_action.setProperty('role','primary');root.addWidget(self.next_action)
         self.next_action.clicked.connect(lambda:self.call(self.next_fn))
         self.summary=QLabel();self.summary.setWordWrap(True);self.summary.setAccessibleName('Design progress');root.addWidget(self.summary)
@@ -106,6 +107,11 @@ class DesignWorkflow(QWidget):
     def stop(self, *_):
         if not self.stopped:
             self.stopped=True;self.timer.stop();self.executor.shutdown(wait=False,cancel_futures=True)
+
+    def focus_next(self):
+        """Keep the keyboard, including Escape, in this panel while its first check is running."""
+        self.awaiting_focus=not self.next_action.isEnabled()
+        (self.testbench if self.awaiting_focus else self.next_action).setFocus()
 
     def closeEvent(self,event):
         if hasattr(self,'dock'):self.dock.hide()
@@ -301,6 +307,10 @@ class DesignWorkflow(QWidget):
         self.next_fn=steps[index][3] if index is not None else self.refresh
         self.next_action.setText('Verification complete · optional team review' if index==5 else 'Next: '+steps[index][2] if index is not None else 'Checking design…' if pending else 'Retry design checks')
         self.next_action.setEnabled(index is not None or bool(error))
+        # Continue from the temporary focus only when the user has not moved on.
+        if self.awaiting_focus and self.next_action.isEnabled():
+            if self.testbench.hasFocus():self.next_action.setFocus()
+            self.awaiting_focus=False
         values=report.get('comparison',[]);self.values.setRowCount(len(values))
         for row,m in enumerate(values):
             for col,v in enumerate([m['name'],m['before'],m['after'],m['delta'],m['unit']]):
@@ -328,7 +338,7 @@ def install(studio):
     def show():
         was_hidden=dock.isHidden();dock.show();guide.show();dock.raise_();guide.refresh()
         if was_hidden and not dock.isFloating():studio.resizeDocks([dock],[max(180,min(300,studio.height()//3))],Qt.Vertical)
-        guide.next_action.setFocus();return guide
+        guide.focus_next();return guide
     studio.design_workflow=show
     studio.action(studio.task_menus['Design'],'Design workflow…',show)
     studio.task_menus['Window'].addAction(dock.toggleViewAction())

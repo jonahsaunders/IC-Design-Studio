@@ -38,10 +38,10 @@ class WavePlot(QWidget):
         return super().event(event)
     def __init__(self,parent=None):
         super().__init__(parent);self.result=None;self.compare=None;self.names=[];self.dark=False;self.a=None;self.b=None;self._bounds=None;self.empty_message="Run an analysis to inspect voltages and measurements";self.setMinimumHeight(155);self.setMouseTracking(True);self.setFocusPolicy(Qt.StrongFocus);self.setAccessibleName('Waveform plot; place and drag X cursors, Y limits and X/Y checks')
-        self.markers=[];self.marker_mode='Inspect';self.marker_trace='';self.marker_rule='<=';self.nearest_sample=False;self.selected_marker=None;self._drag_marker=None;self._pan=None;self._view_bounds=None;self._drawn={}
+        self.markers=[];self.marker_mode='Inspect';self.marker_trace='';self.marker_rule='<=';self.nearest_sample=False;self.selected_marker=None;self._drag_marker=None;self._pan=None;self._view_bounds=None;self._drawn={};self._checks={}
     def set_result(self,result,names=None,compare=None,overlays=None):
         changed=self.result is not result
-        self.result=result;self.names=list(names if names is not None else result['traces'] if result else []);self.compare=compare;self.overlays=list(overlays or []);self._bounds=None;self._drawn={}
+        self.result=result;self.names=list(names if names is not None else result['traces'] if result else []);self.compare=compare;self.overlays=list(overlays or []);self._bounds=None;self._drawn={};self._checks={}
         if changed:
             self._sample_axis=None
             self.a=None;self.b=None;self.markers=[];self.selected_marker=None;self._view_bounds=None;self.result_changed.emit()
@@ -144,22 +144,29 @@ class WavePlot(QWidget):
         marker={'id':uid(),'kind':kind,'x':float(x),'y':float(y),'trace':trace or self.marker_trace or (self.names[0] if self.names else ''),'rule':self.marker_rule,'nearest':self.nearest_sample}
         self.markers.append(marker);self.selected_marker=marker['id'];self.markers_changed.emit();self.marker_readout();self.update();return marker
 
-    def marker_readout(self):
+    def evaluated(self,marker):
+        """Reuse each marker's measurement between repaints. Moving or editing one marker measures only that marker."""
         from .measurements import evaluate
+        key=(id(self.result),len(self.result['x']),*(marker.get(k) for k in ('trace','kind','x','y','rule','nearest')))
+        if key not in self._checks:
+            if len(self._checks)>1000:self._checks.clear()
+            self._checks[key]=evaluate(self.result,marker)
+        return self._checks[key]
+
+    def marker_readout(self):
         pieces=[]
         for i,m in enumerate(self.markers):
-            result=evaluate(self.result,m);value='—' if result['value'] is None else f"{result['value']:.7g}"
+            result=self.evaluated(m);value='—' if result['value'] is None else f"{result['value']:.7g}"
             pieces.append(f"M{i+1} · {m['trace']} · "+(f"X={m['x']:.7g} · " if m['kind']!='Y' else '')+f"Y={value} · {result['verdict']}")
         xs=[m for m in self.markers if m['kind']!='Y']
         if len(xs)>=2:
-            a,b=xs[-2:];dt=b['x']-a['x'];ya=evaluate(self.result,a)['value'];yb=evaluate(self.result,b)['value'];pieces.append(f'ΔX={dt:.7g}'+(f' · ΔY={yb-ya:.7g}' if ya is not None and yb is not None else ''))
+            a,b=xs[-2:];dt=b['x']-a['x'];ya=self.evaluated(a)['value'];yb=self.evaluated(b)['value'];pieces.append(f'ΔX={dt:.7g}'+(f' · ΔY={yb-ya:.7g}' if ya is not None and yb is not None else ''))
         if pieces:self.cursor_changed.emit('   |   '.join(pieces[-4:]))
 
     def paint_markers(self,p):
-        from .measurements import evaluate
         p.save();p.setClipRect(self.box.adjusted(-1,-1,1,1))
         for i,m in enumerate(self.markers):
-            check=evaluate(self.result,m);color='#e0a33c' if m['id']==self.selected_marker else '#d35d79' if check['verdict']=='FAIL' else '#38a283' if check['verdict']=='PASS' else palette(self.dark)['accent']
+            check=self.evaluated(m);color='#e0a33c' if m['id']==self.selected_marker else '#d35d79' if check['verdict']=='FAIL' else '#38a283' if check['verdict']=='PASS' else palette(self.dark)['accent']
             p.setPen(QPen(QColor(color),1.7 if m['id']==self.selected_marker else 1,Qt.DashLine));pos=self.screen(m['x'],m['y'])
             if m['kind']!='Y':p.drawLine(QPointF(pos.x(),self.box.top()),QPointF(pos.x(),self.box.bottom()))
             if m['kind']!='X':p.drawLine(QPointF(self.box.left(),pos.y()),QPointF(self.box.right(),pos.y()))

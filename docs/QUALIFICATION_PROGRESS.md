@@ -12,7 +12,11 @@ instance flattening, off-grid holes, bus Verilog, save names and file access.
 
 The complete core suite also stopped on an outdated fixture stub and 314 lesson
 subtests, and four desktop scripts in the installed gate expected earlier
-behavior. These tests now check the current behavior. Eleven application files
+behavior. A non-GUI Qt application left by one test also aborted discovery after
+about 775 tests. These tests now check the current behavior. Complete discovery
+runs to the end with 5,338 tests, no failures and 78 skips. Project copies and
+undo steps are faster, failed ngspice runs state their cause first, and the
+Student Hub suite fits its original 30-second limit. Thirteen application files
 changed after the original GF180 density record, so the
 [retained manifest](validation/desktop-integrity-retained-source-2026-12-22/chunk4-manifest.json)
 preserves their accepted bytes and recorded hashes. These are source checks on

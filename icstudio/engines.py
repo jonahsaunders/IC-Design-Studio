@@ -41,7 +41,13 @@ def execute(args,cwd,timeout=180,input_text=None,on_line=None,env=None,*,eof_pip
                 if line is None:break
                 lines.append(line);on_line(line.rstrip('\r\n'))
             proc.wait(timeout=max(.1,deadline-time.monotonic()));out=''.join(lines)
-        if proc.returncode:raise RuntimeError(f'{Path(str(args[0])).name} exited with code {proc.returncode}.\n{out[-12000:]}')
+        if proc.returncode:
+            name=Path(str(args[0])).name;reason=''
+            if name.lower().startswith('ngspice'):
+                # Read the whole log. The first cause can precede the retained tail.
+                from .ngspice_errors import cause
+                reason=cause(out)
+            raise RuntimeError(f'{name} exited with code {proc.returncode}.'+(' '+reason if reason else '')+f'\n{out[-12000:]}')
         return out
     finally:
         if proc.poll() is None:
