@@ -48,6 +48,15 @@ the checksummed process package and the physical tools for that package.
    passing margin. **Compare inputs…** explains a changed condition.
    A missing comparison stays visible.
 
+To fix a failing point by hand, select it in the results matrix.
+**Show net in open design** opens the net that the requirement measures.
+Edit the schematic or layout, then choose **Recheck with open design**.
+Studio runs that one test and condition again and shows both margins with
+the list of design changes. It reports **Not comparable** if the load, a
+source, the analysis, the limit, the models, the tools or the Studio version
+also changed. The matrix keeps its saved points. One recheck covers one
+condition, so run the full plan before relying on the edit.
+
 For a separate single-parameter experiment, open a measured case in
 the results matrix. Drag the adjustment slider from −50% to +50% of the
 captured value or type a value. **Simulate after adjustment** waits for a

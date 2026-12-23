@@ -1,5 +1,23 @@
 # Chunks 1–12: progress and forecast
 
+## December 23, 2026 — A3 source work: recheck one margin after an edit
+
+This branch follows the D1, S2 and R1 work below and is separate from the candidate.
+
+- **Verified on one Linux host.** A matrix point opens its measured net in the live design. After
+  a manual edit, Studio runs the same test and condition again and compares the two margins.
+  Release ngspice-47 ran the desktop workflow on the inverter example: a wider inverter fixed the
+  slowest load, a narrower one was reported as worse, and both survived reopening the project.
+- **Refusals.** A changed load, supply, analysis, limit, model, engine, tool or Studio version is
+  reported as not comparable. An edit made while the recheck runs is stated.
+- **Extracted layouts.** On the SKY130A inverter with pinned Magic 8.3.684, Netgen 1.5.300 and ngspice-46,
+  a 70 nm gap was reported as a fixed DRC check. A 6 × 3 µm plate on the output was reported
+  as a 3.0 ps lower post-layout delay margin with an unchanged schematic margin.
+- **Not run.** A4 still needs an amplifier edit through the full plan by an independent worker.
+  A2 needs a saved amplifier run.
+
+Chunk 7 remains estimated at 74% with low confidence (55–82%). Other chunk estimates carry forward.
+
 ## December 23, 2026 — Work after the 0.24.0 candidate: D1, S2 and R1
 
 This branch is separate from the candidate, experimental
