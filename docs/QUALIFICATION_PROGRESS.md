@@ -1,5 +1,23 @@
 # Chunks 1–12: progress and forecast
 
+## December 23, 2026 — V3 source work: repaired layouts checked with real tools
+
+This branch follows the D3 work below and is separate from the candidate.
+
+- **Verified on one Ubuntu host from source.** The desktop repaired a 70 nm spacing error and a 600 nm cut on
+  the SKY130A inverter and on the generated two-stage amplifier, which has 13,426 shapes. Magic 8.3.684 and Netgen 1.5.300
+  checked the clean, faulty, repaired, undone and redone layout, 20 runs in all. Each gave the expected
+  DRC and LVS result. The [result](validation/repair-verification-2026-12-23.json) names the exact streams.
+- **Second reader.** KLayout measured the spacing and the broken connection from the saved streams. It found no
+  change outside the seeded fault and the previewed repair. The extracted devices match the clean layout.
+- **Challenges.** The [checker](REPAIR_VERIFICATION.md) refuses a removed report, a changed input and a clean result in place
+  of the fault. Fixture tests cover forged reports, other tools, extra geometry and incomplete repairs.
+- **Speed.** A repair preview on the amplifier took about 8 to 14 seconds in the source tests.
+- **Not run.** The same author wrote the repair and this check, so an independent worker still has to repeat it. Installed
+  Windows and Linux applications, hand-drawn layouts and several simultaneous faults are open.
+
+Chunk 7 remains estimated at 74% with low confidence (55–82%). Other chunk estimates carry forward.
+
 ## December 23, 2026 — D3 source work: exact cells in the timing review
 
 This branch follows the D2 work below and is separate from the candidate.
