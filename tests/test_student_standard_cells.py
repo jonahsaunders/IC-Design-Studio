@@ -8,7 +8,7 @@ import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 
-from icstudio import student_cell_layout as geometry, student_standard_cells as cells
+from icstudio import job_store, student_cell_layout as geometry, student_standard_cells as cells
 from icstudio.model import atomic_write, clone
 from icstudio.student_hub import curriculum, evaluate
 from icstudio.student_projects import create, lesson_workspace
@@ -152,6 +152,9 @@ class StandardCellLessons(unittest.TestCase):
                     self.assertEqual(status, 0, log.getvalue())
                     result = json.loads(out.read_text(encoding='utf-8'))
                     row = dict(job=job, result=result, path=root, state='Complete')
+                    with self.assertRaisesRegex(ValueError, 'no completion record'):
+                        evaluate(step, lesson, project, [row])
+                    job_store.state(root, 'complete')
                     evidence = evaluate(step, lesson, project, [row])
                     self.assertEqual(len(evidence['logic_samples']), len(cells.samples(key)))
                     self.assertEqual(len(evidence['schematic_samples']), len(cells.samples(key)))
@@ -168,10 +171,16 @@ class StandardCellLessons(unittest.TestCase):
                                 self.assertTrue(any(not r['passed'] for r in rows))
                         altered=clone(result)
                         altered['student_cell_layout']['targets'][0]['value'] = -1
+                        sealed=out.read_bytes()
                         atomic_write(out,json.dumps(altered))
+                        with self.assertRaisesRegex(ValueError,'changed after completion'):
+                            evaluate(step,lesson,project,[row])
+                        # A forged completion record still cannot replace the measured readings.
+                        job_store.state(root,'complete')
                         with self.assertRaisesRegex(ValueError,'target readings'):
                             evaluate(step,lesson,project,[row])
-                        atomic_write(out,json.dumps(result))
+                        atomic_write(out,sealed)
+                        job_store.state(root,'complete')
                     shape = cell['shapes'][-1]
                     width = shape['width']
                     shape['width'] += 10

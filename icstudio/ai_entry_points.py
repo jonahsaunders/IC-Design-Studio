@@ -66,7 +66,8 @@ def install(studio, show):
         if revision!=studio.project['revision'] or item.row()>=len(rows):return
         if live and getattr(studio,'_live_context',None)!=(studio.project['id'],revision,studio.cid):return
         row=rows[item.row()]
-        if not live and not (row.get('bbox') or row.get('shape_ids') or
+        from .layout_repair import is_open_finding
+        if not live and not (row.get('bbox') or row.get('shape_ids') or is_open_finding(row) or
                              row.get('object') in {s['id'] for s in studio.cell['shapes']}):return
         return dict(marker=row)
     def inspect_marker(marker):

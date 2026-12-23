@@ -8,7 +8,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from icstudio import student_signal_labs as signal, student_testbench as benches, testbenches
+from icstudio import job_store, student_signal_labs as signal, student_testbench as benches, testbenches
 from icstudio.model import atomic_write
 from icstudio.student_hub import curriculum, evaluate
 from icstudio.student_layout_passives import place_decap, route_mim
@@ -39,6 +39,7 @@ class EngineeringLessonTests(unittest.TestCase):
         with redirect_stdout(log):
             status = main(inp,out)
         self.assertEqual(status,0,log.getvalue())
+        job_store.state(folder,'complete')
         return dict(job=job,result=json.loads(out.read_text(encoding='utf-8')),
                     path=folder,state='Complete')
 

@@ -128,7 +128,7 @@
     "topic": "Design challenges",
     "inputs": ["D", "CLK"],
     "load": "40f",
-    "specs": {"clkq_rise_ps": 185, "clkq_fall_ps": 128, "drive_width_um": 5.8},
+    "specs": {"clkq_rise_ps": 200, "clkq_fall_ps": 138, "drive_width_um": 5.8},
     "concept": "The Q inverter must drive 40 fF within a clock-to-output delay budget. The combined output-driver width limits how much you can enlarge the two devices.",
     "question": "Which input transition starts the clock-to-Q delay measurement?",
     "options": ["The rising clock crossing at half the supply", "A falling D edge while the clock is high", "The next falling clock crossing"],
@@ -136,7 +136,7 @@
     "explanation": "Start at the rising clock crossing and stop at the corresponding Q crossing. Measure rising and falling Q separately.",
     "focus": "Find the Q driver, MN_Q and MP_Q, at the end of the slave latch.",
     "tune": "Adjust the two Q driver widths separately. Check both clock-to-Q delay readings and their combined width before rerunning.",
-    "solution": "Set the Q NMOS width to 2 µm and the Q PMOS width to 3.5 µm. The combined width is 5.5 µm. Verify Q rise at or below 185 ps and Q fall at or below 128 ps, with capture and hold intact.",
+    "solution": "Set the Q NMOS width to 2 µm and the Q PMOS width to 3.5 µm. The combined width is 5.5 µm. Verify Q rise at or below 200 ps and Q fall at or below 138 ps, with capture and hold intact.",
     "reflection": "Record both clock-to-Q measurements and your combined driver width. Explain how you divided the width budget between the NMOS and PMOS."
   },
   {

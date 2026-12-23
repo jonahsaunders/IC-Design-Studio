@@ -7,32 +7,45 @@ selected experimental `c27ea616ae089fe65d58b3b8af811bb3c7036e0d`, which passed i
 [source run](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/51226529275).
 The physical `devices` job stopped before any check because klayout.org refused
 connections for 135 seconds. That is a download failure, not a design result.
-The run was still in progress when this entry was written. Read its final state
-before using the candidate. The work below is not part of that commit.
+The Ubuntu package job then failed in complete core discovery. 42 engine-backed lesson
+checks reported a saved run without a completion record. Their fixtures call the worker
+directly and never wrote the record that the desktop run manager writes. The integrity
+check was right. The fixtures now record completion after the worker succeeds. The
+missing records also hid a lesson fault. `sc-dff-clock` was tuned while the lumped
+estimate left its capacitors unconnected. On ngspice-47 its worked solution moved from
+172.1 to 187.2 ps rise and from 124.0 to 133.1 ps fall, and no sampled sizing at the 5.8 µm width
+limit met both 185 and 128 ps. The targets are now 200 and 138 ps with a similar margin.
+The starter still fails at 221 and 165 ps. The
+nightly workflow stages the release simulators, so it no longer skips these checks.
+`c27ea616` therefore cannot qualify. Later packaging steps did not run on Ubuntu, and
+publication needs a new commit on `main` with all seven gates. The work below is not
+part of that commit.
 
 **Public 0.23.1.** Its lumped post-layout estimate has the unconnected-capacitor
 defect repaired on December 22. The new regression fails on the published source
 `66368f8d1842439fbbef262cd4da1c4e6fed35df` and passes on `c27ea616`.
 
-**Tasks V1, S1 and A1, with part of L1 and L2.** Saved Magic, KLayout and Netgen
-rows are no longer dropped when a cell, scale or row cannot be read. Magic limits
-in grid units are shown in nanometres and matched to the rule layer. Basic SKY130A
-width and spacing findings now reach the reviewed repair. Net lookup by instance
-path and structured capacitor endpoints are available to S2 and A2. Repairing an
-open remains in L2.
+**Tasks V1, S1, A1 and L1, with source work for L2, L3 and A2.** Saved Magic, KLayout
+and Netgen rows are no longer dropped when a cell, scale or row cannot be read. Magic
+limits in grid units are shown in nanometres and matched to the rule layer. Basic
+SKY130A width and spacing findings and single-layer opens reach the reviewed repair,
+with preview, apply, undo and reopen checks. Net lookup by instance path is
+available to S2. The capacitor inspector shows both endpoints and each recorded instance.
 The changed `cross_probe.py` was part of the original GF180 density record, so a
 [retained manifest](validation/net-lookup-retained-source-2026-12-23/chunk4-manifest.json)
 keeps its accepted bytes.
 
-On Ubuntu 24.04 the pinned Magic 8.3.684, Netgen 1.5.300 and SKY130A package ran
-on inverter copies with seeded faults. One spacing and one width repair were each
-followed by zero Magic violations and a unique Netgen match. In two copies with
-several faults, each repair cleared its own finding and left the others reported.
-These are source checks of one small cell on one host. Post-layout simulation was
-not reached because the distribution ngspice 42 fails the RF diode check. V3 still
-owns independent verification. No process, density or installed acceptance is added.
-Chunk 7 remains estimated at 74% with low confidence (55–82%). Other chunk
-estimates carry forward.
+On Ubuntu 24.04 the pinned Magic 8.3.684, Netgen 1.5.300, ngspice-46 `ebdaf58e` and
+SKY130A package ran on inverter copies with seeded faults. A 70 nm gap, a 100 nm line
+and a 600 nm cut each failed first. After the previewed repair each copy passed all
+seven stages, from preflight to post-layout simulation. In two copies with several
+faults, each repair cleared its own finding and left the others reported. A copy with
+the whole output route removed was reconnected with clean DRC, but LVS still failed on
+its stranded port label, which the preview states. These are source checks of one small
+cell on one host. V3 still owns verification by an independent worker, and A2 needs a
+saved amplifier run. No process, density or installed acceptance is added. Chunk 7
+remains estimated at 74% with low confidence (55–82%). Other chunk estimates carry
+forward.
 
 ## December 22, 2026 — Source repairs for results, editing and saving
 

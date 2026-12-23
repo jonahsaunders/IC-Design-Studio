@@ -683,6 +683,10 @@ class FeedbackTests(unittest.TestCase):
         self.assertIn('permissions:\n  contents: read\n', text)
         self.assertNotIn('continue-on-error', text)
         self.assertNotIn('contents: write', text)
+        # Engine-gated lesson tests must not be skipped here and then fail a release.
+        for stage in ('scripts/stage_linux_ngspice.py', 'scripts/stage_windows_ngspice.py --ensure'):
+            self.assertLess(text.index(stage), text.index('unittest discover'))
+            self.assertIn(stage, workflow('build-desktop'))
 
     def test_release_preparation_preserves_all_independent_gates_and_fresh_identity(self):
         text = workflow('release-preview')

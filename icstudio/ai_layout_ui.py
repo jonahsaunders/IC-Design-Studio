@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
 
 from . import ai_layout as physical
 from .ai_rule_repairs import rule_repair
-from .layout_repair import preview as deck_preview
+from .layout_repair import preview as deck_preview, preview_open
 from .analog_widgets import FlowActions
 from .layout import polygon
 from .model import clone, design_digest, uid
@@ -20,6 +20,7 @@ REPAIRS = {
     'ENCLOSURE': ('via', 'preview_via_move'),
     'WIDTH': ('width', 'preview_width_fix'),
     'SPACE': ('spacing', 'preview_spacing_fix'),
+    'OPEN': ('connection', 'preview_connection_fix'),
 }
 
 
@@ -82,7 +83,7 @@ class GeometryReview(QDialog):
         a,b,c,d = issue['bbox']
         area = QRectF(QPointF(a,b),QPointF(c,d)).normalized()
         if repair:
-            for shape in (repair['original'],repair['proposed']):
+            for shape in filter(None,(repair['original'],repair['proposed'])):
                 x,y,r,t=physical.bounds(shape)
                 area=area.united(QRectF(x,y,r-x,t-y))
         margin = max(area.width(),area.height(),100)*(.17 if repair else 1.6)
@@ -111,7 +112,7 @@ class GeometryReview(QDialog):
             return item
         layers = {l['name']:l.get('color',colors['muted']) for l in scope.project['pdk']['layers']}
         for shape in scope.shapes:
-            if repair and shape['id']==repair['original']['id']:continue
+            if repair and repair['original'] and shape['id']==repair['original']['id']:continue
             x,y,r,t = physical.bounds(shape)
             if area.intersects(QRectF(x,y,r-x,t-y)):
                 outline(shape,pen(layers.get(shape['layer'],colors['muted']),1),True)
@@ -120,7 +121,7 @@ class GeometryReview(QDialog):
             return [scene.addLine(*start,*end,pen(colors['accent'] if i else '#e28232',2))
                     for i,(start,end) in enumerate(edges)]
         if repair:
-            before=outline(repair['original'],pen(colors['muted'],3,Qt.DashLine))
+            before=outline(repair['original'],pen(colors['muted'],3,Qt.DashLine)) if repair['original'] else marker_box
             after=outline(repair['proposed'],pen(colors['accent'],3),True)
             before_measurements=[marker_box,*measured_edges(issue.get('edges',[]))]
             after_measurements=measured_edges(repair.get('after_edges',[]))
@@ -141,17 +142,23 @@ class GeometryReview(QDialog):
         view.setSceneRect(area)
         layout.addWidget(view,1)
         if repair:
-            original,proposed=repair['original'],repair['proposed']
-            summary=[f"{original['id']} · {original['layer']}"+(f" · net {original['net']}" if original.get('net') else '')]
+            original,proposed=repair['original'] or {},repair['proposed']
+            shown=original or proposed
+            summary=[('' if original else 'New route · ')+f"{shown['id']} · {shown['layer']}"+(f" · net {shown['net']}" if shown.get('net') else '')]
             if kind=='via':
                 summary.append(f"Move X {repair['dx']/1000:+g} µm, Y {repair['dy']/1000:+g} µm. "
                                f"Enclosure findings on this cut: {repair['cleared']} → 0.")
+            elif kind=='connection':
+                summary.append(f"Disconnected groups {repair['before_groups']} → {repair['after_groups']}")
+                summary.append(repair['description'])
             else:
                 summary.append(f"{kind.title()} {issue['measured_nm']} → {repair['after_nm']} nm   ·   Minimum {issue['minimum_nm']} nm")
                 summary.append(repair['description'])
                 if repair['reference']!=original['id']:summary.append('Opposing shape: '+repair['reference'])
-            summary.extend(['Dashed outline shows the original. Solid outline shows the proposal.',
-                            f"Cell findings {repair['before_count']} → {repair['after_count']}. Physical conductor and terminal groups match."])
+            summary.extend(['Dashed outline shows the original. Solid outline shows the proposal.' if original else
+                            'Dotted outline shows the gap. Solid outline shows the new route.',
+                            f"Cell findings {repair['before_count']} → {repair['after_count']}. "+
+                            ('Physical conductor and terminal groups match.' if original else 'No other conductor or terminal group changes.')])
             if repair.get('recheck'):summary.append(repair['recheck'])
             self.summary=text_label('\n'.join(summary))
             layout.addWidget(self.summary)
@@ -186,11 +193,14 @@ class GeometryReview(QDialog):
                     def install(project):
                         if design_digest(project)!=repair['origin']:
                             raise ValueError('The design changed. Refresh the layout evidence.')
-                        if repair['original']['layer'] in studio.layout.locked_layers:
+                        if shown['layer'] in studio.layout.locked_layers:
                             raise ValueError('Unlock the affected layer before applying.')
                         cell = next(c for c in project['cells'] if c['id']==scope.cid)
-                        old = cell['shapes'].index(repair['original'])
-                        cell['shapes'][old] = clone(repair['proposed'])
+                        if repair['original'] is None:
+                            cell['shapes'].append(clone(repair['proposed']))
+                        else:
+                            old = cell['shapes'].index(repair['original'])
+                            cell['shapes'][old] = clone(repair['proposed'])
                     studio.commit(install,f'Apply reviewed {kind} repair')
                     self.accept()
                     panel.layout_tools.reload()
@@ -708,6 +718,7 @@ class LayoutTools(QWidget):
             locked=set(self.studio.layout.locked_layers)
             def proposal():
                 if issue['code']=='ENCLOSURE':return physical.via_repair(scope.project,scope.cid,issue['object'],locked)
+                if issue['code']=='OPEN':return preview_open(scope.project,scope.cid,issue,locked)
                 if issue.get('reported'):return deck_preview(scope.project,scope.cid,issue,locked)
                 return rule_repair(scope.project,scope.cid,issue,locked)
             return self.run_work(proposal,lambda edit:self.open_geometry(scope,issue,edit),'Checking the edit against geometry and connectivity…')

@@ -11,15 +11,21 @@
 - In [Engineering workspace](ENGINEERING_WORKSPACE.md), compare an amplifier pair, inspect a saved extraction and restore a split view. Physical runs require matching process assets and tools.
 - [Review a SKY130A UART](TINY_TAPEOUT_HANDOFF.md) from the desktop, inspect timing and power and compare the design with a saved handoff. Archived prechecks cover the reference design. Submission and external approval remain separate.
 
+- After a SKY130A verification, open a width, spacing or open-net finding in the assistant and [preview a checked repair](AI_ASSISTANT.md). Run verification again to confirm it. Other rules stay for manual editing.
+- [Find a net inside a repeated block](NATIVE_VECTORS.md#find-a-net-inside-a-block) by typing a path such as `X1/sense` in Cross-probe hierarchy.
+- Inspect both ends of an extracted capacitor and choose which instance of a shared block you mean.
+
 ## Repairs in this candidate
 
 - **Rerun lumped post-layout estimates made in the desktop.** The added capacitors were left unconnected when the schematic had drawn wires, so results matched the schematic. Distributed RC and Magic extraction were not affected.
+- The flip-flop clock-to-Q lesson has new targets, 200 ps rise and 138 ps fall. Its earlier limits were set before wiring capacitance reached the simulation, and the worked solution no longer met them.
 - Long waveforms keep every narrow pulse, zooming restores all samples and axis labels stay distinct.
 - Failed ngspice runs start with the cause, such as a missing model, include file or parameter. The full log remains below it.
 - Edits to large layouts take about half the time. In a source test, one edit to the 5,500-shape Banba reference went from 273 to 130 ms.
 - Save As keeps names such as `amp v1.2` and asks before replacing another file. Saving keeps file permissions and follows links on Linux.
 - Wide selections can become a cell, and flattened instances keep their internal net names.
 - Escape closes Design workflow while its first check is still running.
+- Verification findings are no longer left out when a cell, row or scale cannot be read. Magic limits appear in nanometres, and Studio does not pick one shape when several match.
 - Checks report off-grid holes and nets named `gnd` that are separate from net 0. Verilog export connects every bus bit.
 
 ## Installation and upgrades

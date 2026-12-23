@@ -8,6 +8,7 @@ from pathlib import Path
 
 from icstudio.layout import rect
 from icstudio.model import clone, design_digest
+from icstudio.physical import erase
 from icstudio.sky130_layout import generate_inverter, layers, reference_project
 
 SCALE = '0.005'
@@ -49,6 +50,10 @@ def cases(technology):
     cell = cell_of(opened, cid)
     cell['shapes'] = [s for s in cell['shapes'] if not (s.get('generated_route') and s.get('net') == 'Y')]
     result['open'] = {'project': opened, 'net': 'Y', 'removed': 1}
+    # A 600 nm cut across the vertical part of the metal 1 output route.
+    cut = clone(clean)
+    erase(cell_of(cut, cid), names['m1'], [1400, 3000, 1900, 3600])
+    result['cut'] = {'project': cut, 'net': 'Y', 'gap': [1480, 3000, 1820, 3600]}
     return result
 
 

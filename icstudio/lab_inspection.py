@@ -7,6 +7,7 @@ from . import engineering_metrics as metrics
 from .verification_center_ui import fill, table, Task
 from .verification_service import current_row
 from .model import clone,scalar
+from .cross_probe import resolve_net
 
 
 def display(value):
@@ -160,9 +161,21 @@ def couplings(studio,row=None):
     grid=table(['Subcircuit','Node A','Node B','Sum (fF)'],'Capacitance by node pair')
     side.addWidget(grid)
     view=Canvas('layout')
+    view.dark=studio.dark
     view.set_data(clone(cell),p['pdk'])
     side.addWidget(view)
-    box.addWidget(side)
+    side.setSizes([430,600])
+    side.setChildrenCollapsible(False)
+    box.addWidget(side,1)
+    choice=QHBoxLayout()
+    box.addLayout(choice)
+    end=QComboBox()
+    end.setAccessibleName('Capacitor endpoint')
+    place=QComboBox()
+    place.setAccessibleName('Instance of this subcircuit')
+    for title,widget in (('Endpoint',end),('Instance',place)):
+        choice.addWidget(QLabel(title))
+        choice.addWidget(widget,1)
     tools=QHBoxLayout()
     box.addLayout(tools)
     def overlay():
@@ -183,25 +196,78 @@ def couplings(studio,row=None):
         button=QPushButton(title)
         button.clicked.connect(lambda checked=False,fn=fn:studio.guard(fn))
         tools.addWidget(button)
+    NOTE=' · Values are literal capacitor sums. A large value alone does not establish causation.'
+    dialog.endpoint=None
+    def select_pair():
+        """Offer both ends and every recorded instance. Choose no instance for the user."""
+        i=grid.currentRow()
+        if not 0<=i<len(dialog.pairs):
+            return
+        pair=dialog.pairs[i]
+        for widget in (end,place):
+            widget.blockSignals(True)
+            widget.clear()
+        for title,item in zip('AB',pair['endpoints']):
+            end.addItem(f"{title} · {item['node']}",item)
+        paths=pair['instance_paths']
+        if len(paths)>1:
+            place.addItem(f"Choose one of {len(paths)}{'' if pair['paths_complete'] else ' or more'}…",None)
+        for path in paths:
+            place.addItem(' / '.join(path) or 'Top of the extracted circuit',path)
+        place.setEnabled(len(paths)>1)
+        # Start on the end that can be shown when the other one cannot.
+        end.setCurrentIndex(next((k for k in (0,1) if target(pair,pair['endpoints'][k])[1]),0))
+        for widget in (end,place):
+            widget.blockSignals(False)
+        locate()
+    def target(pair,item):
+        """Return the saved cell, the exact net to highlight, and the reason for none."""
+        owner=next((c for c in p['cells'] if c['name']==pair['subcircuit']),None)
+        node=item['node']
+        if item['state']!='exact':
+            return owner,'',item['reason']
+        if owner is None:
+            return None,'','This subcircuit is not a cell of the saved project.'
+        if node in ('0','gnd'):
+            return owner,'','Ground is not one layout net.'
+        found=resolve_net(p,owner['id'],node,[])
+        if found['state']=='exact' or any(s.get('net')==node for s in owner['shapes']):
+            return owner,node,''
+        return owner,'','No net of that name is in the saved cell.'
     def locate():
         i=grid.currentRow()
-        if i<0:
+        item=end.currentData()
+        if not 0<=i<len(dialog.pairs) or item is None:
             return
-        scope,a,b,_=dialog.rows[i]
-        nets={s.get('net') for s in cell['shapes']} | set(cell['ports'])
-        selected=next((n for n in (a,b) if n in nets and n!='0'),None) if scope==cell['name'] else None
-        view.set_data(clone(cell),p['pdk'],[],selected or '')
+        pair=dialog.pairs[i]
+        owner,net,reason=target(pair,item)
+        shown=owner or cell
+        # Always redraw, so an earlier highlight never outlives its endpoint.
+        view.set_data(clone(shown),p['pdk'],[],net)
         view.fit()
-        label.setText(('Highlighting '+selected if selected else 'No exact layout net for this pair')+
-                      ' · Values are literal capacitor sums. A large value alone does not establish causation.')
-    grid.itemSelectionChanged.connect(locate)
-    worker=Task(lambda:metrics.parasitics(result),studio)
+        path=place.currentData()
+        dialog.endpoint=dict(node=item['node'],subcircuit=pair['subcircuit'],cell_id=owner['id'],net=net,instance_path=path,
+                             capacitance_fF=pair['capacitance_fF'],run=row.get('id',''),extraction_sha256=dialog.sha256) if net else None
+        where=''
+        if net and len(pair['instance_paths'])>1:
+            where=f" in {' / '.join(path)}" if path else f", shared by {len(pair['instance_paths'])} instances"
+        label.setText((f"Highlighting {net}{where}" if net else f"{item['node']} is not highlighted. {reason}")+NOTE)
+    grid.itemSelectionChanged.connect(select_pair)
+    end.currentIndexChanged.connect(lambda *_:locate())
+    place.currentIndexChanged.connect(lambda *_:locate())
+    dialog.pairs=[]
+    dialog.table,dialog.end,dialog.place,dialog.view,dialog.label=grid,end,place,view,label
+    worker=Task(lambda:metrics.capacitor_records(result,250),studio)
     def complete():
         if worker.error:
             label.setText(worker.error)
         else:
-            dialog.rows=worker.value
-            label.setText(f'{len(dialog.rows)} pairs shown, up to the largest 250. Select a row to locate an exact net.')
+            record=worker.value
+            dialog.sha256=record['sha256']
+            dialog.pairs=record['pairs']
+            dialog.rows=[(r['subcircuit'],*(e['node'] for e in r['endpoints']),r['capacitance_fF']) for r in dialog.pairs]
+            label.setText(f"{len(dialog.pairs)} of {record['pair_count']} pairs shown, largest first. "
+                          f"All pairs add to {record['total_fF']:.4g} fF. Select a row to locate an exact net.")
             fill(grid,[(name,a,b,display(v)) for name,a,b,v in dialog.rows])
             view.fit()
         worker.deleteLater()

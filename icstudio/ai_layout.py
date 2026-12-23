@@ -56,7 +56,7 @@ def enclosure_evidence(shapes, cut, rule):
 def finding_evidence(project, shapes, issue):
     keys = ('code','message','object','cell_id','bbox','edges','layer','conductor','minimum_nm','measured_nm',
             'rule_source','rule','deck','source','source_design_hash','remediation','net','shape_ids','objects',
-            'reported','rule_kind','rule_text','detail')
+            'reported','rule_kind','rule_text','detail','disconnected_groups')
     data = {k:clone(issue[k]) for k in keys if k in issue}
     if data.get('rule_source'):
         tech=technology(project)
@@ -72,6 +72,7 @@ def finding_evidence(project, shapes, issue):
 def on_finding(shape,issue):
     if shape['layer']!=issue.get('layer'):return False
     if issue['code']=='ENCLOSURE':return shape['id']==issue.get('object')
+    if issue['code']=='OPEN':return False
     db=kdb()
     return any(supporting_edge(shape,db.Edge(db.Point(*a),db.Point(*b))) for a,b in issue.get('edges',[]))
 
@@ -123,13 +124,17 @@ def via_repair(project, cid, cut_id, locked=()):
 def inspect_selection(project,cid,selection,net,marker):
     from .live_geometry import check_enclosures
     from .spatial import SpatialIndex
-    from .layout_repair import is_deck_finding, measure
+    from .layout_repair import is_deck_finding, is_open_finding, measure, measure_open
     if is_deck_finding(marker):
         try:
             marker=measure(project,marker)
             selection=marker['objects'] or selection
         except ValueError as exc:
             marker={**marker,'detail':str(exc)}
+    elif is_open_finding(marker):
+        net=marker['net']
+        try:marker=measure_open(project,cid,marker)
+        except ValueError as exc:marker={**marker,'detail':str(exc)}
     scope=LayoutScope(project,cid,selection,net,marker)
     if marker or (selection and not scope.selected_shapes) or not scope.shapes:return scope
     selected=SpatialIndex((bounds(s),s) for s in scope.selected_shapes)
@@ -193,6 +198,7 @@ class LayoutScope:
         self.connectivity_issues = check['issues']
 
     def finding_nets(self,issue):
+        if issue['code']=='OPEN':return [issue['net']]
         from .spatial import SpatialIndex
         if not hasattr(self,'finding_index'):
             self.finding_index=SpatialIndex((bounds(s),(s,n)) for n,shapes in self.by_net.items() for s in shapes)
