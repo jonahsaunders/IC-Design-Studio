@@ -65,7 +65,7 @@ try:
         with patch('icstudio.view_screenshot.QFileDialog.getSaveFileName', return_value=(str(target), '')):
             QTest.mouseClick(studio.screenshot_button, Qt.LeftButton)
         assert QImage(str(target)).convertToFormat(clean.format()) == clean
-        assert (canvas.scale, canvas.offset, canvas.size()) == framing
+        assert (canvas.scale, canvas.offset, canvas.size()) == framing, ((canvas.scale, canvas.offset, canvas.size()), framing)
         assert canvas.moving and canvas.selection and canvas.ruler
         assert digest(studio.project) == before
         canvas.moving = False; canvas.anchor = canvas.drag = canvas.ruler = None

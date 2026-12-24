@@ -2,9 +2,9 @@
 from PySide6.QtCore import QPointF, QSignalBlocker, Qt, QTimer
 from PySide6.QtGui import QColor, QIcon, QPixmap
 from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QCheckBox,
-                               QComboBox, QDialog, QDoubleSpinBox, QFormLayout,
+                               QComboBox, QDialog, QDoubleSpinBox, QFormLayout, QFrame,
                                QHBoxLayout, QHeaderView, QLabel, QPushButton,
-                               QSplitter, QTableWidget, QTableWidgetItem,
+                               QScrollArea, QSplitter, QTableWidget, QTableWidgetItem,
                                QVBoxLayout, QWidget)
 
 from .layout_3d import build_mesh
@@ -221,7 +221,14 @@ class Layout3DDialog(QDialog):
         display.addRow('Vertical scale', self.z_scale_spin)
         display.addRow('Explode gap', self.explode_spin)
         controls.addLayout(display)
-        return side
+        # Larger system text must not stop the window from fitting a small screen.
+        scroll = QScrollArea()
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(side)
+        scroll.setMinimumWidth(304 + scroll.verticalScrollBar().sizeHint().width())
+        return scroll
 
     def update_direction(self, direction):
         self.directions.setExclusive(False)
