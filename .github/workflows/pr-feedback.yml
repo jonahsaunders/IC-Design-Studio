@@ -59,6 +59,22 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: python -m unittest tests.test_ai_assistant tests.gui_ai_assistant tests.gui_ai_investigation tests.gui_ai_schematic_edits tests.gui_ai_layout tests.gui_extracted_probe tests.test_ai_rule_repairs
+      # Desktop packaging reaches these only after two hours, so run them here as well.
+      - name: Check clean screenshots
+        if: matrix.group == 'gui'
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python tests/gui_screenshots.py --out build/ci-feedback/screenshots
+      - name: Check the 3D layout viewer
+        if: always() && matrix.group == 'gui'
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python tests/gui_layout_3d.py --out build/ci-feedback/layout-3d
+      - name: Check digital first-run guidance
+        if: always() && matrix.group == 'gui'
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python tests/gui_digital_first_run.py
       - name: Run focused contracts and GUI smoke checks
         run: python scripts/ci_feedback.py --group ${{ matrix.group }}
       - uses: actions/upload-artifact@v4

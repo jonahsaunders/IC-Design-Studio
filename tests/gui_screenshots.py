@@ -3,6 +3,7 @@ import argparse
 import os
 from pathlib import Path
 import sys
+import traceback
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,7 +29,16 @@ QSettings.setDefaultFormat(QSettings.IniFormat)
 QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, str(out / 'profile/settings'))
 QStandardPaths.writableLocation = staticmethod(lambda kind: str(out / 'profile' / str(kind.value)))
 app = QApplication([]); app.setStyle('Fusion')
-errors = []; sys.excepthook = lambda typ, value, tb: errors.append(str(value))
+errors = []
+
+
+def report(typ, value, tb):
+    """Print the failure as well: a silent exit code cannot be repaired."""
+    errors.append(str(value))
+    traceback.print_exception(typ, value, tb)
+
+
+sys.excepthook = report
 studio = Studio(recover=False); studio.maybe_save = lambda: True
 studio.live_check.setChecked(False); studio.show(); QTest.qWait(200)
 
