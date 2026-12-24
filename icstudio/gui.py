@@ -16,7 +16,9 @@ from .recovery_ui import RecoveryUIMixin
 class StudioCore(RecoveryUIMixin,QMainWindow):
     def __init__(self,recover=True):
         super().__init__();self.setWindowTitle('IC Design Studio');self.resize(1440,930);self.setMinimumSize(900,600)
-        self.settings=QSettings('ICDesignStudio','Studio');self.history=History(arrange_example(example()));self.cid=self.project['top'];self.path=None;self.saved_hash=None;self.selection=[];self.net='';self.current_mode='schematic';self.jobs=[];self.result=None;self.issues=[];self.check_revision=None;self.process=None;self.active_job=None;self.rebuilding=False;self.form_fields={}
+        # The default format is native, so this changes nothing for users. Naming it lets
+        # tests redirect settings on Windows too, where the short form always uses the registry.
+        self.settings=QSettings(QSettings.defaultFormat(),QSettings.UserScope,'ICDesignStudio','Studio');self.history=History(arrange_example(example()));self.cid=self.project['top'];self.path=None;self.saved_hash=None;self.selection=[];self.net='';self.current_mode='schematic';self.jobs=[];self.result=None;self.issues=[];self.check_revision=None;self.process=None;self.active_job=None;self.rebuilding=False;self.form_fields={}
         self.data_dir=Path(QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation));self.data_dir.mkdir(parents=True,exist_ok=True);self.recovery_root=Path(self.settings.value('storage/recovery_root',str(self.data_dir/'recovery')));self.reset_recovery_status();self.recovery_dir=self.recovery_root/uid();self._recovered_from=None;self._disk_hash=None;self.jobs_dir=Path(self.settings.value('digital/jobs_dir',str(self.data_dir/'runs')));self.jobs_dir.mkdir(parents=True,exist_ok=True)
         if sys.platform=='darwin':
             hints=QApplication.styleHints()

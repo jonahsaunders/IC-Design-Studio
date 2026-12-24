@@ -22,6 +22,8 @@ def main():
     from icstudio.model import clone, digest
     app = QApplication.instance() or QApplication([])
     app.setStyle('Fusion')
+    from isolated_settings import isolate_settings
+    isolate_settings()
     studio = Studio(recover=False)
     studio.show()
     app.processEvents()

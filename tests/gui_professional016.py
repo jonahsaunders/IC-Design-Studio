@@ -13,7 +13,9 @@ from icstudio.model import example,clone,digest,save_project
 from icstudio.variation_runs import prepare,pending,summary
 from test_professional016 import rc_design
 errors=[];sys.excepthook=lambda t,v,tb:(errors.append(str(v)),traceback.print_exception(t,v,tb))
-app=QApplication([]);app.setStyle('Fusion');QSettings('ICDesignStudio','Studio').clear();w=Studio(recover=False);w.error=lambda e:errors.append(str(e));w.resize(1600,1080);w.show();QTest.qWait(120);checks=[]
+from isolated_settings import isolate_settings
+isolate_settings()
+app=QApplication([]);app.setStyle('Fusion');QSettings(QSettings.defaultFormat(),QSettings.UserScope,'ICDesignStudio','Studio').clear();w=Studio(recover=False);w.error=lambda e:errors.append(str(e));w.resize(1600,1080);w.show();QTest.qWait(120);checks=[]
 def passed(text):checks.append(text)
 def wait_until(predicate,seconds=30):
     end=time.monotonic()+seconds

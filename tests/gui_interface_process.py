@@ -15,6 +15,8 @@ from icstudio.symbol_geometry import enriched
 from icstudio.symbol_io import default_symbol
 from icstudio.sky130_layout import audit
 from test_consistency import rename
+from isolated_settings import isolate_settings
+isolate_settings()
 errors=[];sys.excepthook=lambda t,v,tb:(errors.append(str(v)),traceback.print_exception(t,v,tb));app=QApplication([]);app.setStyle('Fusion');w=Studio(recover=False);w.error=lambda e:errors.append(str(e));w.show()
 root=Path(args.pdks).resolve()/'sky130A';manifest=json.loads((root/'package.json').read_text());tech=manifest['technology'];tech.update(package_root=str(root),package_lock={k:manifest[k] for k in ('id','revision','files')});p,cid,key=reference(tech);generate_mirror(p,cid);c=capture_ops.cell(p,cid);c['symbol']=enriched(default_symbol(c['ports']));old=next(n for n in c['ports'] if n=='OUT');new='OUTPUT';base=clone(c['symbol']);s=rename(base,old,new)
 # Renaming the nets in a record must not refresh stale transistor dimensions.

@@ -12,6 +12,8 @@ from PySide6.QtWidgets import QApplication
 from PySide6.QtTest import QTest
 from icstudio.gui import Studio
 from icstudio.model import example,digest,clone
+from isolated_settings import isolate_settings
+isolate_settings()
 app=QApplication([]);w=Studio(False);w.show();errors=[];w.error=errors.append
 app.processEvents()
 timings={'source_startup_ms':round((time.perf_counter()-startup)*1000,2)}

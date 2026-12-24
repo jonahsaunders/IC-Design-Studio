@@ -147,7 +147,7 @@ def main():
         assert dialog.inspector.isVisible()
         original_size = dialog.size()
         dialog.resize(860, 590);QTest.qWait(40)
-        assert dialog.width() <= 900 and dialog.height() <= 620
+        assert dialog.width() <= 900 and dialog.height() <= 620, (dialog.size().toTuple(), dialog.minimumSizeHint().toTuple())
         assert view.width() >= view.minimumWidth() and dialog.save_button.isVisible()
         dialog.resize(original_size);QTest.qWait(40)
         populated_rows = dialog.table.rowCount()

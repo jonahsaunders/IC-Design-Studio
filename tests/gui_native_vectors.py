@@ -19,6 +19,8 @@ from icstudio.model import example,device,flatten,save_project,load_project,dige
 from icstudio.native_spice import netlist
 from icstudio.native_vectors import display_name
 
+from isolated_settings import isolate_settings
+isolate_settings()
 app=QApplication([]);w=Studio(recover=False);errors=[];w.error=lambda message:errors.append(str(message))
 p=example('empty');p['spice']={'version':1,'assets':{}}
 p['cells'][0]['devices']=[device('R','Rbank',300,250,nets={'p':'in','n':'0'})]

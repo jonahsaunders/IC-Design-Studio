@@ -7,6 +7,8 @@ from PySide6.QtTest import QTest
 from icstudio.gui import Studio
 from icstudio.model import clone,digest,example,save_project,load_project
 from icstudio import recovery
+from isolated_settings import isolate_settings
+isolate_settings()
 app=QApplication([]);w=Studio(False);w.show();QTest.qWait(70)
 # Detect competing saves before replacing a user's changed file.
 f=profile/'shared.icproj';save_project(w.project,f);w.set_project(load_project(f),f);external=clone(w.project);external['name']='Another session';save_project(external,f);w.commit(lambda p:p.update(name='My edits'))

@@ -12,7 +12,9 @@ from icstudio.xschem_workspace import show_review
 from icstudio.xschem_project import export_project,review_schematic,apply_review
 from icstudio.model import flatten,save_project,load_project,scalar
 from tests.xschem_fixtures import amplifier
-errors=[];sys.excepthook=lambda t,v,tb:(errors.append(str(v)),traceback.print_exception(t,v,tb));app=QApplication([]);app.setStyle('Fusion');QSettings('ICDesignStudio','Studio').clear();w=Studio(recover=False);w.error=lambda e:errors.append(str(e));w.maybe_save=lambda:True;w.resize(1500,980);w.show();QTest.qWait(80);checks=[]
+from isolated_settings import isolate_settings
+isolate_settings()
+errors=[];sys.excepthook=lambda t,v,tb:(errors.append(str(v)),traceback.print_exception(t,v,tb));app=QApplication([]);app.setStyle('Fusion');QSettings(QSettings.defaultFormat(),QSettings.UserScope,'ICDesignStudio','Studio').clear();w=Studio(recover=False);w.error=lambda e:errors.append(str(e));w.maybe_save=lambda:True;w.resize(1500,980);w.show();QTest.qWait(80);checks=[]
 try:
     assert any(a.text()=='Import Xschem schematic…' for a in w._task_submenus['File/Import'].actions());checks.append('Direct Xschem import is visible in File / Import')
     path=amplifier(out/'original')

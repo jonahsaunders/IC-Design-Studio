@@ -23,6 +23,8 @@ def main():
     app=QApplication([]);app.setStyle('Fusion');errors=[]
     def exception(t,v,tb):errors.append(str(v));sys.__excepthook__(t,v,tb)
     sys.excepthook=exception
+    from isolated_settings import isolate_settings
+    isolate_settings()
     w=Studio(recover=False);w.error=errors.append;w.jobs_dir=out/'runs with spaces'
     w.settings.setValue('digital/toolchain','custom')
     for name in ('iverilog','vvp'):

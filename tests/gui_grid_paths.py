@@ -17,7 +17,7 @@ def main():
     from icstudio import __version__
     from icstudio.build_info import WORKFLOW_SOURCE_HASH
     QSettings.setDefaultFormat(QSettings.IniFormat);QSettings.setPath(QSettings.IniFormat,QSettings.UserScope,str(out/'qt-profile/settings'))
-    QSettings('ICDesignStudio','Studio').clear()
+    QSettings(QSettings.defaultFormat(),QSettings.UserScope,'ICDesignStudio','Studio').clear()
     app=QApplication([]);app.setStyle('Fusion');canvas=None;w=None;checks=[];errors=[];exceptions=[];old_hook=sys.excepthook
     sys.excepthook=lambda t,v,tb:(exceptions.append(str(v)),traceback.print_exception(t,v,tb))
     def event(kind,point,button=Qt.NoButton,buttons=Qt.NoButton):

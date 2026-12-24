@@ -12,6 +12,8 @@ from icstudio import capture_ops,wiring
 from icstudio.interchange import export_xschem
 from icstudio.xschem_io import import_package
 from test_capture import circuit,amplifier
+from isolated_settings import isolate_settings
+isolate_settings()
 errors=[];sys.excepthook=lambda t,v,tb:(errors.append(str(v)),traceback.print_exception(t,v,tb));app=QApplication([]);app.setStyle('Fusion');w=Studio(recover=False);w.error=lambda e:errors.append(str(e));w.resize(1540,1000);w.show();w.activateWindow();QTest.qWait(100);checks=[]
 def setup(p):
     w.set_project(p);w.mode_combo.setCurrentIndex(0);w.results_dock.hide();w.capture_repeat.setChecked(False);w.schematic.auto_fit=False;w.schematic.scale=1;w.schematic.offset=QPointF(10,20);w.schematic.setFocus();QTest.qWait(30)

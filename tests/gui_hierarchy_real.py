@@ -10,6 +10,8 @@ from PySide6.QtWidgets import QApplication
 from PySide6.QtTest import QTest
 from icstudio.gui import Studio
 from icstudio.model import load_project,digest
+from isolated_settings import isolate_settings
+isolate_settings()
 app=QApplication([]);app.setStyle('Fusion');errors=[];sys.excepthook=lambda t,v,tb:errors.append(''.join(traceback.format_exception(t,v,tb)));w=Studio(recover=False);w.error=lambda e:errors.append(str(e));w.resize(1640,1080);w.show();p=load_project(args.project);w.set_project(p);t=p['testbenches'][0]
 for name in ('magic','netgen','ngspice'):w.settings.setValue('engine/'+name,getattr(args,name))
 def wait():

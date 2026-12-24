@@ -16,6 +16,8 @@ def report_exception(t,v,tb):
  import traceback
  errors.append(str(v));traceback.print_exception(t,v,tb)
 sys.excepthook=report_exception
+from isolated_settings import isolate_settings
+isolate_settings()
 app=QApplication([]);app.setStyle('Fusion');w=Studio(recover=False);w.error=lambda text:errors.append(text);w.show();QTest.qWait(100)
 # Use actual locally indexed SKY130 when the integration asset tree is present.
 registry=PDKRegistry(ROOT/'build/pdk-registry');entry=next((e for e in registry.entries() if e['id']=='sky130A'),None)

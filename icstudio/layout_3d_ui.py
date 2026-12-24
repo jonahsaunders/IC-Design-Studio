@@ -2,9 +2,9 @@
 from PySide6.QtCore import QPointF, QSignalBlocker, Qt, QTimer
 from PySide6.QtGui import QColor, QIcon, QPixmap
 from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QCheckBox,
-                               QComboBox, QDialog, QDoubleSpinBox, QFormLayout,
+                               QComboBox, QDialog, QDoubleSpinBox, QFormLayout, QFrame, QGridLayout,
                                QHBoxLayout, QHeaderView, QLabel, QPushButton,
-                               QSplitter, QTableWidget, QTableWidgetItem,
+                               QScrollArea, QSplitter, QTableWidget, QTableWidgetItem,
                                QVBoxLayout, QWidget)
 
 from .layout_3d import build_mesh
@@ -21,6 +21,47 @@ def display_spin(low, high, value, decimals, step, suffix):
     spin.setKeyboardTracking(False)
     spin.setValue(value)
     return spin
+
+
+class Toolbar(QWidget):
+    """One row of controls that moves its middle group below when space is short."""
+    def __init__(self):
+        super().__init__()
+        self.grid = QGridLayout(self)
+        self.grid.setContentsMargins(14, 9, 14, 9)
+        self.grid.setSpacing(8)
+        self.grid.setColumnStretch(0, 1)
+        self.grid.setColumnStretch(2, 1)
+        self.groups = []
+        for column, side in enumerate((Qt.AlignLeft, Qt.AlignHCenter, Qt.AlignRight)):
+            group = QWidget()
+            row = QHBoxLayout(group)
+            row.setContentsMargins(0, 0, 0, 0)
+            row.setSpacing(8)
+            self.grid.addWidget(group, 0, column, side)
+            self.groups.append(group)
+        self.stacked = False
+
+    def arrange(self):
+        margins = self.grid.contentsMargins()
+        edges, gap = margins.left() + margins.right(), self.grid.horizontalSpacing()
+        left, middle, right = (group.sizeHint().width() for group in self.groups)
+        # Text size decides the width, so a fixed limit would clip some systems.
+        self.setMinimumWidth(edges + max(left + gap + right, middle))
+        stacked = self.width() < edges + left + middle + right + 2 * gap
+        if stacked != self.stacked:
+            self.stacked = stacked
+            self.grid.removeWidget(self.groups[1])
+            place = (1, 0, 1, 3) if stacked else (0, 1, 1, 1)
+            self.grid.addWidget(self.groups[1], *place, Qt.AlignHCenter)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.arrange()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.arrange()
 
 
 class Layout3DDialog(QDialog):
@@ -98,20 +139,19 @@ class Layout3DDialog(QDialog):
         return button
 
     def make_toolbar(self):
-        toolbar = QWidget()
+        toolbar = Toolbar()
         toolbar.setObjectName('layout3DToolbar')
-        bar = QHBoxLayout(toolbar)
-        bar.setContentsMargins(14, 9, 14, 9)
-        bar.setSpacing(8)
+        # A QWidget subclass draws its style sheet background only on request.
+        toolbar.setAttribute(Qt.WA_StyledBackground)
+        left, middle, right = (group.layout() for group in toolbar.groups)
         self.region = QComboBox()
         self.region.setAccessibleName('Snapshot region')
         self.region.addItems(['Whole active cell', 'Current 2D viewport'])
         self.region.setToolTip('Choose which part of the layout to capture')
-        bar.addWidget(self.region)
+        left.addWidget(self.region)
         self.refresh_button = self.button('Refresh', 'Update the snapshot from the active layout')
         self.refresh_button.clicked.connect(self.refresh_mesh)
-        bar.addWidget(self.refresh_button)
-        bar.addStretch(1)
+        left.addWidget(self.refresh_button)
 
         segments = QWidget()
         segments.setObjectName('layout3DCamera')
@@ -129,18 +169,17 @@ class Layout3DDialog(QDialog):
             self.camera_buttons[name] = button
             row.addWidget(button)
         self.update_direction('Isometric')
-        bar.addWidget(segments)
+        middle.addWidget(segments)
         fit = self.button('Fit', 'Center and fit visible geometry (F)')
         fit.clicked.connect(lambda: self.view.fit())
-        bar.addWidget(fit)
-        bar.addStretch(1)
+        middle.addWidget(fit)
         self.inspector_button = self.button('Layers', 'Show or hide the layer inspector')
         self.inspector_button.setCheckable(True)
         self.inspector_button.setChecked(True)
-        bar.addWidget(self.inspector_button)
+        right.addWidget(self.inspector_button)
         self.save_button = self.button('Screenshot…', 'Save a high-resolution PNG of the current view')
         self.save_button.clicked.connect(self.save_image)
-        bar.addWidget(self.save_button)
+        right.addWidget(self.save_button)
         return toolbar
 
     def make_inspector(self):
@@ -221,7 +260,14 @@ class Layout3DDialog(QDialog):
         display.addRow('Vertical scale', self.z_scale_spin)
         display.addRow('Explode gap', self.explode_spin)
         controls.addLayout(display)
-        return side
+        # Larger system text must not stop the window from fitting a small screen.
+        scroll = QScrollArea()
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(side)
+        scroll.setMinimumWidth(304 + scroll.verticalScrollBar().sizeHint().width())
+        return scroll
 
     def update_direction(self, direction):
         self.directions.setExclusive(False)
