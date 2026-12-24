@@ -23,7 +23,7 @@ def main():
     sys.excepthook=exception
     QSettings.setDefaultFormat(QSettings.IniFormat);QSettings.setPath(QSettings.IniFormat,QSettings.UserScope,str(out/'profile/settings'))
     QStandardPaths.writableLocation=staticmethod(lambda kind:str(out/'profile'/str(kind.value)))
-    app=QApplication([]);app.setStyle('Fusion');QSettings('ICDesignStudio','Studio').clear()
+    app=QApplication([]);app.setStyle('Fusion');QSettings(QSettings.defaultFormat(),QSettings.UserScope,'ICDesignStudio','Studio').clear()
     w=Studio(recover=False);w.error=lambda message:errors.append(str(message));w.resize(1550,950);w.show()
     engine=find_ngspice(os.environ.get('ICSTUDIO_TEST_NGSPICE',''))
     if not engine:raise RuntimeError('A real ngspice executable is required.')

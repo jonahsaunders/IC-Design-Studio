@@ -47,6 +47,8 @@ def main():
             assert json.loads(flow.path.read_text())['steps'][0]['state']=='Complete'
     out=ROOT/'build/digital-workspace-ui';out.mkdir(parents=True,exist_ok=True)
     os.environ['XDG_DATA_HOME']=str(out/'profile/data');os.environ['XDG_CONFIG_HOME']=str(out/'profile/config')
+    from isolated_settings import isolate_settings
+    isolate_settings()
     s=Studio(recover=False);s.set_project(counter_project());s.resize(1280,850);s.show();d=s.digital_window();QTest.qWait(200)
     assert s.design_widget() is d and s.centralWidget() is s.app_workspaces and not s.toolbar.isVisible()
     assert all(not dock.isVisible() for dock,_ in s._digital_panels)

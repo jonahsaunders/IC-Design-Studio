@@ -23,6 +23,8 @@ if os.name=='nt' and app.platformName()=='offscreen' and not QFontDatabase.famil
  fonts=Path(os.environ.get('WINDIR','C:/Windows'))/'Fonts'
  for name in ('segoeui.ttf','segoeuib.ttf','arial.ttf'):
   assert QFontDatabase.addApplicationFont(str(fonts/name))>=0, f'Could not load the Windows test font {name}'
+from isolated_settings import isolate_settings
+isolate_settings()
 w=Studio(recover=False);w.capture_repeat.setChecked(False);w.dark=False;w.apply_theme();w.resize(1440,900);w.show();QTest.qWait(150);w.reset_workspace();QTest.qWait(60)
 w.error=lambda text:(_ for _ in ()).throw(AssertionError(text))
 def screen(canvas,x,y):return (QPointF(x,y)*canvas.scale+canvas.offset).toPoint()

@@ -24,6 +24,8 @@ def main():
     def exception(t,v,tb):errors.append(str(v));sys.__excepthook__(t,v,tb)
     sys.excepthook=exception
     p=digital.counter_project();p['digital']['platform']=digital_platform.from_orfs(os.environ['ICSTUDIO_TEST_ORFS']);p['digital']['timeout']=300
+    from isolated_settings import isolate_settings
+    isolate_settings()
     w=Studio(recover=False);w.error=errors.append;w.jobs_dir=out/'runs'
     w.settings.setValue('digital/toolchain','custom')
     for name in ('yosys','sta','openroad','make'):

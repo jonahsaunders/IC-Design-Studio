@@ -42,6 +42,8 @@ class ExtractedProbe(unittest.TestCase):
         report = {'cell_id': top['id'], 'stages': [], 'provenance': {'files': {'parasitics/extracted.spice': file_digest(deck)}}}
         self.row = {'id': 'run-1', 'job': {'project': p, 'cell': top['id']},
                     'result': {'evidence_directory': self.folder.name, 'silicon_report': report}}
+        from isolated_settings import isolate_settings
+        isolate_settings()
         self.studio = Studio(recover=False)
         self.studio.maybe_save = lambda: True
         self.addCleanup(self.studio.close)

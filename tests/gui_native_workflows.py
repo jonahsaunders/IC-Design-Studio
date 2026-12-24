@@ -25,6 +25,8 @@ def main():
     def exception(t,v,tb):
         errors.append(''.join(traceback.format_exception(t,v,tb)));sys.__excepthook__(t,v,tb)
     sys.excepthook=exception
+    from isolated_settings import isolate_settings
+    isolate_settings()
     app=QApplication([]);w=Studio(recover=False);w.error=lambda msg:errors.append(str(msg));w.resize(1600,1000);w.show()
     p=review_path(divider(root/'small source café',include=True))['candidate'];p['native_migration'].pop('archive',None)
     p['cells'][0]['specifications']=[{'name':'Output','expression':'final(V("out"))','min':'0','max':'1','unit':'V'}]

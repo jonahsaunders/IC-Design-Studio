@@ -21,6 +21,8 @@ def main():
     project=uart_project();config=project['digital']
     config['synthesis']={'mapping':'speed','delay_ns':8,'driving_cell':'gf180mcu_fd_sc_mcu9t5v0__buf_4','load_pf':0}
     original=[f for f in config['files'] if f['role']=='constraint']
+    from isolated_settings import isolate_settings
+    isolate_settings()
     studio=Studio(recover=False);studio.set_project(project)
     editor=ConstraintEditor(studio,config)
     assert editor.mapping.currentData()=='speed' and editor.driver.text()==config['synthesis']['driving_cell']

@@ -17,6 +17,8 @@ from icstudio.sky130_layout import layers
 errors=[]
 def exception(t,v,tb):errors.append(str(v));traceback.print_exception(t,v,tb)
 sys.excepthook=exception
+from isolated_settings import isolate_settings
+isolate_settings()
 app=QApplication([]);app.setStyle('Fusion');w=Studio(recover=False);w.error=lambda e:errors.append(str(e));w.resize(1660,1100);w.show();QTest.qWait(50)
 def tech(name):
     root=Path(args.pdks).resolve()/name;m=json.loads((root/'package.json').read_text());t=m['technology'];t.update(package_root=str(root),package_lock={k:m[k] for k in ('id','revision','files')});return t

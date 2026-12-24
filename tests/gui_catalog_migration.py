@@ -18,7 +18,9 @@ errors=[]
 def exception(t,v,tb):
     errors.append(''.join(traceback.format_exception(t,v,tb)));traceback.print_exception(t,v,tb)
 sys.excepthook=exception
-app=QApplication([]);QSettings('ICDesignStudio','Studio').clear();w=Studio(recover=False);w.error=lambda text:errors.append(str(text));w.show()
+from isolated_settings import isolate_settings
+isolate_settings()
+app=QApplication([]);QSettings(QSettings.defaultFormat(),QSettings.UserScope,'ICDesignStudio','Studio').clear();w=Studio(recover=False);w.error=lambda text:errors.append(str(text));w.show()
 w.saved_hash=digest(w.project)
 with tempfile.TemporaryDirectory() as directory:
     root=Path(directory);technology,path=fixture(root);w.pdk_registry=PDKRegistry(root/'registry')

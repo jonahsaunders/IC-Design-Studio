@@ -23,6 +23,8 @@ def main():
     from icstudio.interchange import import_layout
     from icstudio.student_inverter import profile,create
     from tests.test_student_physical import technology
+    from isolated_settings import isolate_settings
+    isolate_settings()
     app=QApplication([]);w=Studio(recover=False);w.maybe_save=lambda:True;w.show()
     errors=[];w.error=errors.append
     sys.excepthook=lambda t,v,tb:(errors.append(str(v)),traceback.print_exception(t,v,tb))

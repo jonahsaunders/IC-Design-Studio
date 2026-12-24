@@ -18,6 +18,8 @@ def main():
     from icstudio.project_templates import defaults
     from icstudio.help_navigation import heading_slug
     from icstudio.osdi import verified
+    from isolated_settings import isolate_settings
+    isolate_settings()
     app=QApplication([]);w=Studio(recover=False);w.show();w.maybe_save=lambda:True
     errors=[];w.error=errors.append
     sys.excepthook=lambda t,v,tb:(errors.append(str(v)),traceback.print_exception(t,v,tb))

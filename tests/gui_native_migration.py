@@ -30,6 +30,8 @@ def main():
     from icstudio.electrical_identity import partition
     from icstudio.spice_program import find_ngspice
     errors=[];sys.excepthook=lambda t,v,tb:errors.append(''.join(traceback.format_exception(t,v,tb)))
+    from isolated_settings import isolate_settings
+    isolate_settings()
     app=QApplication([]);w=Studio(recover=False);w.error=lambda msg:errors.append(str(msg));w.resize(1600,1000);w.show()
     if args.project:p=load_project(args.project)
     else:

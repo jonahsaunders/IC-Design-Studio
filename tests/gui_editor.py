@@ -12,6 +12,8 @@ from icstudio.model import example,clone,uid,digest,save_project,load_project
 from icstudio.layout import rect,polygon,kdb
 from icstudio.editor_ops import resolve_array
 errors=[];sys.excepthook=lambda t,v,tb:(errors.append(str(v)),traceback.print_exception(t,v,tb))
+from isolated_settings import isolate_settings
+isolate_settings()
 app=QApplication([]);app.setStyle('Fusion');w=Studio(recover=False);w.settings.remove('editor/workspaces');w.resize(1660,1100);w.error=lambda e:errors.append(str(e));w.show();w.activateWindow();QTest.qWait(180)
 p=example('empty');c=p['cells'][0];c['shapes']=[rect('metal1',0,0,2000,2000),rect('metal2',500,500,2000,2000)];w.set_project(p);w.mode_combo.setCurrentIndex(1);w.refresh(True);QTest.qWait(80);canvas=w.layout
 def point(x,y):return (QPointF(x,y)*canvas.scale+canvas.offset).toPoint()

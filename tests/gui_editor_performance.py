@@ -10,6 +10,8 @@ from PySide6.QtTest import QTest
 from icstudio.gui import Studio
 from icstudio.model import example,uid,digest
 from icstudio.layout import rect
+from isolated_settings import isolate_settings
+isolate_settings()
 app=QApplication([]);app.setStyle('Fusion');w=Studio(recover=False);w.settings.remove('editor/workspaces');w.show();QTest.qWait(150)
 p=example('empty');c=p['cells'][0];child={'id':uid(),'name':'tile','ports':[],'devices':[],'shapes':[rect('metal1',x*2000,y*2000,1000,1000) for x in range(20) for y in range(10)]};p['cells'].append(child)
 c['layout_instances']=[{'id':uid(),'name':f'T{x}_{y}','cell':child['id'],'x':x*45000,'y':y*25000,'rotation':0,'mirror':False,'nx':1,'ny':1} for x in range(10) for y in range(5)]
