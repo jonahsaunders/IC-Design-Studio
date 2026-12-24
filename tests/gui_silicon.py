@@ -15,6 +15,8 @@ def exception(t,v,tb):
  import traceback
  errors.append(str(v));traceback.print_exception(t,v,tb)
 sys.excepthook=exception
+from isolated_settings import isolate_settings
+isolate_settings()
 app=QApplication([]);app.setStyle('Fusion');w=Studio(recover=False);w.error=lambda e:errors.append(str(e));w.resize(1440,1000);w.show();QTest.qWait(70)
 p,cid=reference_project(technology());w.set_project(p);w.cid=cid;w.refresh(True);w.open_silicon();w.inverter_layout_dialog();dlg=w._review_dialog;QTest.qWait(20)
 assert dlg.findChild(QDialogButtonBox).button(QDialogButtonBox.Apply).isEnabled();dlg.findChild(QDialogButtonBox).button(QDialogButtonBox.Apply).click();QTest.qWait(20)

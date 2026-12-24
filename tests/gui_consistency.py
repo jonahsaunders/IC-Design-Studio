@@ -10,6 +10,8 @@ from icstudio.model import clone,digest,save_project,load_project,device,validat
 from icstudio import capture_ops as ops,electrical_rules,cross_probe
 from icstudio.symbol_geometry import enriched
 from test_consistency import fixture,rename
+from isolated_settings import isolate_settings
+isolate_settings()
 errors=[];sys.excepthook=lambda t,v,tb:(errors.append(str(v)),traceback.print_exception(t,v,tb));app=QApplication([]);app.setStyle('Fusion');w=Studio(recover=False);w.error=lambda e:errors.append(str(e));w.resize(1520,980);w.show();w.activateWindow();checks=[]
 p,root,cid,did=fixture();w.set_project(p);w.cid=root;w.refresh(True);before=clone(w.project);w.select([did]);w.capture_enter(True);editor=w._symbol_dialog;s=rename(editor.pad.symbol,'vin','input');s['pins']['sense']=[100,100];s['pin_order'].append('sense');s=enriched(s);s['pin_meta']['input']['direction']='in';editor.pad.apply(s);editor.save();review=w._interface_review;QTest.qWait(50);assert not editor.saved and review.isVisible();assert w.project['cells']==before['cells'];assert review.apply_button.isEnabled(),review.error.text()
 for i in range(review.connections.rowCount()):review.connections.item(i,2).setText('out')

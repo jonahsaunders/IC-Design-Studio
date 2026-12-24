@@ -18,7 +18,9 @@ def exception(t,v,tb):
  import traceback
  errors.append(str(v));traceback.print_exception(t,v,tb)
 sys.excepthook=exception
-app=QApplication([]);app.setStyle('Fusion');QSettings('ICDesignStudio','Studio').clear();w=Studio(recover=False);w.capture_repeat.setChecked(False);w.resize(1440,940);w.show();QTest.qWait(120)
+from isolated_settings import isolate_settings
+isolate_settings()
+app=QApplication([]);app.setStyle('Fusion');QSettings(QSettings.defaultFormat(),QSettings.UserScope,'ICDesignStudio','Studio').clear();w=Studio(recover=False);w.capture_repeat.setChecked(False);w.resize(1440,940);w.show();QTest.qWait(120)
 w.error=lambda text:(_ for _ in ()).throw(AssertionError(text))
 def setup(p=None):
  w.set_project(p or circuit()[0]);w.mode_combo.setCurrentIndex(0);w.results_dock.hide();w.reset_workspace();QTest.qWait(80);c=w.schematic;c.auto_fit=False;c.scale=1.35;c.offset=QPointF(40,80);c.setFocus();c.update();QTest.qWait(30);return c

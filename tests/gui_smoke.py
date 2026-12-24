@@ -15,6 +15,8 @@ def exception(t,v,tb):
  import traceback
  errors.append(str(v));traceback.print_exception(t,v,tb)
 sys.excepthook=exception
+from isolated_settings import isolate_settings
+isolate_settings()
 app=QApplication([]);app.setStyle('Fusion');w=Studio(recover=False);w.capture_repeat.setChecked(False);w.error=lambda text: (_ for _ in ()).throw(AssertionError(text));w.dark=False;w.apply_theme();w.show();QTest.qWait(100)
 assert w.project_label.text()=='RC low-pass'
 # Property transaction and native undo/redo.

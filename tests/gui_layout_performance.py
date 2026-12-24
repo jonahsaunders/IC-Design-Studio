@@ -23,7 +23,7 @@ def main():
     from icstudio import __version__
     from icstudio.build_info import WORKFLOW_SOURCE_HASH
     QSettings.setDefaultFormat(QSettings.IniFormat);QSettings.setPath(QSettings.IniFormat,QSettings.UserScope,str(out/'qt-profile/settings'))
-    app=QApplication([]);app.setStyle('Fusion');QSettings('ICDesignStudio','Studio').clear()
+    app=QApplication([]);app.setStyle('Fusion');QSettings(QSettings.defaultFormat(),QSettings.UserScope,'ICDesignStudio','Studio').clear()
     checks=[];errors=[];window=None;canvas=None;old_hook=sys.excepthook
     sys.excepthook=lambda t,v,tb:(errors.append(str(v)),traceback.print_exception(t,v,tb))
     try:

@@ -38,6 +38,8 @@ def main():
     from icstudio.layout import polygon
     app = QApplication([])
     app.setStyle('Fusion')
+    from isolated_settings import isolate_settings
+    isolate_settings()
     studio = Studio(recover=False)
     studio.maybe_save = lambda: True
     studio.live_check.setChecked(False)

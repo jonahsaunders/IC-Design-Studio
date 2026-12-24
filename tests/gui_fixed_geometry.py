@@ -14,6 +14,8 @@ from scripts.qualify_standard_mos import load_technology
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         os.environ['XDG_DATA_HOME']=tmp+'/data';os.environ['XDG_CONFIG_HOME']=tmp+'/config'
+        from isolated_settings import isolate_settings
+        isolate_settings()
         app=QApplication([]);w=Studio(recover=False);errors=[];w.error=lambda text:errors.append(str(text))
         tech,_=load_technology('sky130A');p=example('empty');p['pdk']=tech
         keys=[k for k,e in tech['simulation']['catalog'].items() if e.get('model') in CONTRACTS]

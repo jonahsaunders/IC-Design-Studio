@@ -17,6 +17,8 @@ from icstudio.sky130_layout import layers
 from icstudio.layout import polygon,kdb
 from icstudio.gf180_layout import reference_project,generate_inverter,layers as gf_layers
 errors=[];sys.excepthook=lambda t,v,tb:(errors.append(str(v)),traceback.print_exception(t,v,tb))
+from isolated_settings import isolate_settings
+isolate_settings()
 app=QApplication([]);app.setStyle('Fusion');w=Studio(recover=False);w.settings.remove('editor/workspaces');w.error=lambda e:errors.append(str(e));w.resize(1660,1100);w.show();w.activateWindow();QTest.qWait(160)
 for name in ('magic','netgen','ngspice'):w.settings.setValue('engine/'+name,str(Path(getattr(args,name)).resolve()))
 def tech(family):

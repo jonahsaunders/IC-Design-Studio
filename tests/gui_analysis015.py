@@ -13,7 +13,9 @@ from icstudio.model import example,clone,digest,design_digest,device,uid
 from icstudio import wiring
 from icstudio.measurements import evaluate
 errors=[];sys.excepthook=lambda t,v,tb:(errors.append(str(v)),traceback.print_exception(t,v,tb))
-app=QApplication([]);app.setStyle('Fusion');QSettings('ICDesignStudio','Studio').clear()
+from isolated_settings import isolate_settings
+isolate_settings()
+app=QApplication([]);app.setStyle('Fusion');QSettings(QSettings.defaultFormat(),QSettings.UserScope,'ICDesignStudio','Studio').clear()
 w=Studio(recover=False);w.error=lambda e:errors.append(str(e));w.resize(1540,1040);w.show();QTest.qWait(150);checks=[]
 def passed(text):checks.append(text)
 def capture(name):QTest.qWait(60);assert w.grab().save(str(out/name))

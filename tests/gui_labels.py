@@ -21,7 +21,9 @@ def exception(t,v,tb):
  (evidence/'failure.json').write_text(json.dumps({'error':str(v),'platform':sys.platform,'drag_states':drag_states},indent=2),encoding='utf-8')
  if 'w' in globals():w.grab().save(str(evidence/'failure.png'))
 sys.excepthook=exception
-app=QApplication([]);app.setStyle('Fusion');QSettings('ICDesignStudio','Studio').clear();w=Studio(False);w.resize(1440,940);w.show();QTest.qWait(100)
+from isolated_settings import isolate_settings
+isolate_settings()
+app=QApplication([]);app.setStyle('Fusion');QSettings(QSettings.defaultFormat(),QSettings.UserScope,'ICDesignStudio','Studio').clear();w=Studio(False);w.resize(1440,940);w.show();QTest.qWait(100)
 w.error=lambda text:(_ for _ in ()).throw(AssertionError(text))
 p,cell=circuit();w.set_project(p);c=w.schematic;c.auto_fit=False;c.scale=1.3;c.offset=QPointF(40,90);c.setFocus();QTest.qWait(60)
 if args.compact_canvas:c.setFixedSize(250,220);QTest.qWait(60)

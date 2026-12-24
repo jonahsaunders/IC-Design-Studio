@@ -16,7 +16,9 @@ def exception(t,v,tb):
  import traceback
  errors.append(str(v));traceback.print_exception(t,v,tb)
 sys.excepthook=exception
-app=QApplication([]);app.setStyle('Fusion');QSettings('ICDesignStudio','Studio').clear();w=Studio(recover=False);w.resize(1440,940);w.show();QTest.qWait(100)
+from isolated_settings import isolate_settings
+isolate_settings()
+app=QApplication([]);app.setStyle('Fusion');QSettings(QSettings.defaultFormat(),QSettings.UserScope,'ICDesignStudio','Studio').clear();w=Studio(recover=False);w.resize(1440,940);w.show();QTest.qWait(100)
 def wait_job():
  deadline=time.monotonic()+30
  while w.process and time.monotonic()<deadline:QTest.qWait(20)

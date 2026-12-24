@@ -1,5 +1,6 @@
 """Desktop tests must neither read nor change the settings of the person running them."""
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -38,6 +39,18 @@ class SettingsIsolation(unittest.TestCase):
         named = QSettings(QSettings.defaultFormat(), QSettings.UserScope, 'ICDesignStudio', 'Studio')
         self.assertEqual(QSettings.defaultFormat(), QSettings.NativeFormat)
         self.assertEqual(named.fileName(), QSettings('ICDesignStudio', 'Studio').fileName())
+
+    def test_every_desktop_script_uses_its_own_settings(self):
+        # XDG_CONFIG_HOME alone is not enough: Windows would share one store between scripts.
+        shared = []
+        for path in sorted((ROOT/'tests').glob('gui_*.py')):
+            text = path.read_text(encoding='utf-8')
+            if re.search(r"QSettings\(\s*['\"]ICDesignStudio", text):
+                shared.append(path.name + ' opens the native store by name')
+            if re.search(r'(?<![\w.])Studio\(', text) and not re.search(
+                    r"setDefaultFormat\(|isolate_settings\(\)|\.QSettings'", text):
+                shared.append(path.name + ' never redirects settings')
+        self.assertEqual(shared, [])
 
 
 if __name__ == '__main__':

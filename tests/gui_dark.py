@@ -10,7 +10,9 @@ from PySide6.QtTest import QTest
 from icstudio.gui import Studio
 from icstudio.model import digest,clone
 from icstudio.ui_style import palette
-app=QApplication([]);app.setStyle('Fusion');settings=QSettings('ICDesignStudio','Studio');settings.clear();settings.setValue('dark',False)
+from isolated_settings import isolate_settings
+isolate_settings()
+app=QApplication([]);app.setStyle('Fusion');settings=QSettings(QSettings.defaultFormat(),QSettings.UserScope,'ICDesignStudio','Studio');settings.clear();settings.setValue('dark',False)
 errors=[]
 def exception(t,v,tb):
  import traceback
