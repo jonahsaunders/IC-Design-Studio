@@ -28,6 +28,8 @@ def main():
         platform=digital_platform.read_manifest(path) if path else DigitalRCTests().fixture(Path(td))['platform']
         config=digital_platform.bind(project['digital'],platform);project['digital']=config
         original=[f for f in config['files'] if f['role']=='constraint']
+        from isolated_settings import isolate_settings
+        isolate_settings()
         studio=Studio(recover=False);studio.set_project(project)
         editor=ConstraintEditor(studio,config);editor.show();editor.tabs.setCurrentIndex(2);QTest.qWait(150)
         assert len(editor.rc_checks)==3 and all(c.isChecked() for _,c in editor.rc_checks)

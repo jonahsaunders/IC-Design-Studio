@@ -20,7 +20,9 @@ from tests.canvas_tools_driver import click_tool
 
 errors=[]
 sys.excepthook=lambda t,v,tb:(errors.append(str(v)),traceback.print_exception(t,v,tb))
-app=QApplication([]);app.setStyle('Fusion');QSettings('ICDesignStudio','Studio').clear()
+from isolated_settings import isolate_settings
+isolate_settings()
+app=QApplication([]);app.setStyle('Fusion');QSettings(QSettings.defaultFormat(),QSettings.UserScope,'ICDesignStudio','Studio').clear()
 w=Studio(recover=False);w.error=lambda e:errors.append(str(e));w.show();QTest.qWait(200)
 checks=[]
 def passed(text):checks.append(text)

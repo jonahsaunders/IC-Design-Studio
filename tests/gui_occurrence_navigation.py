@@ -8,6 +8,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from icstudio.model import clone, design_digest
+from tests.isolated_settings import isolate_settings
 from tests.test_vector_cross_probe import RepeatedNetTests
 
 
@@ -15,6 +16,7 @@ class OccurrenceNavigation(unittest.TestCase):
     def setUp(self):
         from icstudio.gui import Studio
         self.app = QApplication.instance() or QApplication([])
+        isolate_settings()
         source = RepeatedNetTests('test_each_copy_resolves_only_itself')
         source.setUp()
         self.d = source

@@ -10,6 +10,8 @@ from PySide6.QtWidgets import QApplication
 from PySide6.QtTest import QTest
 from icstudio.gui import Studio
 from icstudio.model import load_project,digest,clone
+from isolated_settings import isolate_settings
+isolate_settings()
 app=QApplication([]);app.setStyle('Fusion');errors=[];sys.excepthook=lambda t,v,tb:errors.append(str(v));w=Studio(recover=False);w.error=lambda e:errors.append(str(e));w.resize(1640,1080);w.show()
 p=load_project(args.project);w.set_project(p);w.cid=next(c['id'] for c in p['cells'] if c['name']=='custom_inverter');w.mode_combo.setCurrentIndex(1);w.refresh(True)
 for name in ('magic','netgen','ngspice'):w.settings.setValue('engine/'+name,getattr(args,name))

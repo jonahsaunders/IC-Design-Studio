@@ -17,7 +17,9 @@ from tests.test_pdk_templates import install_fixture
 errors=[]
 def exception(t,v,tb):errors.append(str(v));traceback.print_exception(t,v,tb)
 sys.excepthook=exception
-app=QApplication([]);QSettings('ICDesignStudio','Studio').clear();w=Studio(recover=False);w.error=errors.append;w.show()
+from isolated_settings import isolate_settings
+isolate_settings()
+app=QApplication([]);QSettings(QSettings.defaultFormat(),QSettings.UserScope,'ICDesignStudio','Studio').clear();w=Studio(recover=False);w.error=errors.append;w.show()
 def wait(worker):
     deadline=time.monotonic()+30
     while worker and worker.isRunning() and time.monotonic()<deadline:

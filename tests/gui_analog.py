@@ -12,6 +12,8 @@ from icstudio.analog import reference
 errors=[]
 def exception(t,v,tb):errors.append(str(v));traceback.print_exception(t,v,tb)
 sys.excepthook=exception
+from isolated_settings import isolate_settings
+isolate_settings()
 app=QApplication([]);app.setStyle('Fusion');w=Studio(recover=False);w.error=lambda e:errors.append(str(e));w.resize(1640,1080);w.show()
 root=Path(args.pdk).resolve();m=json.loads((root/'package.json').read_text());tech=m['technology'];tech.update(package_root=str(root),package_lock={k:m[k] for k in ('id','revision','files')})
 p,cid,key=reference(tech);w.set_project(p);w._selected_testbench=p['testbenches'][1]['id'];w.cid=cid;w.refresh(True);w.settings.setValue('engine/ngspice',args.ngspice)

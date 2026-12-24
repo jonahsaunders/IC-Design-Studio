@@ -22,6 +22,8 @@ from PySide6.QtTest import QTest
 from shiboken6 import isValid
 from icstudio.gui import Studio
 from icstudio.model import example,digest
+from isolated_settings import isolate_settings
+isolate_settings()
 app=QApplication([]);app.setStyle('Fusion');w=Studio(recover=False);w.maybe_save=lambda:True;w.show();current={};report=[];fatal=[]
 def hook(t,v,tb):
     current.setdefault('exceptions',[]).append(''.join(traceback.format_exception(t,v,tb)))

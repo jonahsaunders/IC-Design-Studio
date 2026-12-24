@@ -16,6 +16,8 @@ from test_silicon import technology
 errors=[]
 def exception(t,v,tb):errors.append(str(v));traceback.print_exception(t,v,tb)
 sys.excepthook=exception
+from isolated_settings import isolate_settings
+isolate_settings()
 app=QApplication([]);app.setStyle('Fusion');w=Studio(recover=False);w.error=lambda e:errors.append(str(e));w.resize(1640,1080);w.show();p,cid,tbid=reference(technology());w.set_project(p);w.cid=cid;w.mode_combo.setCurrentIndex(1);w.refresh(True);w.open_silicon();assert w.testbench_combo.count()==1
 w.inverter_layout_dialog();w._review_dialog.findChild(QDialogButtonBox).button(QDialogButtonBox.Apply).click();QTest.qWait(40);assert len(w.cell['layout_instances'])==3;w.check_linked_layout();assert not w.issues,w.issues
 inst=w.cell['layout_instances'][0];iid=inst['id'];did=inst['device_id'];w.select([iid],'layout');assert did in w.schematic.selection;w.select([did],'schematic');assert iid in w.layout.selection;w.select([iid],'layout');old=clone(terminals(w.project,cid));w.layout.setFocus();QTest.keyClick(w.layout,Qt.Key_Right);assert terminals(w.project,cid)[0]['point'][0]==old[0]['point'][0]+5;w.undo();w.rotate();assert w.cell['layout_instances'][0]['rotation']==90;w.undo()
