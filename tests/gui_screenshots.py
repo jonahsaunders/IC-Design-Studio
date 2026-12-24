@@ -72,10 +72,6 @@ try:
         canvas.finding_box = None; canvas.connection_guides = []; canvas.selection = []; canvas.net = ''
         if mode == 0: canvas.capture_preview = None
         if mode == 1:
-            print('TEMPORARY', canvas.size().toTuple(), canvas.scale, canvas.offset.toTuple(), studio.size().toTuple(), sorted(canvas.visible_layers), canvas.layer_styles, [l['name'] for l in canvas.tech['layers']], [(x['layer'], x['kind']) for x in canvas.cell['shapes']], type(canvas.cell.get('_layout_scene')).__name__, flush=True)
-            from collections import Counter as _C
-            print('TEMPORARY colors', _C(clean.pixelColor(x, y).name() for x in range(0, clean.width(), 3) for y in range(0, clean.height(), 3)).most_common(8), flush=True)
-            clean.save(str(out / 'x.png'))
             visible = set(canvas.visible_layers); canvas.visible_layers.clear()
             assert canvas_image(canvas) == blank, 'Hidden layers leaked into screenshot'
             canvas.visible_layers = visible
