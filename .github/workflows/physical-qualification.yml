@@ -46,7 +46,7 @@ jobs:
       - name: Install the pinned native RF geometry checker
         if: matrix.stage == 'devices'
         run: |
-          curl -fL --retry 5 --retry-all-errors --connect-timeout 30 --max-time 300 -o /tmp/rf-klayout.deb https://www.klayout.org/downloads/Ubuntu-24/klayout_0.30.5-1_amd64.deb
+          curl -fL --retry 10 --retry-delay 45 --retry-all-errors --connect-timeout 30 --max-time 300 -o /tmp/rf-klayout.deb https://www.klayout.org/downloads/Ubuntu-24/klayout_0.30.5-1_amd64.deb
           echo '9f88fe45d1992fc9bd0ce986bbbe150ad198c6a59a86fc13343db822a5790e49  /tmp/rf-klayout.deb' | sha256sum -c
           sudo apt-get install -y /tmp/rf-klayout.deb
       - name: Build compatible pinned Magic and Netgen

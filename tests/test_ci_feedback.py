@@ -466,7 +466,7 @@ class FeedbackTests(unittest.TestCase):
             'name: desktop-candidate-Windows', 'desktop_acceptance_handoff.py restore',
             'Remove-Item -LiteralPath build/desktop-handoff/payload.tar',
             'name: desktop-installed-checkpoint-Windows-first', 'skip-decompress: true', 'digest-mismatch: error',
-            "tar.exe -xf $archive[0].FullName -C build '*evidence/*'",
+            "tar.exe -xf $archive[0].FullName -C build/first-half '*evidence/*'", 'robocopy.exe build/first-half build',
             'name: desktop-installed-checkpoint-Windows-second', "tar.exe -xf $archive[0].FullName -C build/second-half",
             'merge_windows_acceptance.py', 'prepare_release_payload.py',
             'name: release-Windows')]
