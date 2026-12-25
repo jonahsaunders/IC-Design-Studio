@@ -1,11 +1,14 @@
 """Two Windows machines must still add up to every installed check."""
 import json
+import os
 from pathlib import Path
 import re
+import shutil
 import tempfile
 import unittest
 
 from scripts import merge_windows_acceptance as merge
+from scripts.overlay_evidence import extended, overlay
 
 ROOT = Path(__file__).resolve().parents[1]
 COMMIT = 'c' * 40
@@ -141,6 +144,37 @@ class MergeTests(unittest.TestCase):
     def test_one_half_cannot_stand_in_for_the_other(self):
         (self.folders['first']/'metal-parallel').mkdir()
         self.rejects('contains the other half')
+
+
+class OverlayTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(); self.addCleanup(temp.cleanup)
+        self.build, self.new = Path(temp.name)/'build', Path(temp.name)/'build/first-half'
+        for path, text in ((self.build/'a-evidence/same.txt', 'old'), (self.build/'a-evidence/kept.txt', 'kept'),
+                           (self.new/'a-evidence/same.txt', 'new'), (self.new/'b-evidence/deep/x.txt', 'x')):
+            path.parent.mkdir(parents=True, exist_ok=True); path.write_text(text)
+
+    def test_newer_evidence_replaces_older_and_nothing_is_left_behind(self):
+        self.assertEqual(overlay(self.new, self.build), 2)
+        self.assertEqual((self.build/'a-evidence/same.txt').read_text(), 'new')
+        self.assertEqual((self.build/'a-evidence/kept.txt').read_text(), 'kept')
+        self.assertEqual((self.build/'b-evidence/deep/x.txt').read_text(), 'x')
+        self.assertFalse(self.new.exists())
+
+    def test_paths_past_the_classic_windows_limit_are_moved(self):
+        relative = Path('b-evidence', *['long-folder-name-for-this-test'] * 9, 'result.raw')
+        source = extended(self.new/relative); os.makedirs(os.path.dirname(source)); Path(source).write_text('long')
+        overlay(self.new, self.build)
+        self.assertEqual(Path(extended(self.build/relative)).read_text(), 'long')
+        shutil.rmtree(extended(self.build/'b-evidence'))
+
+    def test_empty_or_missing_evidence_is_refused(self):
+        shutil.rmtree(self.new)
+        with self.assertRaisesRegex(ValueError, 'must exist'):
+            overlay(self.new, self.build)
+        self.new.mkdir()
+        with self.assertRaisesRegex(ValueError, 'empty'):
+            overlay(self.new, self.build)
 
 
 if __name__ == '__main__':
