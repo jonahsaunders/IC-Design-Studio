@@ -85,6 +85,11 @@ python scripts/prepare_sky130_qualification.py --input build/qualification-pdk/s
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify_windows.ps1
 ```
 
+Hosted builds run these checks on two machines with `-Part first` and `-Part second`, because
+one machine can need more than the hosted six-hour limit. `scripts/merge_windows_acceptance.py`
+joins the results and refuses a missing, failed or mismatched half. Without `-Part`, the script
+runs every check in one go.
+
 Use fresh evidence directories. The Windows verifier installs into
 `build/windows-evidence/Installed App With Spaces`, executes the installed app
 at 100/150/200% scaling, checks VGA and supported physical workflows, verifies

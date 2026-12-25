@@ -125,7 +125,7 @@ class ReleaseRoutingTests(unittest.TestCase):
             self.assertNotIn('continue-on-error:', text)
         windows_release=workflow.index('      - name: Assemble and execute Windows release archives')
         linux_release=workflow.index('      - name: Assemble and execute Linux release archives')
-        self.assertLess(workflow.index('try { ./scripts/verify_windows.ps1 }'), windows_release)
+        self.assertLess(workflow.index('try { ./scripts/verify_windows.ps1 -Part $env:WINDOWS_ACCEPTANCE_PART }'), windows_release)
         windows_payload = workflow.index('  windows-release-payload:')
         self.assertIn('needs: [package, installed-acceptance]', workflow[windows_payload:windows_release])
         self.assertIn('runs-on: windows-2022', workflow[windows_payload:windows_release])
