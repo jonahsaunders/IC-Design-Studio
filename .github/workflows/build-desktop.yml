@@ -1520,8 +1520,13 @@ jobs:
         run: |
           $archive = @(Get-ChildItem -LiteralPath build/checkpoint-download -File)
           if ($archive.Count -ne 1) { throw 'Expected one verified checkpoint ZIP.' }
-          tar.exe -xf $archive[0].FullName -C build '*evidence/*'
+          # Windows tar compares a 16-bit archive ID with files already on disk and can
+          # refuse an unrelated one as "its archive". An empty folder has nothing to match.
+          New-Item -ItemType Directory -Path build/first-half -ErrorAction Stop | Out-Null
+          tar.exe -xf $archive[0].FullName -C build/first-half '*evidence/*'
           if ($LASTEXITCODE -ne 0) { throw 'Local checkpoint extraction failed.' }
+          python scripts/overlay_evidence.py --source build/first-half --target build
+          if ($LASTEXITCODE -ne 0) { throw 'Restoring checkpoint evidence failed.' }
           Remove-Item -LiteralPath $archive[0].FullName
       - name: Download the second Windows acceptance half as a verified ZIP
         uses: actions/download-artifact@v8
