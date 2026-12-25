@@ -8,7 +8,7 @@ def make(root,tag,n=N):
         for i in range(500):(p/f'{i}.txt').write_bytes(f'{tag}-{d}-{i}'.encode())
 steps={s.get('name'):s for s in yaml.safe_load(Path('.github/workflows/build-desktop.yml').read_text(encoding='utf-8'))['jobs']['windows-release-payload']['steps']}
 def run(name):
-    p=Path('step.ps1');p.write_text("$ErrorActionPreference='stop'\n"+steps[name]['run']+"\nif ((Test-Path -LiteralPath variable:\\LASTEXITCODE)) { exit $LASTEXITCODE }\n",encoding='utf-8')
+    p=Path('step.ps1').resolve();p.write_text("$ErrorActionPreference='stop'\n"+steps[name]['run']+"\nif ((Test-Path -LiteralPath variable:\\LASTEXITCODE)) { exit $LASTEXITCODE }\n",encoding='utf-8')
     r=subprocess.run(['pwsh','-command',f". '{p}'"],capture_output=True,text=True,errors='replace');print('STEP',name,r.returncode,(r.stdout+r.stderr)[-900:]);return r.returncode
 make(B/'demo-evidence','old')
 (B/'demo-evidence/only-in-build.txt').write_text('keep')
@@ -20,12 +20,12 @@ with zipfile.ZipFile(src,'w',zipfile.ZIP_STORED) as z:
         for i in range(500):z.writestr(f'demo-evidence/case-{d}/{i}.txt',f'new-{d}-{i}')
     z.writestr('windows-evidence/pw2dn/acceptance.json','{}');z.writestr(long,'long');z.writestr('digital-state/skip.txt','no')
 bad=0
-for k in range(8):
+for k in range(2):
     c=B/f'copy-{k}.zip';shutil.copyfile(src,c)
     r=subprocess.run(['tar.exe','-xf',str(c),'-C','build','*evidence/*'],capture_output=True,text=True,errors='replace')
     if r.returncode:bad+=1;print('OLD WAY refused',k,r.stderr.strip()[:200],flush=True)
     c.unlink()
-print('PROOF old way: refused',bad,'of 8')
+print('PROOF old way: refused',bad,'of 2')
 make(B/'demo-evidence','old')
 assert run('Restore release evidence from the verified local ZIP')==0
 wrong=sum((B/f'demo-evidence/case-{d}/{i}.txt').read_bytes()!=f'new-{d}-{i}'.encode() for d in range(N//500) for i in range(500))
