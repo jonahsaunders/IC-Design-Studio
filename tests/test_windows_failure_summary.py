@@ -73,7 +73,7 @@ class WindowsFailureSummaryTests(unittest.TestCase):
         self.assertLess(len(summary.collect(self.root,'a'*40)),summary.MAX_OUTPUT)
     def test_workflow_keeps_verifier_and_preserves_original_failure(self):
         root=Path(__file__).resolve().parents[1]
-        self.assertEqual(hashlib.sha256((root/'scripts/verify_windows.ps1').read_bytes()).hexdigest(),'b20c29f13cb1f2fdb14fb387e0b0acf3e25411093f348d2cd2ada7af6ad73ff8')
+        self.assertEqual(hashlib.sha256((root/'scripts/verify_windows.ps1').read_bytes()).hexdigest(),'e92c1ee7130cda268a9311bb311408c38c2a584974632610f26da940f4017829')
         flow=(root/'.github/workflows/build-desktop.yml').read_text()
         self.assertIn('throw $original',flow);self.assertIn('finally {',flow)
         self.assertIn("try {\n              New-Item -ItemType Directory -Force (Split-Path $transcript) -ErrorAction Stop",flow)

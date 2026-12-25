@@ -16,6 +16,7 @@ MAX_INPUT = 64 * 1024
 MAX_OUTPUT = 8 * 1024 * 1024
 REPORTS = (
     'wrapper-error.json', 'windows-release.json',
+    'windows-release-first.json', 'windows-release-second.json',
     'dpi-1/release-test.json', 'dpi-1.5/release-test.json', 'dpi-2/release-test.json',
     'physical/report.json', 'mim/verification.json', 'mim-acceptance.json',
     'optional-esd/acceptance.json', 'default-esd/acceptance.json',
