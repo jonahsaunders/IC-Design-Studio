@@ -1525,10 +1525,8 @@ jobs:
           New-Item -ItemType Directory -Path build/first-half -ErrorAction Stop | Out-Null
           tar.exe -xf $archive[0].FullName -C build/first-half '*evidence/*'
           if ($LASTEXITCODE -ne 0) { throw 'Local checkpoint extraction failed.' }
-          robocopy.exe build/first-half build /E /MOVE /IS /IT /R:2 /W:5 /MT:16 /NFL /NDL /NP
-          if ($LASTEXITCODE -ge 8) { throw 'Restoring checkpoint evidence failed.' }
-          if (Test-Path -LiteralPath build/first-half) { throw 'Some checkpoint evidence was not restored.' }
-          $global:LASTEXITCODE = 0
+          python scripts/overlay_evidence.py --source build/first-half --target build
+          if ($LASTEXITCODE -ne 0) { throw 'Restoring checkpoint evidence failed.' }
           Remove-Item -LiteralPath $archive[0].FullName
       - name: Download the second Windows acceptance half as a verified ZIP
         uses: actions/download-artifact@v8
