@@ -39,7 +39,7 @@ jobs:
       - name: Install the pinned layout reader for release evidence
         run: python -m pip install klayout==0.30.5
       - name: Verify portable release evidence and publishing
-        run: python -m unittest tests.test_studio_complete tests.test_release_evidence tests.test_publish_prerelease tests.test_release_qualification tests.test_release_pw2dn_evidence tests.test_release_ihp_cmim_evidence tests.test_frozen_ihp_cmim tests.test_frozen_device_classes tests.test_managed_mos_manifest tests.test_stage_linux_ngspice tests.test_linux_ngspice_dependencies tests.test_fetch_linux_ngspice_sources tests.test_sky130_esd_nvt_audit tests.test_esd_installed_header_regression tests.test_release_intent tests.test_release_notes tests.test_frozen_digital tests.test_frozen_mim tests.test_frozen_esd tests.test_linux_ngspice_manifest tests.test_installed_mim_aggregate tests.test_frozen_metal_resistors tests.test_installed_metal_resistors_aggregate tests.test_frozen_metal_parallel tests.test_installed_metal_parallel_aggregate tests.test_sky130_qualification_package tests.test_desktop_acceptance_handoff tests.test_release_source_handoff tests.test_ci_hosted_storage tests.test_ci_windows_native_identity tests.test_windows_failure_summary -v
+        run: python -m unittest tests.test_studio_complete tests.test_release_evidence tests.test_publish_prerelease tests.test_release_qualification tests.test_release_pw2dn_evidence tests.test_release_ihp_cmim_evidence tests.test_frozen_ihp_cmim tests.test_frozen_device_classes tests.test_managed_mos_manifest tests.test_stage_linux_ngspice tests.test_linux_ngspice_dependencies tests.test_fetch_linux_ngspice_sources tests.test_sky130_esd_nvt_audit tests.test_esd_installed_header_regression tests.test_release_intent tests.test_release_notes tests.test_frozen_digital tests.test_frozen_mim tests.test_frozen_esd tests.test_linux_ngspice_manifest tests.test_installed_mim_aggregate tests.test_frozen_metal_resistors tests.test_installed_metal_resistors_aggregate tests.test_frozen_metal_parallel tests.test_installed_metal_parallel_aggregate tests.test_sky130_qualification_package tests.test_desktop_acceptance_handoff tests.test_release_source_handoff tests.test_ci_hosted_storage tests.test_ci_windows_native_identity tests.test_windows_acceptance_halves tests.test_windows_failure_summary -v
   digital-runtime:
     needs: candidate
     uses: ./.github/workflows/digital-runtime.yml
@@ -884,11 +884,18 @@ jobs:
           path: build/ci-storage
           if-no-files-found: error
   installed-acceptance:
+    # One Windows machine needed all of the hosted six-hour limit, so its checks
+    # run in two halves. Each half sets up the included engines and installs the
+    # app itself; windows-release-payload refuses to continue without both.
+    name: installed-acceptance (${{ matrix.os }}${{ matrix.label }})
     needs: [candidate, package]
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2022]
+        include:
+          - {os: ubuntu-24.04, part: all, label: ''}
+          - {os: windows-2022, part: first, label: '-first'}
+          - {os: windows-2022, part: second, label: '-second'}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 360
     steps:
@@ -994,6 +1001,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         env:
+          WINDOWS_ACCEPTANCE_PART: ${{ matrix.part }}
           ICSTUDIO_DIGITAL_STATE: ${{ github.workspace }}/build/digital-state
         run: |
           $transcript = 'build/windows-evidence/verify-windows-transcript.txt'
@@ -1005,7 +1013,7 @@ jobs:
               $recording = $true
             }
             catch { Write-Warning 'Diagnostic transcript unavailable; acceptance still required.' }
-            try { ./scripts/verify_windows.ps1 }
+            try { ./scripts/verify_windows.ps1 -Part $env:WINDOWS_ACCEPTANCE_PART }
             catch {
               $original = $_
               try {
@@ -1142,13 +1150,13 @@ jobs:
         if: always() && runner.os == 'Windows'
         uses: actions/upload-artifact@v4
         with:
-          name: desktop-failure-summary-Windows
+          name: desktop-failure-summary-Windows${{ matrix.label }}
           path: build/windows-failure-summary/summary.json
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: desktop-installed-checkpoint-${{ runner.os }}
+          name: desktop-installed-checkpoint-${{ runner.os }}${{ matrix.label }}
           include-hidden-files: ${{ runner.os == 'Windows' }}
           path: |
             ${{ runner.os == 'Windows' && 'build/*evidence/**' || '' }}
@@ -1273,7 +1281,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always() && (runner.os == 'Linux' || failure())
         with:
-          name: desktop-diagnostics-${{ runner.os }}
+          name: desktop-diagnostics-${{ runner.os }}${{ matrix.label }}
           path: |
             build/student-usability/*.json
             build/student-usability/*.png
@@ -1384,7 +1392,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always() && (runner.os == 'Linux' || failure())
         with:
-          name: ICDesignStudio-${{ matrix.os }}
+          name: ICDesignStudio-${{ matrix.os }}${{ matrix.label }}
           path: |
             dist/ICDesignStudio
             dist/installers
@@ -1476,8 +1484,8 @@ jobs:
           path: build/ci-storage
           if-no-files-found: error
   windows-release-payload:
-    # The full Windows installation checks can take nearly six hours. Assemble
-    # and exercise the release bytes on a fresh runner after those gates pass.
+    # The Windows installation checks take hours on two machines. Join them, then
+    # assemble and exercise the release bytes on a fresh runner after both pass.
     needs: [package, installed-acceptance]
     runs-on: windows-2022
     timeout-minutes: 120
@@ -1500,10 +1508,10 @@ jobs:
       - name: Free the verified handoff archive after restoring its contents
         shell: pwsh
         run: Remove-Item -LiteralPath build/desktop-handoff/payload.tar -ErrorAction Stop
-      - name: Download the Windows acceptance checkpoint as a verified ZIP
+      - name: Download the first Windows acceptance half as a verified ZIP
         uses: actions/download-artifact@v8
         with:
-          name: desktop-installed-checkpoint-Windows
+          name: desktop-installed-checkpoint-Windows-first
           path: build/checkpoint-download
           skip-decompress: true
           digest-mismatch: error
@@ -1515,6 +1523,26 @@ jobs:
           tar.exe -xf $archive[0].FullName -C build '*evidence/*'
           if ($LASTEXITCODE -ne 0) { throw 'Local checkpoint extraction failed.' }
           Remove-Item -LiteralPath $archive[0].FullName
+      - name: Download the second Windows acceptance half as a verified ZIP
+        uses: actions/download-artifact@v8
+        with:
+          name: desktop-installed-checkpoint-Windows-second
+          path: build/checkpoint-download-second
+          skip-decompress: true
+          digest-mismatch: error
+      - name: Join both Windows acceptance halves
+        shell: pwsh
+        env:
+          EXPECTED_COMMIT: ${{ github.sha }}
+        run: |
+          $archive = @(Get-ChildItem -LiteralPath build/checkpoint-download-second -File)
+          if ($archive.Count -ne 1) { throw 'Expected one verified second checkpoint ZIP.' }
+          New-Item -ItemType Directory -Path build/second-half -ErrorAction Stop | Out-Null
+          tar.exe -xf $archive[0].FullName -C build/second-half 'windows-evidence/*'
+          if ($LASTEXITCODE -ne 0) { throw 'Second checkpoint extraction failed.' }
+          Remove-Item -LiteralPath $archive[0].FullName
+          python scripts/merge_windows_acceptance.py --first build/windows-evidence --second build/second-half/windows-evidence --commit "$env:EXPECTED_COMMIT"
+          if ($LASTEXITCODE -ne 0) { throw 'The two Windows acceptance halves do not make one complete pass.' }
       - name: Configure the native desktop for the extracted app probe
         shell: pwsh
         run: |

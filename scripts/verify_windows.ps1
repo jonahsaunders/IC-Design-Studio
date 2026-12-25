@@ -1,4 +1,9 @@
-param([string]$Output = 'build/windows-evidence')
+param(
+    [string]$Output = 'build/windows-evidence',
+    # Hosted builds run the two halves on separate machines, and both must pass.
+    # scripts/merge_windows_acceptance.py joins them. The default runs everything.
+    [ValidateSet('all','first','second')][string]$Part = 'all'
+)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
@@ -36,6 +41,7 @@ foreach ($scale in @('1','1.5','2')) {
     $probes += $report
 }
 Remove-Item Env:QT_SCALE_FACTOR -ErrorAction SilentlyContinue
+if ($Part -ne 'second') {
 python scripts/verify_packaged_vga.py --executable "$exe" --output "$evidence/vga"
 if ($LASTEXITCODE -ne 0) { throw 'Installed Windows VGA qualification failed.' }
 python scripts/verify_frozen_physical.py --executable "$exe" --pdk build/physical-adapter/sky130A --out "$evidence/physical" --expected-commit "$commit"
@@ -60,6 +66,8 @@ python scripts/verify_frozen_ihp_cmim.py --executable "$exe" --expected-commit "
 if ($LASTEXITCODE -ne 0) { throw 'Installed IHP capacitor catalog and both native checker routes failed.' }
 python scripts/verify_frozen_device_classes.py --executable "$exe" --distribution-root "$install" --candidate "$commit" --physical-pdk build/physical-adapter/sky130A --output "$evidence/device-classes"
 if ($LASTEXITCODE -ne 0) { throw 'Installed capacitor arrays and grouped MOS layout acceptance failed.' }
+}
+if ($Part -ne 'first') {
 python scripts/verify_frozen_ihp_resistors.py --executable "$exe" --expected-commit "$commit" --timeout 3600 --out "$evidence/ihp-resistors"
 if ($LASTEXITCODE -ne 0) { throw 'Installed IHP resistor editor and managed native acceptance failed.' }
 python scripts/verify_frozen_ihp_guard_corner.py --executable "$exe" --expected-commit "$commit" --timeout 900 --out "$evidence/ihp-guard-corner"
@@ -76,6 +84,7 @@ python scripts/qualify_installed_metal_parallel.py --gui-root "$evidence/metal-p
 if ($LASTEXITCODE -ne 0) { throw 'Installed Windows actual-array electrical acceptance failed.' }
 python scripts/verify_installed_metal_parallel.py --gui "$evidence/metal-parallel" --electrical "$evidence/metal-parallel-electrical" --expected-commit "$commit" --out "$evidence/metal-parallel-acceptance.json"
 if ($LASTEXITCODE -ne 0) { throw 'Installed Windows array evidence does not describe one complete selected workflow.' }
+}
 $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'IC Design Studio\IC Design Studio.lnk'
 if (-not (Test-Path $shortcut)) { throw 'Start menu shortcut is missing.' }
 $shell = New-Object -ComObject WScript.Shell
@@ -88,4 +97,26 @@ Wait-Checked (Join-Path $install 'unins000.exe') "/VERYSILENT /SUPPRESSMSGBOXES 
 if (Test-Path $exe) { throw 'Uninstall left the application executable behind.' }
 if (Test-Path 'HKCU:\Software\Classes\icstudio') { throw 'Uninstall left the invitation protocol registered.' }
 if ((Get-FileHash $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant() -ne $setupSha256) { throw 'Installer changed during acceptance execution.' }
-@{status='passed';version=$version;commit=$commit;installer=$setup.Name;installer_sha256=$setupSha256;probes=$probes;installed=$true;shortcuts=$true;association=$true;dpi=@(100,150,200);simulation=$true;vga=(Get-Content "$evidence/vga/probe/vga-test.json" -Raw | ConvertFrom-Json);mim=(Get-Content "$evidence/mim-acceptance.json" -Raw | ConvertFrom-Json);metal_resistors=(Get-Content "$evidence/metal-resistors-acceptance.json" -Raw | ConvertFrom-Json);metal_parallel=(Get-Content "$evidence/metal-parallel-acceptance.json" -Raw | ConvertFrom-Json);optional_esd=(Get-Content "$evidence/optional-esd/acceptance.json" -Raw | ConvertFrom-Json);default_esd=(Get-Content "$evidence/default-esd/acceptance.json" -Raw | ConvertFrom-Json);pw2dn=(Get-Content "$evidence/pw2dn/verification.json" -Raw | ConvertFrom-Json);ihp_cmim=(Get-Content "$evidence/ihp-cmim/verification.json" -Raw | ConvertFrom-Json);device_classes=(Get-Content "$evidence/device-classes/verification.json" -Raw | ConvertFrom-Json);ihp_resistors=(Get-Content "$evidence/ihp-resistors/verification.json" -Raw | ConvertFrom-Json);ihp_guard_corner=(Get-Content "$evidence/ihp-guard-corner/verification.json" -Raw | ConvertFrom-Json);uninstalled=$true;signing='not configured'} | ConvertTo-Json -Depth 30 | Set-Content "$evidence\windows-release.json"
+$record = @{status='passed';version=$version;commit=$commit;installer=$setup.Name;installer_sha256=$setupSha256;probes=$probes;installed=$true;shortcuts=$true;association=$true;dpi=@(100,150,200);simulation=$true;uninstalled=$true;signing='not configured'}
+if ($Part -ne 'second') {
+    $record += @{
+        vga=(Get-Content "$evidence/vga/probe/vga-test.json" -Raw | ConvertFrom-Json)
+        mim=(Get-Content "$evidence/mim-acceptance.json" -Raw | ConvertFrom-Json)
+        optional_esd=(Get-Content "$evidence/optional-esd/acceptance.json" -Raw | ConvertFrom-Json)
+        default_esd=(Get-Content "$evidence/default-esd/acceptance.json" -Raw | ConvertFrom-Json)
+        pw2dn=(Get-Content "$evidence/pw2dn/verification.json" -Raw | ConvertFrom-Json)
+        ihp_cmim=(Get-Content "$evidence/ihp-cmim/verification.json" -Raw | ConvertFrom-Json)
+        device_classes=(Get-Content "$evidence/device-classes/verification.json" -Raw | ConvertFrom-Json)
+    }
+}
+if ($Part -ne 'first') {
+    $record += @{
+        ihp_resistors=(Get-Content "$evidence/ihp-resistors/verification.json" -Raw | ConvertFrom-Json)
+        ihp_guard_corner=(Get-Content "$evidence/ihp-guard-corner/verification.json" -Raw | ConvertFrom-Json)
+        metal_resistors=(Get-Content "$evidence/metal-resistors-acceptance.json" -Raw | ConvertFrom-Json)
+        metal_parallel=(Get-Content "$evidence/metal-parallel-acceptance.json" -Raw | ConvertFrom-Json)
+    }
+}
+$recordName = 'windows-release.json'
+if ($Part -ne 'all') { $record.part = $Part; $recordName = "windows-release-$Part.json" }
+$record | ConvertTo-Json -Depth 30 | Set-Content (Join-Path $evidence $recordName)

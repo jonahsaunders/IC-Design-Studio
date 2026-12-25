@@ -433,6 +433,7 @@ class FeedbackTests(unittest.TestCase):
         expected = {'test_openems_runtime', 'test_stage_linux_ngspice', 'test_linux_ngspice_dependencies',
                     'test_fetch_linux_ngspice_sources', 'test_release_pw2dn_evidence',
                     'test_release_qualification', 'test_publish_prerelease', 'test_windows_failure_summary',
+                    'test_windows_acceptance_halves',
                     'test_ihp_wsl_host_provenance',
                     'test_ihp_wsl_research_payload',
                     'test_ihp_wsl_research_projects',
@@ -464,8 +465,10 @@ class FeedbackTests(unittest.TestCase):
         steps = [windows.index(name) for name in (
             'name: desktop-candidate-Windows', 'desktop_acceptance_handoff.py restore',
             'Remove-Item -LiteralPath build/desktop-handoff/payload.tar',
-            'name: desktop-installed-checkpoint-Windows', 'skip-decompress: true', 'digest-mismatch: error',
-            "tar.exe -xf $archive[0].FullName -C build '*evidence/*'", 'prepare_release_payload.py',
+            'name: desktop-installed-checkpoint-Windows-first', 'skip-decompress: true', 'digest-mismatch: error',
+            "tar.exe -xf $archive[0].FullName -C build '*evidence/*'",
+            'name: desktop-installed-checkpoint-Windows-second', "tar.exe -xf $archive[0].FullName -C build/second-half",
+            'merge_windows_acceptance.py', 'prepare_release_payload.py',
             'name: release-Windows')]
         self.assertEqual(steps, sorted(steps))
         self.assertNotIn('continue-on-error:', windows)
