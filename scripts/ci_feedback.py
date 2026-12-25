@@ -105,6 +105,7 @@ RUNTIME_RELEASE_MODULES = (
     'test_openems_runtime', 'test_stage_linux_ngspice', 'test_linux_ngspice_dependencies',
     'test_fetch_linux_ngspice_sources', 'test_release_pw2dn_evidence',
     'test_release_qualification', 'test_publish_prerelease', 'test_windows_failure_summary',
+    'test_windows_acceptance_halves',
     'test_ihp_wsl_host_provenance',
     'test_ihp_wsl_research_payload',
     'test_ihp_wsl_research_projects',
