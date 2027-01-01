@@ -20,9 +20,9 @@
   <a href="docs/DOWNLOADS.md#assemble-the-linux-archive"><img alt="Get Studio Complete for Linux x86_64" src="https://img.shields.io/badge/Linux_x86__64-Archive-137968?style=for-the-badge"></a>
 </p>
 
-**0.24.0 engineering preview candidate** · [Watch the 75-second tour](docs/studio-complete.mp4) · [First waveform](docs/GETTING_STARTED.md) · [Capabilities](docs/CAPABILITIES.md) · [Documentation](docs/INDEX.md)
+**0.24.0 engineering preview** · [Watch the 75-second tour](docs/studio-complete.mp4) · [First waveform](docs/GETTING_STARTED.md) · [Capabilities](docs/CAPABILITIES.md) · [Documentation](docs/INDEX.md)
 
-The download guide identifies the published [0.23.1 packages](https://github.com/jonahsaunders/IC-Design-Studio/releases/tag/v0.23.1). This branch includes newer features. Check [release status](docs/RELEASE_STATUS.md) for the exact commit and validation scope.
+The download guide identifies the published [0.24.0 packages](https://github.com/jonahsaunders/IC-Design-Studio/releases/tag/v0.24.0). The Windows files are not signed. Check [release status](docs/RELEASE_STATUS.md) for the exact commit and validation scope.
 
 <p align="center">
   <a href="docs/GETTING_STARTED.md">

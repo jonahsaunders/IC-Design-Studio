@@ -1,6 +1,7 @@
 # Release acceptance tracking
 
-The Studio Complete candidate is **0.24.0**; identify each candidate by its
+**0.24.0** was published unsigned and without the consumer checks below. They
+remain open for its [exact files](ACCEPTANCE_0.24.0.md). Identify each candidate by its
 full commit and asset hashes. Automated qualification and manual
 acceptance have separate completion criteria. Attach the exact source commit,
 package SHA-256 and observations; a closed issue without evidence does not

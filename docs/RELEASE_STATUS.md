@@ -1,24 +1,23 @@
 # Release status
 
-## 0.24.0 Studio Complete candidate
+## 0.24.0 Studio Complete
 
-0.24.0 is an **unpublished draft**. Use the [0.23.1 downloads](DOWNLOADS.md) for the last published build.
+[Release v0.24.0](https://github.com/jonahsaunders/IC-Design-Studio/releases/tag/v0.24.0) was
+published from main commit `34b27e73ad8c66250a4bd4dbf89310101e504abb` with 27 files.
 [Release run 51813786057](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/51813786057)
-completed on **2026-12-25** for main commit `34b27e73ad8c66250a4bd4dbf89310101e504abb`.
-All seven required gates passed and the run staged a draft with 27 files.
+completed on **2026-12-25** and passed all seven required gates. [Download and setup guide](DOWNLOADS.md)
 
-| Requirement | State on 2027-01-01 |
+| Requirement | State at publication |
 |---|---|
 | Seven hosted gates | Passed for the commit above |
-| Package bytes | Setup, portable ZIP and joined Linux archive downloaded and re-hashed. All match the draft checksums. |
-| Windows signing | Setup and application are unsigned. The maintainer decision is **open**. |
-| Consumer Windows and Ubuntu | **Not run.** No observations are recorded. |
-| Physical LAN/VPN | Not run. Keep this limit in the release notes. |
+| Package bytes | Setup, portable ZIP and joined Linux archive downloaded and re-hashed on 2027-01-01. All match the release checksums. |
+| Windows signing | Setup and application are **unsigned**. The maintainer accepted an unsigned engineering preview on 2027-01-01. |
+| Consumer Windows and Ubuntu | **Not run.** The maintainer chose on 2027-01-01 to publish without these observations. This does not count as acceptance. |
+| Physical LAN/VPN | Not run. |
 
-The [acceptance handoff](ACCEPTANCE_0.24.0.md) has the exact files, tester steps
-and publish command. The run receipt expires on 2027-03-25. See the
-[release notes](UPDATE_0.24.0.md), [candidate checklist](STUDIO_COMPLETE_RC.md)
-and [capabilities](CAPABILITIES.md) for scope.
+The [hands-on checklist](ACCEPTANCE_0.24.0.md) still applies to these exact files,
+and any result should be recorded against them. See the
+[release notes](UPDATE_0.24.0.md) and [capabilities](CAPABILITIES.md) for scope.
 
 ## 0.23.1 desktop engineering preview
 
@@ -26,7 +25,7 @@ and [capabilities](CAPABILITIES.md) for scope.
 > with drawn wires, a lumped estimate leaves the added parasitic capacitors
 > unconnected, so its result matches the schematic. Do not rely on these
 > estimates in 0.23.1. Distributed RC and Magic extraction use separate code and
-> are not affected. The repair is in the [0.24.0 candidate](UPDATE_0.24.0.md#repairs-in-this-candidate).
+> are not affected. The repair is in [0.24.0](UPDATE_0.24.0.md#repairs-in-this-candidate).
 
 [Release v0.23.1](https://github.com/jonahsaunders/IC-Design-Studio/releases/tag/v0.23.1) was
 published on **2026-11-19** from commit
