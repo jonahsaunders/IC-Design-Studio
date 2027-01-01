@@ -1,4 +1,4 @@
-# Studio Complete 0.24.0 · What you can try
+# Studio Complete 0.24.1 · What you can try
 
 **Engineering preview.** Windows Setup, Windows portable and Linux deliver one edition. Start with the RC circuit. Additional engines are already included for many workflows and need first-use setup. Physical checks also need the process files named by the project.
 
