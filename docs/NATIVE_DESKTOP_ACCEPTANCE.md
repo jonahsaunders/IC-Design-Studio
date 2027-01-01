@@ -24,6 +24,12 @@ The automated probes also record images and may capture a screen on failure.
 Use a clean desktop and obtain permission before starting the probes. Keep all
 private data local and share a redacted reproduction separately.
 
+**Record everything in one sitting.** The form opens blank each time. Starting it
+again in the same directory replaces the saved report. Do tasks that restart the
+app in a normal Studio window, keep notes and enter all results at the end. The
+[0.24.0 handoff](ACCEPTANCE_0.24.0.md) gives the order and the SKY130A files
+needed for the analog and physical tasks.
+
 The automated part exercises the actual Qt platform. Then use the open app to
 observe the following tasks. Record OS edition/build, display setup and failures
 in the notes. Screenshots and a saved project make failures reproducible.
