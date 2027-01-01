@@ -121,6 +121,7 @@ The [gallery catalog](FEATURE_TOUR.md#example-library) contains 13 guided entrie
 - [IC Design Studio 0.23.1 — solver timing and Windows text repairs](UPDATE_0.23.1.md)
 - [IC Design Studio 0.23.0 — desktop engineering preview](UPDATE_0.23.0.md)
 - [Remaining release follow-ups](RELEASE_FOLLOWUPS.md)
+- [0.24.0 acceptance handoff, tester steps and publish command](ACCEPTANCE_0.24.0.md)
 - [Historical dev25 candidate and manual acceptance handoff](DEV25_ACCEPTANCE_HANDOFF.md)
 - [Native consumer-machine acceptance procedure](NATIVE_DESKTOP_ACCEPTANCE.md)
 - [Statistical campaign and two-host worker acceptance](CAMPAIGN_WORKER_ACCEPTANCE.md)

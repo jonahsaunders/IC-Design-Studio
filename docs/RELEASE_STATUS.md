@@ -2,7 +2,23 @@
 
 ## 0.24.0 Studio Complete candidate
 
-The [0.24.0 source](UPDATE_0.24.0.md) is in preparation. Use the [0.23.1 downloads](DOWNLOADS.md) for the last published build. The [candidate checklist](STUDIO_COMPLETE_RC.md) tracks release work. No candidate installer, signing result or consumer acceptance is asserted here. See [capabilities](CAPABILITIES.md) for scope.
+0.24.0 is an **unpublished draft**. Use the [0.23.1 downloads](DOWNLOADS.md) for the last published build.
+[Release run 51813786057](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/51813786057)
+completed on **2026-12-25** for main commit `34b27e73ad8c66250a4bd4dbf89310101e504abb`.
+All seven required gates passed and the run staged a draft with 27 files.
+
+| Requirement | State on 2027-01-01 |
+|---|---|
+| Seven hosted gates | Passed for the commit above |
+| Package bytes | Setup, portable ZIP and joined Linux archive downloaded and re-hashed. All match the draft checksums. |
+| Windows signing | Setup and application are unsigned. The maintainer decision is **open**. |
+| Consumer Windows and Ubuntu | **Not run.** No observations are recorded. |
+| Physical LAN/VPN | Not run. Keep this limit in the release notes. |
+
+The [acceptance handoff](ACCEPTANCE_0.24.0.md) has the exact files, tester steps
+and publish command. The run receipt expires on 2027-03-25. See the
+[release notes](UPDATE_0.24.0.md), [candidate checklist](STUDIO_COMPLETE_RC.md)
+and [capabilities](CAPABILITIES.md) for scope.
 
 ## 0.23.1 desktop engineering preview
 

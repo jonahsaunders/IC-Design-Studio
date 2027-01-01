@@ -1,5 +1,26 @@
 # Chunks 1–12: progress and forecast
 
+## January 1, 2027 — 0.24.0 draft passed the hosted gates
+
+[Release run 51813786057](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/51813786057)
+passed all seven gates on main `34b27e73ad8c66250a4bd4dbf89310101e504abb` and staged a 27-file draft.
+Earlier 0.24.0 attempts stopped before a draft.
+
+- **Checked again.** The Setup, portable and Linux packages were downloaded from the draft. Their SHA-256 values match,
+  and the three Linux parts join to the recorded archive. GitHub's digests match the checksum list for all 26 listed files.
+  The packages were not launched in this check.
+- **Signing.** The Windows files are unsigned. The decision is open.
+- **Acceptance form.** In a source rehearsal on a virtual display, reopening the form in the same directory replaced a
+  saved result with a blank report. The [handoff](ACCEPTANCE_0.24.0.md) works around this. A repair belongs in a later version
+  because it would change the candidate.
+- **SKY130A files.** The packaged process has no Magic or Netgen files, so the analog and physical tasks need the prepared
+  adapter. A fresh preparation gave the manifest recorded by the release run.
+- **Next check.** Decide on signing, then run [H1](../tasks/H1.md) on one consumer Windows PC and one Ubuntu desktop.
+  No consumer observation exists yet. The run receipt expires on 2027-03-25.
+
+No device, process or downstream acceptance is added. Chunk 7 remains estimated at 74% with low confidence (55–82%).
+Chunk 12 remains pending. Other chunk estimates carry forward.
+
 ## December 23, 2026 — First complete Windows discovery on the merged candidate
 
 [Nightly run 51395863013](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/51395863013)
@@ -5131,6 +5152,7 @@ an hours-to-finish claim would hide the largest uncertainties.
 
 | Date | Change | Effect on forecast |
 | --- | --- | --- |
+| 2027-01-01 | Recorded the first complete 0.24.0 draft, run 51813786057 at `34b27e73`, and re-hashed its three desktop packages. Added the acceptance handoff. | Hosted gates are complete for this candidate. Signing and consumer observations stay open; no device or process claim changes. |
 | 2026-12-25 | Repaired two build-machine faults from release run 51697793973 at `bf4f4d0f`, which made no draft: a KLayout download timed out, and Windows `tar` refused to replace an unrelated file because it compares a 16-bit archive ID. Evidence now unpacks into an empty folder before replacing older copies. | Release reliability only; every check is kept and no device or process claim changes. The fault and the repaired steps were run on hosted Windows. |
 | 2026-12-24 | Split the installed Windows checks over two machines. Packaging run 51531867295 at `cc4801c9` passed completely, with 6 seconds left of the six-hour limit; release run 51600959190 at `fa4b2378` (same files) was cut off at that limit and made no draft. Both halves are required and joined before release files are built. | Release timing only; every check is kept and no device or process claim changes. Both halves later passed on hosted Windows machines in 3 h 36 min and 3 h 53 min (run 51697793973). |
 | 2026-12-24 | Repaired shared Windows settings between desktop tests. The real packaging run 51498086481 at `d84b79e4` passed the screenshot, 3D viewer and digital first-run steps that stopped both 0.24.0 release attempts, then failed the native interface test: an earlier script had left the layout view saved in the registry. That failure was reproduced and every desktop script now uses its own settings. | Test isolation only; no device or process claim changes. The installer has not been built yet, so 0.24.0 has no draft. |
