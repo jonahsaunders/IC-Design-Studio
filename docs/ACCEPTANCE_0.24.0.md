@@ -1,15 +1,14 @@
 # 0.24.0 acceptance handoff
 
-**Candidate, not published.** The draft passed all seven hosted gates. It still
-needs a signing decision and observations from a real Windows PC and a real
-Ubuntu desktop. This page applies only to the files below.
+**Published without these checks.** On 2027-01-01 the maintainer chose to
+release 0.24.0 unsigned and without hands-on observations. The checklist is
+still open. It applies only to the files below.
 
 | Identity | Value |
 |---|---|
 | Source commit | `34b27e73ad8c66250a4bd4dbf89310101e504abb` on `main` |
 | Release run | [51813786057](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/51813786057), completed 2026-12-25, attempt 1 |
-| Draft | `main-v0.24.0-34b27e73ad8c66250a4bd4dbf89310101e504abb-51813786057-1`, 27 files |
-| Receipt | `complete-receipt-1`, **expires 2027-03-25**. Publishing needs it. |
+| Release | [v0.24.0](https://github.com/jonahsaunders/IC-Design-Studio/releases/tag/v0.24.0), 27 files |
 
 | Package (prefix `IC-Design-Studio-0.24.0-`) | SHA-256 |
 |---|---|
@@ -21,16 +20,10 @@ On 2027-01-01 these three packages were downloaded from the draft and hashed
 again. All matched. The Linux archive was joined with the published helper.
 The packages were not launched in that check.
 
-## 1. Decide on signing first
+## 1. Signing
 
-The Windows Setup and application in this draft are **unsigned**. 0.23.1 was
-also unsigned. Signing changes the files, so it needs a new release run and new
-observations. Decide before anyone starts testing.
-
-| Choice | What follows |
-|---|---|
-| Unsigned engineering preview | Keep this draft. Write the decision in the Windows report under **Publisher**. |
-| Signed | Set up the certificate as described in [Releasing](RELEASING.md#public-release-preparation), run **Prepare desktop release** again and replace this page. |
+The Windows Setup and application are **unsigned**. Write that under
+**Publisher** in the Windows report, with the exact warning you see.
 
 ## 2. Before testing
 
@@ -65,10 +58,8 @@ used by the release run. In Studio open **File → Project Hub… → PDKs → A
 
 ### Get the files
 
-Sign in to GitHub and open the draft under
-[Releases](https://github.com/jonahsaunders/IC-Design-Studio/releases). Only
-people with write access can see it. Download with a browser so Windows shows
-the warning a user would see.
+Open the [v0.24.0 release](https://github.com/jonahsaunders/IC-Design-Studio/releases/tag/v0.24.0).
+Download with a browser so Windows shows the warning a user would see.
 
 ```powershell
 Get-FileHash .\IC-Design-Studio-0.24.0-Windows-x64-Setup.exe -Algorithm SHA256
@@ -88,12 +79,12 @@ tar -xzf restored/IC-Design-Studio-0.24.0-Linux-x86_64.tar.gz -C "$HOME/Studio 0
 
 Do all of them on **both** systems. Record Passed only for what you saw work.
 Write down the first error and keep going. A crash, lost edit, wrong
-connectivity, false pass or unreachable main action stops the release.
+connectivity, false pass or unreachable main action needs a patch release.
 
 | # | Form name | Do this | Passes when |
 |---|---|---|---|
 | 1 | Install | Install on the clean account. Use a folder with spaces. Open **Help → About and release status**. | It launches and About shows `34b27e73…`. |
-| 2 | Publisher | Compare the package hash. On Windows copy the exact warning text. | The hash matches. Windows notes include the warning and the signing decision. |
+| 2 | Publisher | Compare the package hash. On Windows copy the exact warning text. | The hash matches. Windows notes include the warning and say the preview is unsigned. |
 | 3 | First design | Place components, run, save, close and reopen. | The circuit and its waveform return. |
 | 4 | Waveform compare | Go offline. Choose **File → Start here / example gallery → Run my first waveform**. Read `vout` at 12 µs, set R1 to `20k` and run again. Save and reopen. | About 1.14 V, then 0.72 V. Both runs stay in the history. |
 | 5 | Analog | Follow [Compare M1 and M2](ENGINEERING_WORKSPACE.md#compare-m1-and-m2) and run the full extracted plan. Reopen it, then edit the circuit. The plan has 108 conditions and can take hours. | Results reopen unchanged and the later edit invalidates the old pass. |
@@ -134,17 +125,13 @@ Use the installed path instead if you chose another one. On Ubuntu:
    first thing missing. Copy the folder somewhere safe before opening the form
    again.
 
-## 5. Publish
+## 5. After testing
 
-Run this on a computer with Python 3.12 and GitHub CLI signed in as a
-maintainer. **It publishes 0.24.0.** It first checks both reports, the receipt
-and every uploaded file, and stops if anything differs.
+Keep both `desktop-acceptance.json` files and check them against the release:
 
 ```sh
-git checkout --detach 34b27e73ad8c66250a4bd4dbf89310101e504abb
-python scripts/studio_complete.py promote --repository jonahsaunders/IC-Design-Studio --run 51813786057 --commit 34b27e73ad8c66250a4bd4dbf89310101e504abb --windows WINDOWS_FOLDER/desktop-acceptance.json --ubuntu UBUNTU_FOLDER/desktop-acceptance.json
+python scripts/check_consumer_acceptance.py --commit 34b27e73ad8c66250a4bd4dbf89310101e504abb --windows WINDOWS_FOLDER/desktop-acceptance.json --windows-package IC-Design-Studio-0.24.0-Windows-x64-Setup.exe --ubuntu UBUNTU_FOLDER/desktop-acceptance.json --ubuntu-package IC-Design-Studio-0.24.0-Linux-x86_64.tar.gz
 ```
 
-Then follow [After promotion](STUDIO_COMPLETE_RC.md#after-promotion). If a task
-fails and the app needs a change, fix it, run **Prepare desktop release** on the
-new commit and start again with the new files.
+Record the outcome in [release status](RELEASE_STATUS.md). A packaging or
+application fault needs a new patch version. Never replace the published files.

@@ -1,5 +1,14 @@
 # Chunks 1–12: progress and forecast
 
+## January 1, 2027 — 0.24.0 published by maintainer decision
+
+The maintainer chose to publish [v0.24.0](https://github.com/jonahsaunders/IC-Design-Studio/releases/tag/v0.24.0)
+from `34b27e73ad8c66250a4bd4dbf89310101e504abb`, unsigned and without consumer observations. The seven hosted gates passed.
+[H1](../tasks/H1.md) is **not complete**: the [hands-on checklist](ACCEPTANCE_0.24.0.md) is still open for these files, so
+work that needs H1 should not treat publication as acceptance.
+
+Chunk 7 remains estimated at 74% with low confidence (55–82%). Chunk 12 remains pending. Other chunk estimates carry forward.
+
 ## January 1, 2027 — 0.24.0 draft passed the hosted gates
 
 [Release run 51813786057](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/51813786057)
