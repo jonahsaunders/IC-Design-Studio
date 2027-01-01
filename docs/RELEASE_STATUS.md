@@ -3,14 +3,15 @@
 ## 0.24.0 Studio Complete
 
 [Release v0.24.0](https://github.com/jonahsaunders/IC-Design-Studio/releases/tag/v0.24.0) was
-published from main commit `34b27e73ad8c66250a4bd4dbf89310101e504abb` with 27 files.
+published on **2027-01-01 at 15:19 UTC** from main commit
+`34b27e73ad8c66250a4bd4dbf89310101e504abb` with 27 files.
 [Release run 51813786057](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/51813786057)
 completed on **2026-12-25** and passed all seven required gates. [Download and setup guide](DOWNLOADS.md)
 
 | Requirement | State at publication |
 |---|---|
 | Seven hosted gates | Passed for the commit above |
-| Package bytes | Setup, portable ZIP and joined Linux archive downloaded and re-hashed on 2027-01-01. All match the release checksums. |
+| Package bytes | Setup, portable ZIP and joined Linux archive downloaded from the public links and re-hashed on 2027-01-01. All match the release checksums. |
 | Windows signing | Setup and application are **unsigned**. The maintainer accepted an unsigned engineering preview on 2027-01-01. |
 | Consumer Windows and Ubuntu | **Not run.** The maintainer chose on 2027-01-01 to publish without these observations. This does not count as acceptance. |
 | Physical LAN/VPN | Not run. |

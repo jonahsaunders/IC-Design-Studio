@@ -19,7 +19,7 @@ unconnected, so its result matched the schematic. Distributed RC and Magic
 extraction were not affected.
 
 [Release v0.24.0](https://github.com/jonahsaunders/IC-Design-Studio/releases/tag/v0.24.0) was
-built from commit `34b27e73ad8c66250a4bd4dbf89310101e504abb`. Earlier packages
+published on **2027-01-01** from commit `34b27e73ad8c66250a4bd4dbf89310101e504abb`. Earlier packages
 remain on the [releases page](https://github.com/jonahsaunders/IC-Design-Studio/releases).
 
 For a successful [desktop build](https://github.com/jonahsaunders/IC-Design-Studio/actions/workflows/build-desktop.yml?query=branch%3Amain),
