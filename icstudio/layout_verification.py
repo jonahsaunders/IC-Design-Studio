@@ -217,6 +217,8 @@ def run(p,cid,output,tools,selected,progress=lambda *_:None,blocked_reason=None,
             comparison,varactors=varactor_geometry(comparison);defaults.extend(varactors)
             from .ihp_isolation_lvs import geometry as isolation_geometry
             comparison,isolations=isolation_geometry(comparison,p['pdk']);defaults.extend(isolations)
+            from .ihp_mos_lvs import reference_geometry as mos_reference
+            comparison,transistors=mos_reference(comparison,p['pdk']);defaults.extend(transistors)
         atomic_write(out/'schematic-lvs.spice',comparison)
         report['reference_defaults']=defaults
         files.update({n:file_digest(out/n) for n in ('input.icproj','schematic.spice','schematic-lvs.spice')})

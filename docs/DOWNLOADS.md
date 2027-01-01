@@ -4,6 +4,8 @@ Choose one download for your system. The Windows installer, Windows portable ZIP
 
 **0.24.0 is the latest release.** The [release notes](UPDATE_0.24.0.md) and [capability table](CAPABILITIES.md) describe it. [Release status](RELEASE_STATUS.md) lists what was checked. See [upgrading](#upgrade-and-recover) before replacing an older installation.
 
+Studio Complete 0.24.1 is a candidate and is not published yet.
+
 ## Choose your download
 
 > **Before you install 0.24.0**
@@ -12,6 +14,13 @@ Choose one download for your system. The Windows installer, Windows portable ZIP
 >   publisher. [Verify the download](#verify-a-download) first.
 > - This build passed the automated release checks but was **not tested by hand
 >   on ordinary PCs**. Back up your projects before upgrading.
+
+> **Known issue in 0.23.1 and 0.24.0 · IHP layout verification.** **Verify IHP
+> layout with public geometry decks** can reject a correct layout. It happens when
+> the schematic file writes standard transistors in the `M` form, or when the
+> circuit has both standard transistors and named `ptap1` or `ntap1` taps. The
+> faults cannot make a wrong layout pass. Both are repaired in the
+> [0.24.1 candidate](UPDATE_0.24.1.md#fixed).
 
 **Using 0.23.1?** Upgrade and rerun any lumped post-layout estimate. On a
 schematic with drawn wires, 0.23.1 left the added parasitic capacitors

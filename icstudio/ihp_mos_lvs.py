@@ -2,6 +2,10 @@
 
 Only the instance prefix changes. Retain terminal order, model and every
 numerical parameter, including rfmode=0. RF extraction is a separate contract.
+
+The pinned IHP symbols write X in simulation netlists and M in LVS netlists.
+Convert both sides of the comparison, or Netgen treats the same transistor as
+two different device classes.
 """
 from decimal import Decimal, InvalidOperation
 import re
@@ -34,3 +38,27 @@ def subcircuits(text):
         if name in names:raise ValueError('Duplicate instance after IHP MOS interface conversion.')
         names.add(name)
     return '\n'.join(lines)+'\n',changes
+
+
+def reference_geometry(text,technology):
+    """Give an M-form schematic reference the same X view as the extraction."""
+    if technology.get('package_lock',{}).get('id')!='ihp-sg13g2':return text,[]
+    from .ihp_tap_lvs import _names
+    lines=re.sub(r'\n[ \t]*\+[ \t]*',' ',text).splitlines();changes=[]
+    for index,line in enumerate(lines):
+        tokens=line.split()
+        if len(tokens)<6 or tokens[0][0].upper()!='M' or tokens[5].lower() not in MODELS:continue
+        for token in tokens[6:]:
+            key,_,value=token.lower().partition('=')
+            if key=='rfmode':
+                try:standard=Decimal(value)==0
+                except InvalidOperation:standard=False
+                if not standard:raise ValueError('IHP RF MOS comparison requires its separate geometry/model contract.')
+        # Names are scoped to one subcircuit. A distinct prefix cannot collide
+        # with an existing X instance such as X1 beside M1.
+        name='XICSTUDIO_MOS_'+tokens[0]
+        lines[index]=' '.join([name,*tokens[1:]])
+        changes.append(dict(instance=tokens[0],replacement=name,model=tokens[5],original=line,comparison=lines[index],
+            reason='Pinned public MOS LVS format. Terminals and parameters unchanged.'))
+    if not changes:return text,[]
+    _names(lines);return '\n'.join(lines)+'\n',changes

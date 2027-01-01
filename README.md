@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/RELEASE_STATUS.md"><img src="https://img.shields.io/badge/version-0.24.0-65d6bd?style=flat-square&amp;labelColor=182331" alt="Version 0.24.0"></a>
+  <a href="docs/RELEASE_STATUS.md"><img src="https://img.shields.io/badge/version-0.24.1-65d6bd?style=flat-square&amp;labelColor=182331" alt="Version 0.24.1"></a>
   <a href="docs/RELEASE_STATUS.md"><img src="https://img.shields.io/badge/status-engineering_preview-f0bc78?style=flat-square&amp;labelColor=182331" alt="Engineering preview"></a>
   <a href="https://github.com/jonahsaunders/IC-Design-Studio/actions/workflows/build-desktop.yml?query=branch%3Amain"><img src="https://github.com/jonahsaunders/IC-Design-Studio/actions/workflows/build-desktop.yml/badge.svg?branch=main" alt="Main desktop build and verification"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-9bbafa?style=flat-square&amp;labelColor=182331" alt="GPL-3.0-or-later license"></a>
@@ -22,7 +22,7 @@
 
 **0.24.0 engineering preview** · [Watch the 75-second tour](docs/studio-complete.mp4) · [First waveform](docs/GETTING_STARTED.md) · [Capabilities](docs/CAPABILITIES.md) · [Documentation](docs/INDEX.md)
 
-The download guide identifies the published [0.24.0 packages](https://github.com/jonahsaunders/IC-Design-Studio/releases/tag/v0.24.0). The Windows files are not signed. Check [release status](docs/RELEASE_STATUS.md) for the exact commit and validation scope.
+The download guide identifies the published [0.24.0 packages](https://github.com/jonahsaunders/IC-Design-Studio/releases/tag/v0.24.0). The Windows files are not signed. This branch prepares [0.24.1](docs/UPDATE_0.24.1.md). Check [release status](docs/RELEASE_STATUS.md) for the exact commit and validation scope.
 
 <p align="center">
   <a href="docs/GETTING_STARTED.md">

@@ -110,7 +110,7 @@ distribution execution, corresponding-source/evidence packaging and hashes.
 
 ## Publish a reviewable release
 
-Create a **draft prerelease** for the matching preview tag. Use [UPDATE_0.24.0.md](UPDATE_0.24.0.md) as the current notes. Retain the actual hosted run and exact asset identities in the validation records. Upload application packages, matching source, optional PDK adapters, the validation record and checksums.
+Create a **draft prerelease** for the matching preview tag. Use [UPDATE_0.24.1.md](UPDATE_0.24.1.md) as the current notes. Retain the actual hosted run and exact asset identities in the validation records. Upload application packages, matching source, optional PDK adapters, the validation record and checksums.
 
 Check the rendered README, release links and download instructions in the destination repository. Follow the [promotion procedure](#public-release-preparation) after native acceptance. Keep the engineering-preview designation until the documented platform and process gates justify a stronger status. Do not attach an archive from another version to fill an unbuilt platform slot.
 
@@ -160,7 +160,7 @@ one-host gate does not satisfy [two-host worker acceptance](CAMPAIGN_WORKER_ACCE
 
 ## Public release preparation
 
-The 0.24.0 Studio Complete workflow always leaves a draft. Rehearse on experimental. After reviewing and merging, use a new **main** candidate for publication. Preserve the original GitHub run ID and the `complete-receipt-ATTEMPT` artifact. Complete native checks before that artifact expires.
+The Studio Complete workflow always leaves a draft. Rehearse on experimental. After reviewing and merging, use a new **main** candidate for publication. Preserve the original GitHub run ID and the `complete-receipt-ATTEMPT` artifact. Complete native checks before that artifact expires.
 
 1. Configure Windows signing on a trusted build host with SignTool on PATH, an available CurrentUser code-signing certificate, `ICSTUDIO_SIGNING_THUMBPRINT` and `ICSTUDIO_TIMESTAMP_SERVER`. The workflow can pass these two non-secret repository variables to the Windows build. A hosted runner needs a separately provisioned signing identity. Never commit or upload a private key. The build verifies both the application and Setup signatures before hashing. Without configuration the build warns and remains unsigned. Document the maintainer's unsigned-preview decision and actual installation behavior before proceeding.
 2. Verify the staged Setup EXE and reconstructed Linux archive on consumer machines. Run `scripts/check_consumer_acceptance.py` as described in [native acceptance](NATIVE_DESKTOP_ACCEPTANCE.md). Check portable execution separately. Keep the evidence private as needed.

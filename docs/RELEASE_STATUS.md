@@ -1,6 +1,20 @@
 # Release status
 
+## 0.24.1 Studio Complete candidate
+
+[0.24.1](UPDATE_0.24.1.md) repairs the two IHP verification faults described below.
+It is **not published**. It needs a full release run on its own `main` commit, and
+the separate [IHP physical check](../.github/workflows/ihp-inductor-qualification.yml)
+on the same commit. Use the [0.24.0 downloads](DOWNLOADS.md) until then.
+
 ## 0.24.0 Studio Complete
+
+> **Known issue in 0.23.1 and 0.24.0 · IHP layout verification.** **Verify IHP
+> layout with public geometry decks** can reject a correct layout. It happens when
+> the schematic file writes standard transistors in the `M` form, or when the
+> circuit has both standard transistors and named `ptap1` or `ntap1` taps. The
+> faults cannot make a wrong layout pass. Both are repaired in the
+> [0.24.1 candidate](UPDATE_0.24.1.md#fixed).
 
 [Release v0.24.0](https://github.com/jonahsaunders/IC-Design-Studio/releases/tag/v0.24.0) was
 published on **2027-01-01 at 15:19 UTC** from main commit
