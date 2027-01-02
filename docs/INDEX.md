@@ -1,6 +1,6 @@
 # Documentation
 
-**Studio Complete 0.24.0** is the latest engineering preview and 0.24.1 is its patch candidate. [0.24.0 changes](UPDATE_0.24.0.md) · [0.24.1 changes](UPDATE_0.24.1.md) · [Check capabilities](CAPABILITIES.md) · [Test a candidate](STUDIO_COMPLETE_RC.md) · [Watch the tour](studio-complete.mp4)
+**Studio Complete 0.24.1** is the latest engineering preview. It patches 0.24.0. [0.24.0 changes](UPDATE_0.24.0.md) · [0.24.1 changes](UPDATE_0.24.1.md) · [Check capabilities](CAPABILITIES.md) · [Test a candidate](STUDIO_COMPLETE_RC.md) · [Watch the tour](studio-complete.mp4)
 
 [Design health, reusable templates and amplifier exploration](DESIGN_HEALTH.md)
 

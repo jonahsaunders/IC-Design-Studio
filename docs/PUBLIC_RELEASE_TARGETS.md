@@ -8,7 +8,7 @@ validated per-process/device matrix for the ordered implementation work.
 The release target is analog and digital design on **SKY130, GF180MCU C/D and
 IHP SG13G2**, with reproducible tapeout evidence for each supported flow.
 This is a development and acceptance target, not a present capability claim.
-The published 0.23.1 and 0.24.0 Studio Complete desktops are engineering previews. A public GitHub
+The published 0.23.1, 0.24.0 and 0.24.1 Studio Complete desktops are engineering previews. A public GitHub
 release and successful hosted tests do not establish foundry signoff.
 
 Use exact source commits, package hashes, PDK revisions, standard-cell libraries,
