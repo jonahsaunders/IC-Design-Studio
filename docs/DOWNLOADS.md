@@ -2,33 +2,32 @@
 
 Choose one download for your system. The Windows installer, Windows portable ZIP and Linux archive include the same tools. Setup installs a local copy of the engine runtime. Keep the full application directory together.
 
-**0.24.0 is the latest release.** The [release notes](UPDATE_0.24.0.md) and [capability table](CAPABILITIES.md) describe it. [Release status](RELEASE_STATUS.md) lists what was checked. See [upgrading](#upgrade-and-recover) before replacing an older installation.
-
-Studio Complete 0.24.1 is a candidate and is not published yet.
+**0.24.1 is the latest release.** The [release notes](UPDATE_0.24.1.md) and [capability table](CAPABILITIES.md) describe it. [Release status](RELEASE_STATUS.md) lists what was checked. See [upgrading](#upgrade-and-recover) before replacing an older installation.
 
 ## Choose your download
 
-> **Before you install 0.24.0**
+> **Before you install 0.24.1**
 >
 > - The Windows files are **not signed**. Windows may warn about an unknown
 >   publisher. [Verify the download](#verify-a-download) first.
 > - This build passed the automated release checks but was **not tested by hand
 >   on ordinary PCs**. Back up your projects before upgrading.
 
-> **Known issue in 0.23.1 and 0.24.0 · IHP layout verification.** **Verify IHP
-> layout with public geometry decks** can reject a correct layout. It happens when
-> the schematic file writes standard transistors in the `M` form, or when the
-> circuit has both standard transistors and named `ptap1` or `ntap1` taps. The
-> faults cannot make a wrong layout pass. Both are repaired in the
-> [0.24.1 candidate](UPDATE_0.24.1.md#fixed).
+> **Using 0.23.1 or 0.24.0 for IHP layouts? Upgrade.** **Verify IHP layout with
+> public geometry decks** can reject a correct layout in those versions. It
+> happens when the schematic file writes standard transistors in the `M` form, or
+> when the circuit has both standard transistors and named `ptap1` or `ntap1`
+> taps. The faults cannot make a wrong layout pass.
+> [Both are fixed in 0.24.1](UPDATE_0.24.1.md#fixed). Run the check again after
+> upgrading.
 
 **Using 0.23.1?** Upgrade and rerun any lumped post-layout estimate. On a
 schematic with drawn wires, 0.23.1 left the added parasitic capacitors
 unconnected, so its result matched the schematic. Distributed RC and Magic
 extraction were not affected.
 
-[Release v0.24.0](https://github.com/jonahsaunders/IC-Design-Studio/releases/tag/v0.24.0) was
-published on **2027-01-01** from commit `34b27e73ad8c66250a4bd4dbf89310101e504abb`. Earlier packages
+[Release v0.24.1](https://github.com/jonahsaunders/IC-Design-Studio/releases/tag/v0.24.1) was
+published on **2027-01-02** from commit `3b1dcc9d2038c2f0bc8be7c0c20f7834738257b7`. Earlier packages
 remain on the [releases page](https://github.com/jonahsaunders/IC-Design-Studio/releases).
 
 For a successful [desktop build](https://github.com/jonahsaunders/IC-Design-Studio/actions/workflows/build-desktop.yml?query=branch%3Amain),
@@ -38,15 +37,15 @@ release supplies the final checksum file. Actions artifacts require
 GitHub sign-in and may expire. If an artifact is unavailable, use a retained
 matching draft asset or prepare a new build; do not substitute another commit.
 
-| 0.24.0 asset | What to do |
+| 0.24.1 asset | What to do |
 |---|---|
-| [Windows x64 installer](https://github.com/jonahsaunders/IC-Design-Studio/releases/download/v0.24.0/IC-Design-Studio-0.24.0-Windows-x64-Setup.exe) | Run the installer, then launch Studio |
-| [Windows x64 portable ZIP](https://github.com/jonahsaunders/IC-Design-Studio/releases/download/v0.24.0/IC-Design-Studio-0.24.0-Windows-x64-Portable.zip) | Extract everything, then open `ICDesignStudio/ICDesignStudio.exe` |
-| Linux x86_64 archive ([part 1](https://github.com/jonahsaunders/IC-Design-Studio/releases/download/v0.24.0/IC-Design-Studio-0.24.0-Linux-x86_64.tar.gz.part001), [part 2](https://github.com/jonahsaunders/IC-Design-Studio/releases/download/v0.24.0/IC-Design-Studio-0.24.0-Linux-x86_64.tar.gz.part002), [part 3](https://github.com/jonahsaunders/IC-Design-Studio/releases/download/v0.24.0/IC-Design-Studio-0.24.0-Linux-x86_64.tar.gz.part003)) | Download all three files, then [join and verify them](#assemble-the-linux-archive) |
-| [Windows source](https://github.com/jonahsaunders/IC-Design-Studio/releases/download/v0.24.0/IC-Design-Studio-0.24.0-Source-Windows.zip) / [Linux source](https://github.com/jonahsaunders/IC-Design-Studio/releases/download/v0.24.0/IC-Design-Studio-0.24.0-Source-Linux.zip) | Developer source for the matching release |
+| [Windows x64 installer](https://github.com/jonahsaunders/IC-Design-Studio/releases/download/v0.24.1/IC-Design-Studio-0.24.1-Windows-x64-Setup.exe) | Run the installer, then launch Studio |
+| [Windows x64 portable ZIP](https://github.com/jonahsaunders/IC-Design-Studio/releases/download/v0.24.1/IC-Design-Studio-0.24.1-Windows-x64-Portable.zip) | Extract everything, then open `ICDesignStudio/ICDesignStudio.exe` |
+| Linux x86_64 archive ([part 1](https://github.com/jonahsaunders/IC-Design-Studio/releases/download/v0.24.1/IC-Design-Studio-0.24.1-Linux-x86_64.tar.gz.part001), [part 2](https://github.com/jonahsaunders/IC-Design-Studio/releases/download/v0.24.1/IC-Design-Studio-0.24.1-Linux-x86_64.tar.gz.part002), [part 3](https://github.com/jonahsaunders/IC-Design-Studio/releases/download/v0.24.1/IC-Design-Studio-0.24.1-Linux-x86_64.tar.gz.part003)) | Download all three files, then [join and verify them](#assemble-the-linux-archive) |
+| [Windows source](https://github.com/jonahsaunders/IC-Design-Studio/releases/download/v0.24.1/IC-Design-Studio-0.24.1-Source-Windows.zip) / [Linux source](https://github.com/jonahsaunders/IC-Design-Studio/releases/download/v0.24.1/IC-Design-Studio-0.24.1-Source-Linux.zip) | Developer source for the matching release |
 | `Validation-*.json` / `*Evidence*.zip` | Build identity and evidence recorded for that asset |
 | `*.parts.json` and numbered parts | Split files. [Reassemble and verify them](RELEASING.md#large-evidence-archives) |
-| [SHA256SUMS-0.24.0.txt](https://github.com/jonahsaunders/IC-Design-Studio/releases/download/v0.24.0/SHA256SUMS-0.24.0.txt) | Checksums for the matching downloads |
+| [SHA256SUMS-0.24.1.txt](https://github.com/jonahsaunders/IC-Design-Studio/releases/download/v0.24.1/SHA256SUMS-0.24.1.txt) | Checksums for the matching downloads |
 
 Keep `_internal` and all its contents beside the executable. Copying a lone
 executable, or choosing **Code → Download ZIP**, does not install the desktop
@@ -58,18 +57,18 @@ Save all three parts in the same directory. From that directory, join the parts,
 verify the assembled archive against the release checksum, and extract it:
 
 ```sh
-cat IC-Design-Studio-0.24.0-Linux-x86_64.tar.gz.part001 \
-  IC-Design-Studio-0.24.0-Linux-x86_64.tar.gz.part002 \
-  IC-Design-Studio-0.24.0-Linux-x86_64.tar.gz.part003 \
-  > IC-Design-Studio-0.24.0-Linux-x86_64.tar.gz &&
-  printf '%s  %s\n' '281468ba6e31a281c504590029af5e5074a3f88dc650dfc8520dd931733229f8' \
-    'IC-Design-Studio-0.24.0-Linux-x86_64.tar.gz' | sha256sum -c - &&
-  tar -xzf IC-Design-Studio-0.24.0-Linux-x86_64.tar.gz
+cat IC-Design-Studio-0.24.1-Linux-x86_64.tar.gz.part001 \
+  IC-Design-Studio-0.24.1-Linux-x86_64.tar.gz.part002 \
+  IC-Design-Studio-0.24.1-Linux-x86_64.tar.gz.part003 \
+  > IC-Design-Studio-0.24.1-Linux-x86_64.tar.gz &&
+  printf '%s  %s\n' '49569be032ca2c8cdaac59e6423391751f20c6fe4aded2f7cd6f483e465c19e5' \
+    'IC-Design-Studio-0.24.1-Linux-x86_64.tar.gz' | sha256sum -c - &&
+  tar -xzf IC-Design-Studio-0.24.1-Linux-x86_64.tar.gz
 ```
 
 Open the extracted `ICDesignStudio` directory and run `./ICDesignStudio`.
 
-## Multipart downloads for 0.24.0
+## Multipart downloads for 0.24.1
 
 A large installer, portable ZIP or Linux archive can span several downloads. Choose the format you need and download its numbered parts, matching `.parts.json` file and `reassemble_evidence.py` from the same release. With Python 3.11 or later run the following from that directory, replacing the placeholder with the exact manifest filename.
 
@@ -77,7 +76,7 @@ A large installer, portable ZIP or Linux archive can span several downloads. Cho
 python reassemble_evidence.py reassemble PACKAGE.parts.json --output restored
 ```
 
-The helper checks the byte counts, order and SHA-256 for every part and the complete package. It leaves existing files untouched. The 0.24.0 desktop downloader performs these checks automatically for its own published version. Leave room for the parts, the reconstructed file and the installed application. The included tools setup shows runtime file size and free space on its destination drive when available. WSL and filesystem overhead need extra room.
+The helper checks the byte counts, order and SHA-256 for every part and the complete package. It leaves existing files untouched. The 0.24.1 desktop downloader performs these checks automatically for its own published version. Leave room for the parts, the reconstructed file and the installed application. The included tools setup shows runtime file size and free space on its destination drive when available. WSL and filesystem overhead need extra room.
 
 ## Upgrade and recover
 
@@ -85,11 +84,11 @@ Save and back up projects first. Close Studio and rerun Setup in the same locati
 
 ## First launch
 
-1. Open **File → Start here / example gallery**. In Studio Complete 0.24.0
+1. Open **File → Start here / example gallery**. In Studio Complete 0.24.1
    choose **Run my first waveform**. In 0.23.1 choose **Your first waveform →
    Open a copy** and press **F5**. The RC circuit uses the built-in solver.
 2. For digital work, let **Included tools (recommended)** setup complete.
-   In 0.24.0, **Get the desktop package** opens a download
+   In 0.24.1, **Get the desktop package** opens a download
    window with transferred bytes, percentage and estimated time left. Cancel
    keeps the previous destination file. The window checks and joins numbered
    parts automatically on both systems.
@@ -138,7 +137,7 @@ explicitly to use your installation; switching modes preserves those paths and
 existing project platform selections. The [digital guide](DIGITAL_FLOW.md) covers
 platform locks and headless setup.
 
-The Windows app and installer in 0.24.0 are not signed, so Windows may show an
+The Windows app and installer in 0.24.1 are not signed, so Windows may show an
 unknown publisher. Verify the package checksum before proceeding. See
 [release follow-ups](RELEASE_FOLLOWUPS.md) for the consumer and
 physical-network checks that remain open.
@@ -146,10 +145,10 @@ physical-network checks that remain open.
 ## Verify a download
 
 Use the checksum file supplied with the exact build. On Linux, a complete set
-can be checked with `sha256sum -c SHA256SUMS-0.24.0.txt`. On Windows:
+can be checked with `sha256sum -c SHA256SUMS-0.24.1.txt`. On Windows:
 
 ```powershell
-Get-FileHash .\IC-Design-Studio-0.24.0-Windows-x64-Setup.exe -Algorithm SHA256
+Get-FileHash .\IC-Design-Studio-0.24.1-Windows-x64-Setup.exe -Algorithm SHA256
 ```
 
 Compare the result with the matching checksum entry. If you downloaded only a

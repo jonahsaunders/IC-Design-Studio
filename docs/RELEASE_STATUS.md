@@ -1,11 +1,19 @@
 # Release status
 
-## 0.24.1 Studio Complete candidate
+## 0.24.1 Studio Complete
 
-[0.24.1](UPDATE_0.24.1.md) repairs the two IHP verification faults described below.
-It is **not published**. It needs a full release run on its own `main` commit, and
-the separate [IHP physical check](../.github/workflows/ihp-inductor-qualification.yml)
-on the same commit. Use the [0.24.0 downloads](DOWNLOADS.md) until then.
+[Release v0.24.1](https://github.com/jonahsaunders/IC-Design-Studio/releases/tag/v0.24.1) was
+published on **2027-01-02 at 12:52 UTC** from commit `3b1dcc9d2038c2f0bc8be7c0c20f7834738257b7`
+with 27 files. It [repairs two IHP verification faults](UPDATE_0.24.1.md#fixed). [Download and setup guide](DOWNLOADS.md)
+
+| Requirement | State at publication |
+|---|---|
+| Seven hosted gates | Passed in [run 53169630562](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/53169630562). Attempt 1 could not download KLayout for one SKY130 job. Attempt 2 reran that job and the steps after it. |
+| IHP physical check | Passed every step on the same application source in [run 53184054432](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/53184054432). Two earlier attempts on the release commit ran out of time in one step with every reported case passing. |
+| Package bytes | Setup, portable ZIP and joined Linux archive downloaded from the public links and re-hashed on 2027-01-02. All match the release checksums. |
+| Windows signing | Setup and application are **unsigned**. |
+| Consumer Windows and Ubuntu | **Not run.** The maintainer published without these observations. This does not count as acceptance. |
+| Physical LAN/VPN | Not run. |
 
 ## 0.24.0 Studio Complete
 
@@ -13,8 +21,8 @@ on the same commit. Use the [0.24.0 downloads](DOWNLOADS.md) until then.
 > layout with public geometry decks** can reject a correct layout. It happens when
 > the schematic file writes standard transistors in the `M` form, or when the
 > circuit has both standard transistors and named `ptap1` or `ntap1` taps. The
-> faults cannot make a wrong layout pass. Both are repaired in the
-> [0.24.1 candidate](UPDATE_0.24.1.md#fixed).
+> faults cannot make a wrong layout pass. Both are repaired in
+> [0.24.1](UPDATE_0.24.1.md#fixed).
 
 [Release v0.24.0](https://github.com/jonahsaunders/IC-Design-Studio/releases/tag/v0.24.0) was
 published on **2027-01-01 at 15:19 UTC** from main commit

@@ -1,5 +1,22 @@
 # Chunks 1–12: progress and forecast
 
+## January 2, 2027 — 0.24.1 published
+
+The maintainer published [v0.24.1](https://github.com/jonahsaunders/IC-Design-Studio/releases/tag/v0.24.1) from
+`3b1dcc9d2038c2f0bc8be7c0c20f7834738257b7`, unsigned and without consumer observations. All seven hosted gates passed in
+[run 53169630562](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/53169630562), attempt 2. The complete IHP
+physical check passed on the same application source in
+[run 53184054432](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/53184054432). The public Windows and Linux
+packages match the release checksums.
+
+- **H1 stays open.** Publication is not consumer acceptance.
+- **Build reliability.** A klayout.org outage stopped one SKY130 job. A saved copy of the pinned installer would remove
+  that dependency.
+- **Gate coverage.** The IHP physical check is still outside the seven release gates. That is how two faults reached
+  0.23.1 and 0.24.0.
+
+Chunk 7 remains estimated at 74% with low confidence (55–82%). Chunk 12 remains pending. Other chunk estimates carry forward.
+
 ## January 1, 2027 — IHP verification repairs for 0.24.1
 
 The [IHP physical check](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/53157706530) started by the
