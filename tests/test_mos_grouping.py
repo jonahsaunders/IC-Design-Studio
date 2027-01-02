@@ -5,8 +5,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from icstudio.mos_grouping import (MODELS, Unchecked, circuit, geometry, intent,
-                                    native_channels, raw_channels, run, signature, remap, authenticate)
+from icstudio.mos_grouping import (MODELS, Unchecked, circuit, geometry, intent, join,
+                                    native_channels, projected, raw_channels, run, signature, remap,
+                                    authenticate, tap_view)
 
 
 def source(first='ng=3', second='ng=1'):
@@ -160,3 +161,58 @@ class MosGroupingTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+    # Magic reads a tap as plain wire. The IHP extraction and the schematic keep
+    # it as a device, so the same transistor body has a different net name.
+    TAPPED = ('.subckt DUT D G S NW B\nM1 D G S IS sg13_lv_nmos w=0.3u l=0.13u ng=2 m=1\n'
+              'R1 S IS ptap1 A=6.084e-13 P=3.12e-06\nD1 IS NW B isolbox l=6u w=6u\n.ends DUT\n')
+
+    def test_taps_join_their_nets_and_prefer_the_external_name(self):
+        ihp = 'ihp-sg13g2'
+        ports, expected = intent(self.TAPPED, 'DUT', ihp)
+        names = tap_view(self.TAPPED, ports, ihp)
+        self.assertEqual({k: v for k, v in names.items() if k != v}, {'is': 's'})
+        # This is the terminal class and group Magic reports for the same masks.
+        magic = intent('.subckt DUT D G S NW B\nX0 S G D S sg13_lv_nmos w=0.3u l=0.13u ng=2\n.ends\n', 'DUT', ihp)[1]
+        self.assertNotEqual(expected, magic)
+        self.assertEqual(join(expected, names), magic)
+        extracted = self.TAPPED.replace(' IS', ' \\$2').replace('R1', 'XICSTUDIO_TAP_R$3').replace('D1', 'XICSTUDIO_ISO_D$2')
+        self.assertEqual(tap_view(extracted, ports, ihp)['\\$2'], 's')
+        chained = self.TAPPED.replace('.ends', 'R2 IS deep ntap1 A=1p P=4u\n.ends')
+        self.assertEqual({tap_view(chained, ports, ihp)[n] for n in ('s', 'is', 'deep')}, {'s'})
+
+    def test_joining_taps_still_detects_wrong_fingers_and_terminals(self):
+        ihp = 'ihp-sg13g2'
+        def view(text):
+            ports, groups = intent(text, 'DUT', ihp)
+            return join(groups, tap_view(text, ports, ihp))
+        for old, new in (('ng=2', 'ng=1'), ('w=0.3u', 'w=0.6u'), ('ng=2 m=1', 'ng=2 m=2'),
+                         ('M1 D G S IS', 'M1 D S S IS'), ('M1 D G S IS', 'M1 D G S B')):
+            with self.subTest(new=new):
+                self.assertNotEqual(view(self.TAPPED), view(self.TAPPED.replace(old, new)))
+
+    def test_joined_bodies_cannot_hide_differently_sized_groups(self):
+        text = ('.subckt DUT D G S B\nM1 D G S W1 sg13_hv_pmos w=3u l=1u ng={} m=1\nM2 D G S W2 sg13_hv_pmos w=3u l=1u ng={} m=1\n'
+                'R1 B W1 ntap1 A=1p P=4u\nR2 B W2 ntap1 A=1p P=4u\n.ends\n')
+        ports, groups = intent(text.format(3, 3), 'DUT', 'ihp-sg13g2')
+        self.assertEqual(list(join(groups, tap_view(text, ports, 'ihp-sg13g2')).values()), [2])
+        mixed = intent(text.format(3, 1), 'DUT', 'ihp-sg13g2')[1]
+        with self.assertRaisesRegex(Unchecked, 'indistinguishable'):
+            join(mixed, tap_view(text, ports, 'ihp-sg13g2'))
+
+    def test_projection_keeps_connected_ports_and_drops_only_taps_and_isolation(self):
+        ports = ['D', 'G', 'S', 'NW', 'B']; names = tap_view(self.TAPPED, ports, 'ihp-sg13g2')
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)/'joined.spice'
+            text = self.TAPPED.replace('.ends', 'XR2 IS NW rsil w=1u l=2u m=1\n.ends')
+            self.assertEqual(projected(text, 'DUT', 'ihp-sg13g2', names, path), ['d', 'g', 's', 'nw'])
+            rows = path.read_text(encoding='utf-8').splitlines()
+        self.assertEqual(rows, ['.subckt DUT d g s nw', 'M1 D G S s sg13_lv_nmos w=0.3u l=0.13u ng=2 m=1',
+                                'XR2 s NW rsil w=1u l=2u m=1', '.ends DUT'])
+
+    def test_circuits_without_taps_and_other_processes_are_unchanged(self):
+        ports = intent(source(), 'DUT', 'ihp-sg13g2')[0]
+        self.assertIsNone(tap_view(source(), ports, 'ihp-sg13g2'))
+        self.assertIsNone(tap_view(self.TAPPED, ports, 'gf180mcuD'))
+        with self.assertRaises(Unchecked):
+            tap_view(self.TAPPED.replace('R1 S IS ptap1', 'R1 S IS B ptap1'), ports, 'ihp-sg13g2')

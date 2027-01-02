@@ -1,5 +1,74 @@
 # Chunks 1–12: progress and forecast
 
+## January 2, 2027 — 0.24.1 published
+
+The maintainer published [v0.24.1](https://github.com/jonahsaunders/IC-Design-Studio/releases/tag/v0.24.1) from
+`3b1dcc9d2038c2f0bc8be7c0c20f7834738257b7`, unsigned and without consumer observations. All seven hosted gates passed in
+[run 53169630562](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/53169630562), attempt 2. The complete IHP
+physical check passed on the same application source in
+[run 53184054432](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/53184054432). The public Windows and Linux
+packages match the release checksums.
+
+- **H1 stays open.** Publication is not consumer acceptance.
+- **Build reliability.** A klayout.org outage stopped one SKY130 job. A saved copy of the pinned installer would remove
+  that dependency.
+- **Gate coverage.** The IHP physical check is still outside the seven release gates. That is how two faults reached
+  0.23.1 and 0.24.0.
+
+Chunk 7 remains estimated at 74% with low confidence (55–82%). Chunk 12 remains pending. Other chunk estimates carry forward.
+
+## January 1, 2027 — IHP verification repairs for 0.24.1
+
+The [IHP physical check](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/53157706530) started by the
+`v0.24.0` tag failed on the isolated-transistor circuit in all eight orientations. It is not one of the seven release
+gates and had not run since October 23. Two application faults were found, both present in 0.23.1 and 0.24.0.
+
+- **Transistor form.** Extraction rewrote standard transistors from `M` to `X` but an `M`-form schematic was left alone.
+- **Taps.** The November 7 grouping check compared the IHP extraction with Magic, which reads named taps as wire. Every
+  correct circuit with standard transistors and named taps failed, including Studio schematics.
+
+[The repaired run](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/53162408477) at
+`d9b55f6b3be3e7cb79583d7de51207581cd6aadc` passed every step: coils, isolation boxes, the isolated transistor in eight
+orientations, repeated isolated bodies, varactors, three NPN families, top-metal vias and mixed layouts, with their
+deliberate faults detected. Separate local runs covered a tap between two external pins, a series circuit with an
+internal node and a PMOS pair with eight well taps. Wrong finger counts are still rejected in each. Local runs used an
+older KLayout without the public DRC decks.
+
+This restores documented behavior. It adds no device envelope, density, installed or fabrication acceptance.
+**Next check:** the seven gates on the 0.24.1 `main` commit, and this IHP check on the same commit.
+
+Chunk 7 remains estimated at 74% with low confidence (55–82%). Chunk 12 remains pending. Other chunk estimates carry forward.
+
+## January 1, 2027 — 0.24.0 published by maintainer decision
+
+The maintainer chose to publish [v0.24.0](https://github.com/jonahsaunders/IC-Design-Studio/releases/tag/v0.24.0)
+from `34b27e73ad8c66250a4bd4dbf89310101e504abb`, unsigned and without consumer observations. The seven hosted gates passed.
+[H1](../tasks/H1.md) is **not complete**: the [hands-on checklist](ACCEPTANCE_0.24.0.md) is still open for these files, so
+work that needs H1 should not treat publication as acceptance.
+
+Chunk 7 remains estimated at 74% with low confidence (55–82%). Chunk 12 remains pending. Other chunk estimates carry forward.
+
+## January 1, 2027 — 0.24.0 draft passed the hosted gates
+
+[Release run 51813786057](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/51813786057)
+passed all seven gates on main `34b27e73ad8c66250a4bd4dbf89310101e504abb` and staged a 27-file draft.
+Earlier 0.24.0 attempts stopped before a draft.
+
+- **Checked again.** The Setup, portable and Linux packages were downloaded from the draft. Their SHA-256 values match,
+  and the three Linux parts join to the recorded archive. GitHub's digests match the checksum list for all 26 listed files.
+  The packages were not launched in this check.
+- **Signing.** The Windows files are unsigned. The decision is open.
+- **Acceptance form.** In a source rehearsal on a virtual display, reopening the form in the same directory replaced a
+  saved result with a blank report. The [handoff](ACCEPTANCE_0.24.0.md) works around this. A repair belongs in a later version
+  because it would change the candidate.
+- **SKY130A files.** The packaged process has no Magic or Netgen files, so the analog and physical tasks need the prepared
+  adapter. A fresh preparation gave the manifest recorded by the release run.
+- **Next check.** Decide on signing, then run [H1](../tasks/H1.md) on one consumer Windows PC and one Ubuntu desktop.
+  No consumer observation exists yet. The run receipt expires on 2027-03-25.
+
+No device, process or downstream acceptance is added. Chunk 7 remains estimated at 74% with low confidence (55–82%).
+Chunk 12 remains pending. Other chunk estimates carry forward.
+
 ## December 23, 2026 — Faster repair previews on large layouts
 
 This branch follows the V3 work below and is separate from the candidate. A review now keeps one contact graph
@@ -5244,6 +5313,8 @@ an hours-to-finish claim would hide the largest uncertainties.
 
 | Date | Change | Effect on forecast |
 | --- | --- | --- |
+| 2027-01-01 | Repaired two faults that made IHP layout verification reject correct circuits with `M`-form transistors or named taps. Run 53162408477 passes the complete IHP physical check, last passed on October 23. | Restores documented IHP behavior for 0.24.1. Estimates unchanged; installed acceptance stays open. |
+| 2027-01-01 | Recorded the first complete 0.24.0 draft, run 51813786057 at `34b27e73`, and re-hashed its three desktop packages. Added the acceptance handoff. | Hosted gates are complete for this candidate. Signing and consumer observations stay open; no device or process claim changes. |
 | 2026-12-25 | Repaired two build-machine faults from release run 51697793973 at `bf4f4d0f`, which made no draft: a KLayout download timed out, and Windows `tar` refused to replace an unrelated file because it compares a 16-bit archive ID. Evidence now unpacks into an empty folder before replacing older copies. | Release reliability only; every check is kept and no device or process claim changes. The fault and the repaired steps were run on hosted Windows. |
 | 2026-12-24 | Split the installed Windows checks over two machines. Packaging run 51531867295 at `cc4801c9` passed completely, with 6 seconds left of the six-hour limit; release run 51600959190 at `fa4b2378` (same files) was cut off at that limit and made no draft. Both halves are required and joined before release files are built. | Release timing only; every check is kept and no device or process claim changes. Both halves later passed on hosted Windows machines in 3 h 36 min and 3 h 53 min (run 51697793973). |
 | 2026-12-24 | Repaired shared Windows settings between desktop tests. The real packaging run 51498086481 at `d84b79e4` passed the screenshot, 3D viewer and digital first-run steps that stopped both 0.24.0 release attempts, then failed the native interface test: an earlier script had left the layout view saved in the registry. That failure was reproduced and every desktop script now uses its own settings. | Test isolation only; no device or process claim changes. The installer has not been built yet, so 0.24.0 has no draft. |
