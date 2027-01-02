@@ -13,6 +13,15 @@ channel counts or global group counts cannot substitute for the correct groups
 on each net. Retained native node correspondence handles renamed internal nets;
 ambiguous correspondence is not accepted.
 
+IHP layouts can name substrate and well taps (`ptap1`, `ntap1`) and isolation
+boxes (`isolbox`) as devices. Magic reads a tap as plain wire and has no
+isolation device, so the transistor body has a different net name there. Before
+comparing groups, Studio joins the two nets of each tap in a private copy of both
+netlists and leaves out the isolation boxes. Strict LVS has already compared
+those devices, their terminals and their geometry. The report lists every joined
+net. If joining makes differently sized groups indistinguishable, the result is
+`NOT_CHECKED`, which does not pass.
+
 `mos_grouping` has its own result and evidence. A failed grouping check leaves
 the actual native LVS result unchanged and fails application acceptance. The
 saved-testbench path stops before capacitance extraction and post-layout

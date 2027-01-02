@@ -74,7 +74,9 @@ jobs:
         timeout-minutes: 10
         run: python scripts/qualify_ihp_varactor_layouts.py --size small --contacted --workers 2 --output build/ihp-varactor-evidence --magic "$PWD/build/physical-engines/installed/bin/magic" --netgen "$PWD/build/physical-engines/installed/bin/netgen" --klayout /usr/bin/klayout
       - name: Require eighty original varactor layouts and sixty-four detected faults with both public decks
-        timeout-minutes: 15
+        # Run 53162408477 finished in 11m08s. Both attempts of run 53169436569
+        # were stopped at 15 minutes with every reported case passing.
+        timeout-minutes: 25
         run: python scripts/qualify_ihp_varactor_layouts.py --drc-engine ihp-public --workers 2 --output build/ihp-public-varactor-evidence --magic "$PWD/build/physical-engines/installed/bin/magic" --netgen "$PWD/build/physical-engines/installed/bin/netgen" --klayout /usr/bin/klayout
       - name: Check all three NPN families with preserved public annotations
         # Hosted run 39525709861 reported all nine cases at 15m05s, then

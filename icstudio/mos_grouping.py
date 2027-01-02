@@ -19,6 +19,10 @@ MODELS = {
     'gf180mcuD': {'nfet_03v3', 'pfet_03v3'},
     'ihp-sg13g2': {'sg13_lv_nmos', 'sg13_lv_pmos', 'sg13_hv_nmos', 'sg13_hv_pmos'},
 }
+# Magic reads a tap as an ordinary ohmic connection and has no isolation-box
+# device. The public IHP extraction and the schematic name both explicitly.
+TAPS = {'ihp-sg13g2': {'ptap1', 'ntap1'}}
+ISOLATION = {'ihp-sg13g2': {'isolbox'}}
 SOURCE_HASHES = {
     'ihp-sg13g2': {
         'libs.tech/ngspice/models/sg13g2_moslv_mod.lib': '84ec57080b9dd4666417f05db6f7b34c8dd3f12118929f9b308018613bece16e',
@@ -153,6 +157,81 @@ def native_channels(text, top, models):
             raise ValueError('Native MOS output merged or changed individual channels.')
         result[(*signature(row[5], row[1:5]), params['w'], params['l'])] += 1
     return result
+
+
+def connections(row):
+    """Return the net positions of one literal instance, before its model."""
+    last = next((i for i, token in enumerate(row) if '=' in token), len(row)) - 1
+    return range(1, last), row[last].casefold()
+
+
+def tap_view(text, ports, target):
+    """Name each set of nets that reviewed taps join, or None without taps.
+
+    Strict native LVS has already compared every tap, its terminals and its
+    geometry. This view only makes net names comparable with Magic channels.
+    """
+    taps, boxes = TAPS.get(target, set()), ISOLATION.get(target, set())
+    order = {name.casefold(): (0, index) for index, name in enumerate(ports)}
+    parent, found = {}, False
+    def root(name):
+        while parent.setdefault(name, name) != name:
+            name = parent[name]
+        return name
+    for row in logical_rows(text):
+        if row[0].startswith('.') or len(row) < 4:
+            continue
+        nets, model = connections(row)
+        if model not in taps | boxes:
+            continue
+        if len(nets) != (2 if model in taps else 3):
+            raise Unchecked('Unsupported tap or isolation interface for MOS grouping.')
+        found = True
+        if model in taps:
+            a, b = (root(row[i].casefold()) for i in nets)
+            # An external terminal names its group; otherwise use a stable name.
+            first, second = sorted((a, b), key=lambda n: order.get(n, (1, n)))
+            parent[second] = first
+    return {name: root(name) for name in parent} if found else None
+
+
+def join(counter, names):
+    """Apply joined net names without hiding which transistor owns a group."""
+    result, owners = Counter(), {}
+    for key, count in counter.items():
+        model, gate, body, terminals, *rest = key
+        joined = (model, names.get(gate, gate), names.get(body, body),
+                  tuple(sorted(names.get(n, n) for n in terminals)))
+        owners.setdefault(joined, {}).setdefault(key[:4], set()).add(tuple(rest))
+        result[(*joined, *rest)] += count
+    if any(len({frozenset(v) for v in group.values()}) > 1 for group in owners.values()):
+        raise Unchecked('Joined tap nets make differently sized MOS groups indistinguishable.')
+    return result
+
+
+def projected(text, top, target, names, destination):
+    """Write a private comparison copy with taps joined and isolation omitted."""
+    ignored = TAPS.get(target, set()) | ISOLATION.get(target, set())
+    declared, rows, used = [], [], set()
+    for row in logical_rows(text):
+        if row[0].lower() == '.subckt':
+            declared = row[2:]
+        elif not row[0].startswith('.'):
+            nets, model = connections(row)
+            if model in ignored:
+                continue
+            row = list(row)
+            for index in nets:
+                row[index] = names.get(row[index].casefold(), row[index])
+                used.add(row[index].casefold())
+            rows.append(' '.join(row))
+    ports = []
+    for name in declared:
+        name = names.get(name.casefold(), name).casefold()
+        if name in used and name not in ports:
+            ports.append(name)
+    atomic_write(destination, '\n'.join(['.subckt ' + ' '.join([top, *ports]), *rows, '.ends ' + top, '']))
+    return ports
 
 
 def raw_channels(text, models, scale_um, target='ihp-sg13g2'):
@@ -349,6 +428,12 @@ def run(directory, technology, source, top, stream, native, magic, magic_technol
         proof.update(source_sha256=file_digest(source), stream_sha256=file_digest(stream),
                      native_sha256=file_digest(native), target=target)
         ports, expected = contract
+        source_taps = tap_view(text, ports, target)
+        # Magic sees only the external names that taps join to each other.
+        external = {p.casefold(): (source_taps or {}).get(p.casefold(), p.casefold()) for p in ports}
+        if source_taps is not None:
+            expected = join(expected, source_taps)
+            proof['tap_connections'] = {k: v for k, v in sorted(source_taps.items()) if k != v}
         sources = authenticate(technology)
         proof['model_sources'] = sources
         if (str(Path(magic_technology).resolve()) not in sources
@@ -370,17 +455,41 @@ def run(directory, technology, source, top, stream, native, magic, magic_technol
         models = MODELS[target]
         raw = raw_channels(raw_text, models, scale, target)
         actual = Counter((*r['key'], r['width'], r['length']) for r in raw)
-        for exporter,path in enumerate((Path(native), directory / 'extracted.spice')):
+        magic_netlist = directory / 'extracted.spice'
+        reference_ports, magic_copy = ports, magic_netlist
+        if source_taps is not None:
+            actual = join(actual, external)
+            magic_copy = directory / 'extracted-joined.spice'
+            reference_ports = projected(magic_netlist.read_text(encoding='utf-8'), top, target, external, magic_copy)
+        def comparable(path, label):
+            """Use the original netlist unless taps need a joined private copy."""
+            if source_taps is None:
+                return path, {}
+            content = path.read_text(encoding='utf-8')
+            names = tap_view(content, ports, target)
+            if names is None:
+                names = external
+            if {p: names.get(p, p) for p in external} != external:
+                raise ValueError('Layout and schematic taps join different external terminals.')
+            copy = directory / (label + '-joined.spice')
+            projected(content, top, target, names, copy)
+            return copy, names
+        for exporter,path in enumerate((Path(native), magic_netlist)):
             exported = native_channels(path.read_text(encoding='utf-8'), top, models)
+            path, names = comparable(path, 'export-' + str(exporter))
+            exported = join(exported, names) if source_taps is not None else exported
             if exported != actual and netgen and setup:
-                mapping = correspondence(directory/('export-mapping-'+str(exporter)),netgen,path,directory/'extracted.spice',top,setup,ports)
+                mapping = correspondence(directory/('export-mapping-'+str(exporter)),netgen,path,magic_copy,top,setup,reference_ports)
                 proof.setdefault('export_node_mapping',{})[str(exporter)] = mapping
                 exported = remap(exported,mapping)
             if exported != actual:
                 raise ValueError('Actual exported MOS channels differ from the located raw extraction.')
         observed, groups = geometry(stream, top, target, raw, scale)
+        if source_taps is not None:
+            observed = join(observed, external)
         if observed != expected and netgen and setup and comparison:
-            mapping = correspondence(directory/'source-mapping',netgen,comparison,directory/'extracted.spice',top,setup,ports)
+            source_copy, _ = comparable(Path(comparison), 'source')
+            mapping = correspondence(directory/'source-mapping',netgen,source_copy,magic_copy,top,setup,reference_ports)
             proof['source_node_mapping'] = mapping
             expected = remap(expected,mapping)
         if observed != expected:

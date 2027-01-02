@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/RELEASE_STATUS.md"><img src="https://img.shields.io/badge/version-0.24.0-65d6bd?style=flat-square&amp;labelColor=182331" alt="Version 0.24.0"></a>
+  <a href="docs/RELEASE_STATUS.md"><img src="https://img.shields.io/badge/version-0.24.1-65d6bd?style=flat-square&amp;labelColor=182331" alt="Version 0.24.1"></a>
   <a href="docs/RELEASE_STATUS.md"><img src="https://img.shields.io/badge/status-engineering_preview-f0bc78?style=flat-square&amp;labelColor=182331" alt="Engineering preview"></a>
   <a href="https://github.com/jonahsaunders/IC-Design-Studio/actions/workflows/build-desktop.yml?query=branch%3Amain"><img src="https://github.com/jonahsaunders/IC-Design-Studio/actions/workflows/build-desktop.yml/badge.svg?branch=main" alt="Main desktop build and verification"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-9bbafa?style=flat-square&amp;labelColor=182331" alt="GPL-3.0-or-later license"></a>
@@ -20,9 +20,9 @@
   <a href="docs/DOWNLOADS.md#assemble-the-linux-archive"><img alt="Get Studio Complete for Linux x86_64" src="https://img.shields.io/badge/Linux_x86__64-Archive-137968?style=for-the-badge"></a>
 </p>
 
-**0.24.0 engineering preview candidate** · [Watch the 75-second tour](docs/studio-complete.mp4) · [First waveform](docs/GETTING_STARTED.md) · [Capabilities](docs/CAPABILITIES.md) · [Documentation](docs/INDEX.md)
+**0.24.1 engineering preview** · [Watch the 75-second tour](docs/studio-complete.mp4) · [First waveform](docs/GETTING_STARTED.md) · [Capabilities](docs/CAPABILITIES.md) · [Documentation](docs/INDEX.md)
 
-The download guide identifies the published [0.23.1 packages](https://github.com/jonahsaunders/IC-Design-Studio/releases/tag/v0.23.1). This branch includes newer features. Check [release status](docs/RELEASE_STATUS.md) for the exact commit and validation scope.
+The download guide identifies the published [0.24.1 packages](https://github.com/jonahsaunders/IC-Design-Studio/releases/tag/v0.24.1). The Windows files are not signed. [0.24.1](docs/UPDATE_0.24.1.md) fixes two IHP layout checks. Check [release status](docs/RELEASE_STATUS.md) for the exact commit and validation scope.
 
 <p align="center">
   <a href="docs/GETTING_STARTED.md">
@@ -46,7 +46,7 @@ The download guide identifies the published [0.23.1 packages](https://github.com
 ## Start in three steps
 
 1. **Install Studio Complete.** Choose your system in the [download guide](docs/DOWNLOADS.md). Every package contains the full set of included tools.
-2. **Run a circuit.** Choose **File → Start here / example gallery → Run my first waveform** in 0.24.0. In 0.23.1, choose **Your first waveform → Open a copy** and press **F5**. No external simulator or PDK is needed.
+2. **Run a circuit.** Choose **File → Start here / example gallery → Run my first waveform** in 0.24.0 or later. In 0.23.1, choose **Your first waveform → Open a copy** and press **F5**. No external simulator or PDK is needed.
 3. **Compare and save.** Change R1 from 10k to 20k, press **F5** and compare the output curves in **Results → Waveforms**. Save with **Ctrl+S**.
 
 Want a guided course? Open the **Student Hub** tab for [333 lessons across eleven worlds](docs/STUDENT_HUB.md), from a first RC circuit to CMOS standard-cell design challenges and a sensor-acquisition capstone.
@@ -54,7 +54,7 @@ Want a guided course? Open the **Student Hub** tab for [333 lessons across eleve
 <details>
 <summary><strong>Run from source</strong> · Python 3.12 · Windows, Linux and experimental macOS</summary>
 
-For these 0.24.0 source instructions, use the experimental branch. For a published build, use its matching version tag.
+For these source instructions, use the experimental branch. For a published build, use its matching version tag.
 
 **Windows:** install 64-bit Python 3.12 and Git, then run:
 

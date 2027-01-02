@@ -1,8 +1,46 @@
 # Release status
 
-## 0.24.0 Studio Complete candidate
+## 0.24.1 Studio Complete
 
-The [0.24.0 source](UPDATE_0.24.0.md) is in preparation. Use the [0.23.1 downloads](DOWNLOADS.md) for the last published build. The [candidate checklist](STUDIO_COMPLETE_RC.md) tracks release work. No candidate installer, signing result or consumer acceptance is asserted here. See [capabilities](CAPABILITIES.md) for scope.
+[Release v0.24.1](https://github.com/jonahsaunders/IC-Design-Studio/releases/tag/v0.24.1) was
+published on **2027-01-02 at 12:52 UTC** from commit `3b1dcc9d2038c2f0bc8be7c0c20f7834738257b7`
+with 27 files. It [repairs two IHP verification faults](UPDATE_0.24.1.md#fixed). [Download and setup guide](DOWNLOADS.md)
+
+| Requirement | State at publication |
+|---|---|
+| Seven hosted gates | Passed in [run 53169630562](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/53169630562). Attempt 1 could not download KLayout for one SKY130 job. Attempt 2 reran that job and the steps after it. |
+| IHP physical check | Passed every step on the same application source in [run 53184054432](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/53184054432). Two earlier attempts on the release commit ran out of time in one step with every reported case passing. |
+| Package bytes | Setup, portable ZIP and joined Linux archive downloaded from the public links and re-hashed on 2027-01-02. All match the release checksums. |
+| Windows signing | Setup and application are **unsigned**. |
+| Consumer Windows and Ubuntu | **Not run.** The maintainer published without these observations. This does not count as acceptance. |
+| Physical LAN/VPN | Not run. |
+
+## 0.24.0 Studio Complete
+
+> **Known issue in 0.23.1 and 0.24.0 · IHP layout verification.** **Verify IHP
+> layout with public geometry decks** can reject a correct layout. It happens when
+> the schematic file writes standard transistors in the `M` form, or when the
+> circuit has both standard transistors and named `ptap1` or `ntap1` taps. The
+> faults cannot make a wrong layout pass. Both are repaired in
+> [0.24.1](UPDATE_0.24.1.md#fixed).
+
+[Release v0.24.0](https://github.com/jonahsaunders/IC-Design-Studio/releases/tag/v0.24.0) was
+published on **2027-01-01 at 15:19 UTC** from main commit
+`34b27e73ad8c66250a4bd4dbf89310101e504abb` with 27 files.
+[Release run 51813786057](https://github.com/jonahsaunders/IC-Design-Studio/actions/runs/51813786057)
+completed on **2026-12-25** and passed all seven required gates. [Download and setup guide](DOWNLOADS.md)
+
+| Requirement | State at publication |
+|---|---|
+| Seven hosted gates | Passed for the commit above |
+| Package bytes | Setup, portable ZIP and joined Linux archive downloaded from the public links and re-hashed on 2027-01-01. All match the release checksums. |
+| Windows signing | Setup and application are **unsigned**. The maintainer accepted an unsigned engineering preview on 2027-01-01. |
+| Consumer Windows and Ubuntu | **Not run.** The maintainer chose on 2027-01-01 to publish without these observations. This does not count as acceptance. |
+| Physical LAN/VPN | Not run. |
+
+The [hands-on checklist](ACCEPTANCE_0.24.0.md) still applies to these exact files,
+and any result should be recorded against them. See the
+[release notes](UPDATE_0.24.0.md) and [capabilities](CAPABILITIES.md) for scope.
 
 ## 0.23.1 desktop engineering preview
 
@@ -10,7 +48,7 @@ The [0.24.0 source](UPDATE_0.24.0.md) is in preparation. Use the [0.23.1 downloa
 > with drawn wires, a lumped estimate leaves the added parasitic capacitors
 > unconnected, so its result matches the schematic. Do not rely on these
 > estimates in 0.23.1. Distributed RC and Magic extraction use separate code and
-> are not affected. The repair is in the [0.24.0 candidate](UPDATE_0.24.0.md#repairs-in-this-candidate).
+> are not affected. The repair is in [0.24.0](UPDATE_0.24.0.md#repairs-in-this-candidate).
 
 [Release v0.23.1](https://github.com/jonahsaunders/IC-Design-Studio/releases/tag/v0.23.1) was
 published on **2026-11-19** from commit
